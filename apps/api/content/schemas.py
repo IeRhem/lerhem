@@ -1,0 +1,102 @@
+from datetime import datetime
+from uuid import UUID
+from ninja import Schema
+from pydantic import Field
+
+
+class CaseStudyPublicOut(Schema):
+    id: UUID
+    slug: str
+    title: str
+    category: str
+    summary: str
+    body_markdown: str
+    cover_image_url: str
+    cover_image_alt: str
+    live_url: str
+    repo_url: str
+    tech_stack: list[str]
+    featured_order: int
+    published_at: datetime | None
+
+
+class CaseStudyAdminOut(CaseStudyPublicOut):
+    status: str
+    linked_project_id: UUID | None
+    created_at: datetime
+    updated_at: datetime
+
+
+class CaseStudyWriteIn(Schema):
+    slug: str = Field(..., min_length=2, max_length=180)
+    title: str = Field(..., min_length=2, max_length=200)
+    category: str = Field(..., min_length=2, max_length=80)
+    summary: str = Field(..., min_length=10)
+    body_markdown: str = Field(..., min_length=10)
+    cover_image_url: str = ""
+    cover_image_alt: str = ""
+    live_url: str = ""
+    repo_url: str = ""
+    tech_stack: list[str] = Field(default_factory=list)
+    featured_order: int = 0
+    status: str = "DRAFT"
+    linked_project_id: UUID | None = None
+
+
+class CaseStudyPatchIn(Schema):
+    slug: str | None = None
+    title: str | None = None
+    category: str | None = None
+    summary: str | None = None
+    body_markdown: str | None = None
+    cover_image_url: str | None = None
+    cover_image_alt: str | None = None
+    live_url: str | None = None
+    repo_url: str | None = None
+    tech_stack: list[str] | None = None
+    featured_order: int | None = None
+    status: str | None = None
+    linked_project_id: UUID | None = None
+
+
+class JournalEntryPublicOut(Schema):
+    id: UUID
+    slug: str
+    title: str
+    excerpt: str
+    body_markdown: str
+    cover_image_url: str
+    cover_image_alt: str
+    reading_time_minutes: int
+    tags: list[str]
+    published_at: datetime | None
+
+
+class JournalEntryAdminOut(JournalEntryPublicOut):
+    status: str
+    created_at: datetime
+    updated_at: datetime
+
+
+class JournalEntryWriteIn(Schema):
+    slug: str = Field(..., min_length=2, max_length=180)
+    title: str = Field(..., min_length=2, max_length=220)
+    excerpt: str = Field(..., min_length=10)
+    body_markdown: str = Field(..., min_length=10)
+    cover_image_url: str = ""
+    cover_image_alt: str = ""
+    reading_time_minutes: int = Field(default=4, ge=1, le=120)
+    tags: list[str] = Field(default_factory=list)
+    status: str = "DRAFT"
+
+
+class JournalEntryPatchIn(Schema):
+    slug: str | None = None
+    title: str | None = None
+    excerpt: str | None = None
+    body_markdown: str | None = None
+    cover_image_url: str | None = None
+    cover_image_alt: str | None = None
+    reading_time_minutes: int | None = None
+    tags: list[str] | None = None
+    status: str | None = None

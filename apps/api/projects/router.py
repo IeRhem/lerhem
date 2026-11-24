@@ -1,0 +1,381 @@
+from uuid import UUID
+from django.shortcuts import get_object_or_404
+from django.utils import timezone
+from ninja import Router
+from ninja.errors import HttpError
+
+from accounts.models import UserRole
+from config.auth import admin_auth, jwt_auth
+from content.models import CaseStudy, ContentStatus, JournalEntry
+from crm.models import ClientMembership, ClientOrganization, Inquiry, InquiryStatus
+from notifications.dispatcher import notify_admins
+from notifications.models import Notification, NotificationCategory, NotificationSeverity
+from .models import (
+    Milestone,
+    MilestoneStatus,
+    Project,
+    ProjectStatus,
+    Task,
+    TaskComment,
+    TaskPriority,
+    TaskStatus,
+)
+from .schemas import (
+    AdminOverviewOut,
+    AdminProjectOut,
+    AdminTaskOut,
+    MilestoneCreateIn,
+    MilestoneOut,
+    MilestoneUpdateIn,
+    PortalProjectOut,
+    PortalTaskOut,
+    ProjectCreateIn,
+    ProjectUpdateIn,
+    TaskCommentCreateIn,
+    TaskCommentOut,
+    TaskCreateIn,
+    TaskUpdateIn,
+)
+
+admin_projects_router = Router(tags=["Admin Projects"], auth=admin_auth)
+portal_projects_router = Router(tags=["Client Portal"], auth=jwt_auth)
+
+
+def _serialize_comment(comment: TaskComment) -> TaskCommentOut:
+    return TaskCommentOut(
+        id=comment.id,
+        author_name=comment.author.full_name or comment.author.email,
+        author_role=comment.author.role,
+        body=comment.body,
+        created_at=comment.created_at,
+    )
+
+
+def _compute_progress(milestones: list[Milestone], tasks: list[Task]) -> int:
+    if milestones:
+        done = sum(1 for m in milestones if m.status == MilestoneStatus.COMPLETED)
+        return round((done / len(milestones)) * 100)
+    if tasks:
+        done = sum(1 for t in tasks if t.status == TaskStatus.DONE)
+        return round((done / len(tasks)) * 100)
+    return 0
+
+
+def _serialize_admin_task(task: Task) -> AdminTaskOut:
+    return AdminTaskOut(
+        id=task.id,
+        milestone_id=task.milestone_id,
+        title=task.title,
+        description=task.description,
+        status=task.status,
+        priority=task.priority,
+        is_client_visible=task.is_client_visible,
+        internal_notes=task.internal_notes,
+        due_date=task.due_date,
+        comments=[_serialize_comment(c) for c in task.comments.all()],
+        updated_at=task.updated_at,
+    )
+
+
+def _serialize_portal_task(task: Task) -> PortalTaskOut:
+    return PortalTaskOut(
+        id=task.id,
+        milestone_id=task.milestone_id,
+        title=task.title,
+        description=task.description,
+        status=task.status,
+        priority=task.priority,
+        due_date=task.due_date,
+        comments=[_serialize_comment(c) for c in task.comments.all()],
+        updated_at=task.updated_at,
+    )
+
+
+def _serialize_admin_project(project: Project) -> AdminProjectOut:
+    milestones = list(project.milestones.all())
+    tasks = list(project.tasks.all())
+    return AdminProjectOut(
+        id=project.id,
+        organization_id=project.organization_id,
+        organization_name=project.organization.name,
+        name=project.name,
+        slug=project.slug,
+        summary=project.summary,
+        status=project.status,
+        repo_full_name=project.repo_full_name,
+        staging_url=project.staging_url,
+        production_url=project.production_url,
+        target_launch_date=project.target_launch_date,
+        progress_percent=_compute_progress(milestones, tasks),
+        milestones=[MilestoneOut.from_orm(m) for m in milestones],
+        tasks=[_serialize_admin_task(t) for t in tasks],
+        updated_at=project.updated_at,
+    )
+
+
+def _serialize_portal_project(project: Project) -> PortalProjectOut:
+    milestones = list(project.milestones.all())
+    all_tasks = list(project.tasks.all())
+    visible_tasks = [t for t in all_tasks if t.is_client_visible]
+    return PortalProjectOut(
+        id=project.id,
+        organization_name=project.organization.name,
+        name=project.name,
+        slug=project.slug,
+        summary=project.summary,
+        status=project.status,
+        staging_url=project.staging_url,
+        production_url=project.production_url,
+        target_launch_date=project.target_launch_date,
+        progress_percent=_compute_progress(milestones, visible_tasks or all_tasks),
+        milestones=[MilestoneOut.from_orm(m) for m in milestones],
+        visible_tasks=[_serialize_portal_task(t) for t in visible_tasks],
+        updated_at=project.updated_at,
+    )
+
+
+def _project_queryset():
+    return Project.objects.select_related("organization").prefetch_related(
+        "milestones",
+        "tasks__comments__author",
+    )
+
+
+@admin_projects_router.get(
+    "/overview",
+    response=AdminOverviewOut,
+    operation_id="adminGetOverview",
+)
+def get_admin_overview(request):
+    return AdminOverviewOut(
+        active_projects=Project.objects.filter(
+            status__in=[ProjectStatus.DISCOVERY, ProjectStatus.ACTIVE, ProjectStatus.REVIEW]
+        ).count(),
+        total_clients=ClientOrganization.objects.count(),
+        new_inquiries=Inquiry.objects.filter(status=InquiryStatus.NEW).count(),
+        published_case_studies=CaseStudy.objects.filter(status=ContentStatus.PUBLISHED).count(),
+        published_journal_entries=JournalEntry.objects.filter(
+            status=ContentStatus.PUBLISHED
+        ).count(),
+        unread_notifications=Notification.objects.filter(
+            recipient=request.auth,
+            is_read=False,
+        ).count(),
+    )
+
+
+@admin_projects_router.get(
+    "/projects",
+    response=list[AdminProjectOut],
+    operation_id="adminListProjects",
+)
+def admin_list_projects(request):
+    return [_serialize_admin_project(p) for p in _project_queryset()]
+
+
+@admin_projects_router.post(
+    "/projects",
+    response={201: AdminProjectOut},
+    operation_id="adminCreateProject",
+)
+def admin_create_project(request, payload: ProjectCreateIn):
+    if Project.objects.filter(slug=payload.slug).exists():
+        raise HttpError(400, "A project with this slug already exists.")
+    if payload.status not in ProjectStatus.values:
+        raise HttpError(400, f"Invalid project status '{payload.status}'.")
+    org = get_object_or_404(ClientOrganization, id=payload.organization_id)
+    project = Project.objects.create(
+        organization=org,
+        name=payload.name.strip(),
+        slug=payload.slug.strip(),
+        summary=payload.summary,
+        status=payload.status,
+        repo_full_name=payload.repo_full_name.strip(),
+        staging_url=payload.staging_url.strip(),
+        production_url=payload.production_url.strip(),
+        target_launch_date=payload.target_launch_date,
+    )
+    return 201, _serialize_admin_project(_project_queryset().get(id=project.id))
+
+
+@admin_projects_router.patch(
+    "/projects/{project_id}",
+    response=AdminProjectOut,
+    operation_id="adminUpdateProject",
+)
+def admin_update_project(request, project_id: UUID, payload: ProjectUpdateIn):
+    project = get_object_or_404(Project, id=project_id)
+    updates = payload.dict(exclude_unset=True)
+    if "status" in updates and updates["status"] not in ProjectStatus.values:
+        raise HttpError(400, f"Invalid project status '{updates['status']}'.")
+    for field, value in updates.items():
+        setattr(project, field, value)
+    project.save()
+    return _serialize_admin_project(_project_queryset().get(id=project.id))
+
+
+@admin_projects_router.post(
+    "/projects/{project_id}/milestones",
+    response={201: MilestoneOut},
+    operation_id="adminCreateMilestone",
+)
+def admin_create_milestone(request, project_id: UUID, payload: MilestoneCreateIn):
+    project = get_object_or_404(Project, id=project_id)
+    if payload.status not in MilestoneStatus.values:
+        raise HttpError(400, f"Invalid milestone status '{payload.status}'.")
+    milestone = Milestone.objects.create(
+        project=project,
+        title=payload.title.strip(),
+        description=payload.description,
+        order=payload.order,
+        status=payload.status,
+        due_date=payload.due_date,
+        completed_at=timezone.now() if payload.status == MilestoneStatus.COMPLETED else None,
+    )
+    return 201, milestone
+
+
+@admin_projects_router.patch(
+    "/milestones/{milestone_id}",
+    response=MilestoneOut,
+    operation_id="adminUpdateMilestone",
+)
+def admin_update_milestone(request, milestone_id: UUID, payload: MilestoneUpdateIn):
+    milestone = get_object_or_404(Milestone, id=milestone_id)
+    updates = payload.dict(exclude_unset=True)
+    if "status" in updates:
+        if updates["status"] not in MilestoneStatus.values:
+            raise HttpError(400, f"Invalid milestone status '{updates['status']}'.")
+        if updates["status"] == MilestoneStatus.COMPLETED and not milestone.completed_at:
+            milestone.completed_at = timezone.now()
+        elif updates["status"] != MilestoneStatus.COMPLETED:
+            milestone.completed_at = None
+    for field, value in updates.items():
+        setattr(milestone, field, value)
+    milestone.save()
+    return milestone
+
+
+@admin_projects_router.post(
+    "/projects/{project_id}/tasks",
+    response={201: AdminTaskOut},
+    operation_id="adminCreateTask",
+)
+def admin_create_task(request, project_id: UUID, payload: TaskCreateIn):
+    project = get_object_or_404(Project, id=project_id)
+    if payload.status not in TaskStatus.values:
+        raise HttpError(400, f"Invalid task status '{payload.status}'.")
+    if payload.priority not in TaskPriority.values:
+        raise HttpError(400, f"Invalid task priority '{payload.priority}'.")
+    milestone = None
+    if payload.milestone_id:
+        milestone = get_object_or_404(Milestone, id=payload.milestone_id, project=project)
+    task = Task.objects.create(
+        project=project,
+        milestone=milestone,
+        title=payload.title.strip(),
+        description=payload.description,
+        status=payload.status,
+        priority=payload.priority,
+        is_client_visible=payload.is_client_visible,
+        internal_notes=payload.internal_notes,
+        due_date=payload.due_date,
+    )
+    task = Task.objects.prefetch_related("comments__author").get(id=task.id)
+    return 201, _serialize_admin_task(task)
+
+
+@admin_projects_router.patch(
+    "/tasks/{task_id}",
+    response=AdminTaskOut,
+    operation_id="adminUpdateTask",
+)
+def admin_update_task(request, task_id: UUID, payload: TaskUpdateIn):
+    task = get_object_or_404(Task, id=task_id)
+    updates = payload.dict(exclude_unset=True)
+    if "status" in updates and updates["status"] not in TaskStatus.values:
+        raise HttpError(400, f"Invalid task status '{updates['status']}'.")
+    if "priority" in updates and updates["priority"] not in TaskPriority.values:
+        raise HttpError(400, f"Invalid task priority '{updates['priority']}'.")
+    if "milestone_id" in updates:
+        milestone_id = updates.pop("milestone_id")
+        task.milestone = (
+            get_object_or_404(Milestone, id=milestone_id, project=task.project)
+            if milestone_id
+            else None
+        )
+    for field, value in updates.items():
+        setattr(task, field, value)
+    task.save()
+    task = Task.objects.prefetch_related("comments__author").get(id=task.id)
+    return _serialize_admin_task(task)
+
+
+def _portal_projects_for_user(user):
+    qs = _project_queryset()
+    if user.role == UserRole.ADMIN or user.is_superuser:
+        return qs
+    org_ids = ClientMembership.objects.filter(user=user).values_list(
+        "organization_id", flat=True
+    )
+    return qs.filter(organization_id__in=org_ids)
+
+
+@portal_projects_router.get(
+    "/projects",
+    response=list[PortalProjectOut],
+    operation_id="portalListProjects",
+)
+def portal_list_projects(request):
+    return [_serialize_portal_project(p) for p in _portal_projects_for_user(request.auth)]
+
+
+@portal_projects_router.get(
+    "/projects/{slug}",
+    response=PortalProjectOut,
+    operation_id="portalGetProject",
+)
+def portal_get_project(request, slug: str):
+    project = _portal_projects_for_user(request.auth).filter(slug=slug).first()
+    if not project:
+        raise HttpError(404, "Project not found.")
+    return _serialize_portal_project(project)
+
+
+@portal_projects_router.post(
+    "/tasks/{task_id}/comments",
+    response={201: TaskCommentOut},
+    operation_id="portalCreateTaskComment",
+)
+def portal_create_task_comment(
+    request,
+    task_id: UUID,
+    payload: TaskCommentCreateIn,
+):
+    task = get_object_or_404(Task.objects.select_related("project"), id=task_id)
+    user = request.auth
+    if user.role != UserRole.ADMIN and not user.is_superuser:
+        has_access = (
+            task.is_client_visible
+            and ClientMembership.objects.filter(
+                user=user,
+                organization_id=task.project.organization_id,
+            ).exists()
+        )
+        if not has_access:
+            raise HttpError(404, "Task not found.")
+
+    comment = TaskComment.objects.create(
+        task=task,
+        author=user,
+        body=payload.body.strip(),
+    )
+    if user.role == UserRole.CLIENT:
+        notify_admins(
+            category=NotificationCategory.PROJECT_UPDATE,
+            severity=NotificationSeverity.INFO,
+            title=f"Client comment on '{task.title}'",
+            body=f"{user.full_name or user.email}: {comment.body[:180]}",
+            action_url=f"/projects",
+        )
+    return 201, _serialize_comment(comment)

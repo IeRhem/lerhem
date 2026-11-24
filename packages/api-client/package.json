@@ -1,0 +1,19 @@
+{
+  "name": "@lerhem/api-client",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./schema": "./src/schema.d.ts"
+  },
+  "scripts": {
+    "generate": "openapi-typescript ./openapi.json -o ./src/schema.d.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@lerhem/typescript-config": "workspace:*",
+    "openapi-typescript": "^7.6.1",
+    "typescript": "^5"
+  }
+}

@@ -1,0 +1,144 @@
+import uuid
+from django.conf import settings
+from django.db import models
+
+
+class ProjectStatus(models.TextChoices):
+    DISCOVERY = "DISCOVERY", "Discovery"
+    ACTIVE = "ACTIVE", "Active"
+    REVIEW = "REVIEW", "In Review"
+    COMPLETED = "COMPLETED", "Completed"
+    ON_HOLD = "ON_HOLD", "On Hold"
+
+
+class MilestoneStatus(models.TextChoices):
+    PENDING = "PENDING", "Pending"
+    IN_PROGRESS = "IN_PROGRESS", "In Progress"
+    COMPLETED = "COMPLETED", "Completed"
+
+
+class TaskStatus(models.TextChoices):
+    BACKLOG = "BACKLOG", "Backlog"
+    IN_PROGRESS = "IN_PROGRESS", "In Progress"
+    IN_REVIEW = "IN_REVIEW", "In Review"
+    DONE = "DONE", "Done"
+
+
+class TaskPriority(models.TextChoices):
+    LOW = "LOW", "Low"
+    MEDIUM = "MEDIUM", "Medium"
+    HIGH = "HIGH", "High"
+    URGENT = "URGENT", "Urgent"
+
+
+class Project(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    organization = models.ForeignKey(
+        "crm.ClientOrganization",
+        on_delete=models.CASCADE,
+        related_name="projects",
+    )
+    name = models.CharField(max_length=180)
+    slug = models.SlugField(max_length=180, unique=True)
+    summary = models.TextField(blank=True, default="")
+    status = models.CharField(
+        max_length=20,
+        choices=ProjectStatus.choices,
+        default=ProjectStatus.ACTIVE,
+    )
+    repo_full_name = models.CharField(max_length=200, blank=True, default="")
+    staging_url = models.URLField(blank=True, default="")
+    production_url = models.URLField(blank=True, default="")
+    target_launch_date = models.DateField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-updated_at"]
+
+    def __str__(self) -> str:
+        return f"{self.name} ({self.organization.name})"
+
+
+class Milestone(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    project = models.ForeignKey(
+        Project,
+        on_delete=models.CASCADE,
+        related_name="milestones",
+    )
+    title = models.CharField(max_length=180)
+    description = models.TextField(blank=True, default="")
+    order = models.PositiveIntegerField(default=0)
+    status = models.CharField(
+        max_length=20,
+        choices=MilestoneStatus.choices,
+        default=MilestoneStatus.PENDING,
+    )
+    due_date = models.DateField(null=True, blank=True)
+    completed_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["order", "created_at"]
+
+    def __str__(self) -> str:
+        return f"{self.project.name} — {self.title}"
+
+
+class Task(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    project = models.ForeignKey(
+        Project,
+        on_delete=models.CASCADE,
+        related_name="tasks",
+    )
+    milestone = models.ForeignKey(
+        Milestone,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="tasks",
+    )
+    title = models.CharField(max_length=220)
+    description = models.TextField(blank=True, default="")
+    status = models.CharField(
+        max_length=20,
+        choices=TaskStatus.choices,
+        default=TaskStatus.BACKLOG,
+    )
+    priority = models.CharField(
+        max_length=16,
+        choices=TaskPriority.choices,
+        default=TaskPriority.MEDIUM,
+    )
+    is_client_visible = models.BooleanField(default=False)
+    internal_notes = models.TextField(blank=True, default="")
+    due_date = models.DateField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-updated_at"]
+
+    def __str__(self) -> str:
+        return self.title
+
+
+class TaskComment(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    task = models.ForeignKey(
+        Task,
+        on_delete=models.CASCADE,
+        related_name="comments",
+    )
+    author = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="task_comments",
+    )
+    body = models.TextField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["created_at"]

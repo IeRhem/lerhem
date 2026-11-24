@@ -10,85 +10,49 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 # AGENTS.md
 
-Instructions for any AI coding agent (Claude Code, Cursor, etc.) working in this repo.
+Instructions for any AI coding agent (Claude Code, Cursor, Antigravity, etc.) working in this Turborepo.
 
 ## Project
 
-leRhem (Rhema Joseph) — personal portfolio for a freelance full-stack developer
-based in Taraba, Nigeria. Audience: potential clients (booking work) and
-employers. Primary goal of every page: get the visitor to either understand
-what's built, or click "Get in touch."
+leRhem (Rhema Joseph) — personal portfolio, freelance operating system, and client portal for a full-stack developer based in Taraba, Nigeria.
 
-## Stack
+## Monorepo Architecture
 
-- Next.js (App Router), TypeScript
-- Tailwind CSS v4 — theme lives entirely in `globals.css` as CSS variables
-  (`--primary`, `--secondary`, `--muted`, `--radius`, etc.). Do not introduce
-  a second color system, hardcoded hex values, or inline styles — use the
-  existing variables so the theme stays swappable from one file.
-- All components are hand-built — no component library (no shadcn/ui, no
-  Radix, no MUI). Base primitives (Button, Badge, Accordion, etc.) and
-  page-specific sections (Hero, Services, SelectedProjects, About, Journal,
-  ContactCTA) are all written from scratch against the design.
-- Because there's no library underneath, accessibility for interactive
-  components is on us, not free: any disclosure/accordion pattern (e.g. the
-  Services section) needs keyboard support (Enter/Space toggles, Tab reaches
-  each trigger) and `aria-expanded` on the trigger button. Don't skip this
-  because it "looks right" visually with just a mouse.
+- `apps/web` — Public portfolio (`lerhem.dev`, Next.js 16 App Router, port `3000`). Primary goal: help visitors understand what's built or click "Get in touch."
+- `apps/dashboard` — Invite-only Admin OS & Client Portal (`portal.lerhem.dev`, Next.js 16 App Router, port `3001`).
+- `apps/api` — Django + Django Ninja backend & Django-Q2 worker (`api.lerhem.dev`, port `8000`, managed via `uv`).
+- `packages/ui` (`@lerhem/ui`) — Single shared CSS-variable theme (`theme.css`) and hand-built accessible UI primitives.
+- `packages/api-client` (`@lerhem/api-client`) — OpenAPI-generated TypeScript types and typed API client from Django Ninja.
+- `packages/typescript-config` & `packages/eslint-config` — Shared tooling configs.
+
+## Stack & Design System Rules
+
+- Next.js 16 (App Router, `cacheComponents: true`, `proxy.ts`), TypeScript, Tailwind CSS v4.
+- Theme lives entirely in `packages/ui/src/styles/theme.css` as CSS variables (`--primary`, `--secondary`, `--muted`, `--radius`, etc.). Do not introduce a second color system, hardcoded hex values, or inline color styles — use the existing variables so the theme stays swappable from one file.
+- **`apps/web` & `packages/ui` are strictly hand-built** — no UI component libraries (no shadcn/ui, no Radix, no MUI). `apps/dashboard` shares `@lerhem/ui` and may use targeted headless utilities (e.g. drag-and-drop, data tables, charts) styled strictly with the shared CSS variables.
+- Accessibility for interactive components is on us: disclosures/accordions need keyboard support and `aria-expanded`, modal overlays use native `<dialog>` (`showModal()`), and forms require proper `<label>` associations and validation feedback.
+- **Browser Support**: Baseline Widely available features are safe without fallbacks; Newly/Limited available web platform features (such as `<dialog closedby>` or Popover) must include lightweight feature-detected progressive fallbacks.
 
 ## Conventions
 
 - **Components**: PascalCase filenames, one component per file.
-  - `/components/ui` — hand-built primitives (Button, Badge, Accordion, etc.)
-  - `/components/sections` — page sections (Hero, Services, etc.)
-  - `/components/shared` — anything reused across sections (buttons with
-    icons, logo mark, etc.)
-- **Server vs Client**: default to Server Components. Add `"use client"`
-  only where real interactivity is needed (the Services accordion, any form,
-  anything with `useState`/`useEffect`).
+- **Server vs Client**: default to Server Components. Add `"use client"` only where real interactivity is needed.
 - **Images**: always `next/image`, never a raw `<img>` tag.
-- **Fonts**: `--font-sans`, `--font-mono`, `--font-heading` in `globals.css`
-  are references, not definitions — they must be wired up via `next/font` in
-  `app/layout.tsx` (applied as `variable` classNames on `<body>`). If a
-  heading renders in the wrong font with no error, check this first.
+- **Fonts**: wired up via `next/font` in each app's `app/layout.tsx`.
 
 ## Content rules (non-negotiable)
 
-- **Never commit placeholder content.** No Lorem ipsum, no Figma-ipsum, no
-  duplicate dummy entries (e.g. the same project screenshot repeated, three
-  identical journal posts). Treat this as a build-blocking issue, not a TODO
-  — a visitor seeing filler text on a portfolio that pitches "I ship
-  production, not demos" undermines the entire pitch.
-- If real content (a project screenshot, a testimonial, a blog post) isn't
-  ready yet, remove the section or component entirely rather than shipping
-  it empty or fake. A shorter, fully real page beats a longer page with gaps.
+- **Never commit placeholder content.** No Lorem ipsum, no Figma-ipsum, no fictional dummy entries.
+- If real content (a case study, a testimonial, a journal post) isn't published yet in `apps/api`, `apps/web` hides the section cleanly rather than rendering filler.
 
 ## Commands
 
-- `pnpm dev` — local dev server
-- `pnpm build` — production build; run this before calling any section done
-- `pnpm lint` — lint check
+- `pnpm dev` — starts `web` (`:3000`), `dashboard` (`:3001`), and `api` (`:8000`) via Turborepo
+- `pnpm build` — production build across all workspaces; run before calling any feature done
+- `pnpm lint` — lint check across workspaces
+- `pnpm generate:api` — exports OpenAPI schema from `apps/api` and regenerates `@lerhem/api-client`
 
-Package manager is pnpm — don't run `npm install` or commit a `package-lock.json` alongside `pnpm-lock.yaml`.
-
-## Suggested structure
-
-```
-/app
-  page.tsx           # composition only — imports section components
-  layout.tsx         # font setup, metadata
-/components
-  /ui                # hand-built primitives (Button, Badge, Accordion, etc.)
-  /sections           # Hero, Services, SelectedProjects, About, Journal, ContactCTA
-  /shared
-/lib
-  utils.ts           # cn() and other helpers
-```
-
-## Out of scope for now
-
-- Comments / testimonials section — not yet designed. Do not scaffold a
-  component or route for it until real content exists.
+Package manager is `pnpm` for JS/TS and `uv` for Python (`apps/api`).
 
 <!-- BEGIN:nextjs-agent-feedback -->
 

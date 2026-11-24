@@ -1,0 +1,268 @@
+import type { components } from "./schema";
+
+export type Schemas = components["schemas"];
+export type UserOut = Schemas["UserOut"];
+export type TokenPairOut = Schemas["TokenPairOut"];
+export type InviteOut = Schemas["InviteOut"];
+export type CaseStudyPublicOut = Schemas["CaseStudyPublicOut"];
+export type CaseStudyAdminOut = Schemas["CaseStudyAdminOut"];
+export type CaseStudyWriteIn = Schemas["CaseStudyWriteIn"];
+export type JournalEntryPublicOut = Schemas["JournalEntryPublicOut"];
+export type JournalEntryAdminOut = Schemas["JournalEntryAdminOut"];
+export type JournalEntryWriteIn = Schemas["JournalEntryWriteIn"];
+export type InquiryCreateIn = Schemas["InquiryCreateIn"];
+export type InquirySubmittedOut = Schemas["InquirySubmittedOut"];
+export type InquiryAdminOut = Schemas["InquiryAdminOut"];
+export type ClientOrganizationOut = Schemas["ClientOrganizationOut"];
+export type ClientOrganizationCreateIn = Schemas["ClientOrganizationCreateIn"];
+export type AdminOverviewOut = Schemas["AdminOverviewOut"];
+export type AdminProjectOut = Schemas["AdminProjectOut"];
+export type ProjectCreateIn = Schemas["ProjectCreateIn"];
+export type MilestoneOut = Schemas["MilestoneOut"];
+export type MilestoneCreateIn = Schemas["MilestoneCreateIn"];
+export type AdminTaskOut = Schemas["AdminTaskOut"];
+export type TaskCreateIn = Schemas["TaskCreateIn"];
+export type PortalProjectOut = Schemas["PortalProjectOut"];
+export type PortalTaskOut = Schemas["PortalTaskOut"];
+export type NotificationOut = Schemas["NotificationOut"];
+
+export class ApiError extends Error {
+  readonly status: number;
+  readonly detail: string;
+
+  constructor(status: number, detail: string) {
+    super(detail);
+    this.name = "ApiError";
+    this.status = status;
+    this.detail = detail;
+  }
+}
+
+export interface ApiClientOptions {
+  baseUrl?: string;
+  accessToken?: string;
+  fetchInit?: RequestInit;
+}
+
+function readEnv(key: string): string | undefined {
+  const proc = (
+    globalThis as { process?: { env?: Record<string, string | undefined> } }
+  ).process;
+  return proc?.env?.[key];
+}
+
+export function getDefaultApiBaseUrl(): string {
+  if (typeof window === "undefined") {
+    return (
+      readEnv("API_INTERNAL_URL") ||
+      readEnv("NEXT_PUBLIC_API_URL") ||
+      "http://127.0.0.1:8000"
+    ).replace(/\/$/, "");
+  }
+  return (readEnv("NEXT_PUBLIC_API_URL") || "http://localhost:8000").replace(
+    /\/$/,
+    "",
+  );
+}
+
+export function createApiClient(options: ApiClientOptions = {}) {
+  const baseUrl = (options.baseUrl || getDefaultApiBaseUrl()).replace(/\/$/, "");
+
+  async function request<T>(
+    path: string,
+    init: RequestInit = {},
+  ): Promise<T> {
+    const headers = new Headers(options.fetchInit?.headers);
+    if (init.headers) {
+      new Headers(init.headers).forEach((value, key) => headers.set(key, value));
+    }
+    if (options.accessToken) {
+      headers.set("Authorization", `Bearer ${options.accessToken}`);
+    }
+    if (init.body && !headers.has("Content-Type")) {
+      headers.set("Content-Type", "application/json");
+    }
+
+    const response = await fetch(`${baseUrl}${path}`, {
+      ...options.fetchInit,
+      ...init,
+      headers,
+    });
+
+    if (!response.ok) {
+      let detail = `Request failed (${response.status})`;
+      try {
+        const body = (await response.json()) as { detail?: unknown };
+        if (typeof body?.detail === "string") {
+          detail = body.detail;
+        } else if (Array.isArray(body?.detail)) {
+          detail = body.detail
+            .map((item: { msg?: string }) => item?.msg || JSON.stringify(item))
+            .join("; ");
+        }
+      } catch {
+        // Ignore non-JSON error payloads
+      }
+      throw new ApiError(response.status, detail);
+    }
+
+    if (response.status === 204) {
+      return undefined as T;
+    }
+
+    return (await response.json()) as T;
+  }
+
+  return {
+    health: () => request<Schemas["HealthOut"]>("/api/v1/health"),
+
+    // Auth
+    login: (payload: Schemas["LoginIn"]) =>
+      request<TokenPairOut>("/api/v1/auth/login", {
+        method: "POST",
+        body: JSON.stringify(payload),
+      }),
+    refresh: (refresh: string) =>
+      request<TokenPairOut>("/api/v1/auth/refresh", {
+        method: "POST",
+        body: JSON.stringify({ refresh }),
+      }),
+    verifyMagicLink: (payload: Schemas["MagicLinkVerifyIn"]) =>
+      request<TokenPairOut>("/api/v1/auth/magic-link/verify", {
+        method: "POST",
+        body: JSON.stringify(payload),
+      }),
+    getMe: () => request<UserOut>("/api/v1/auth/me"),
+    createInvite: (payload: Schemas["InviteCreateIn"]) =>
+      request<InviteOut>("/api/v1/auth/invites", {
+        method: "POST",
+        body: JSON.stringify(payload),
+      }),
+
+    // Public Portfolio & Inquiries
+    listPublishedCaseStudies: () =>
+      request<CaseStudyPublicOut[]>("/api/v1/content/case-studies"),
+    getPublishedCaseStudy: (slug: string) =>
+      request<CaseStudyPublicOut>(
+        `/api/v1/content/case-studies/${encodeURIComponent(slug)}`,
+      ),
+    listPublishedJournalEntries: () =>
+      request<JournalEntryPublicOut[]>("/api/v1/content/journal"),
+    getPublishedJournalEntry: (slug: string) =>
+      request<JournalEntryPublicOut>(
+        `/api/v1/content/journal/${encodeURIComponent(slug)}`,
+      ),
+    submitInquiry: (payload: InquiryCreateIn) =>
+      request<InquirySubmittedOut>("/api/v1/inquiries", {
+        method: "POST",
+        body: JSON.stringify(payload),
+      }),
+
+    // Notifications
+    listNotifications: () => request<NotificationOut[]>("/api/v1/notifications"),
+    markNotificationRead: (id: string) =>
+      request<NotificationOut>(`/api/v1/notifications/${id}/read`, {
+        method: "POST",
+      }),
+
+    // Admin Overview & CRM
+    getAdminOverview: () => request<AdminOverviewOut>("/api/v1/admin/overview"),
+    listInquiries: () => request<InquiryAdminOut[]>("/api/v1/admin/inquiries"),
+    updateInquiryStatus: (id: string, status: string) =>
+      request<InquiryAdminOut>(`/api/v1/admin/inquiries/${id}`, {
+        method: "PATCH",
+        body: JSON.stringify({ status }),
+      }),
+    listClients: () => request<ClientOrganizationOut[]>("/api/v1/admin/clients"),
+    createClient: (payload: ClientOrganizationCreateIn) =>
+      request<ClientOrganizationOut>("/api/v1/admin/clients", {
+        method: "POST",
+        body: JSON.stringify(payload),
+      }),
+
+    // Admin Content CMS
+    adminListCaseStudies: () =>
+      request<CaseStudyAdminOut[]>("/api/v1/admin/case-studies"),
+    adminCreateCaseStudy: (payload: CaseStudyWriteIn) =>
+      request<CaseStudyAdminOut>("/api/v1/admin/case-studies", {
+        method: "POST",
+        body: JSON.stringify(payload),
+      }),
+    adminUpdateCaseStudy: (id: string, payload: Schemas["CaseStudyPatchIn"]) =>
+      request<CaseStudyAdminOut>(`/api/v1/admin/case-studies/${id}`, {
+        method: "PATCH",
+        body: JSON.stringify(payload),
+      }),
+    adminDeleteCaseStudy: (id: string) =>
+      request<void>(`/api/v1/admin/case-studies/${id}`, {
+        method: "DELETE",
+      }),
+    adminListJournalEntries: () =>
+      request<JournalEntryAdminOut[]>("/api/v1/admin/journal"),
+    adminCreateJournalEntry: (payload: JournalEntryWriteIn) =>
+      request<JournalEntryAdminOut>("/api/v1/admin/journal", {
+        method: "POST",
+        body: JSON.stringify(payload),
+      }),
+    adminUpdateJournalEntry: (
+      id: string,
+      payload: Schemas["JournalEntryPatchIn"],
+    ) =>
+      request<JournalEntryAdminOut>(`/api/v1/admin/journal/${id}`, {
+        method: "PATCH",
+        body: JSON.stringify(payload),
+      }),
+    adminDeleteJournalEntry: (id: string) =>
+      request<void>(`/api/v1/admin/journal/${id}`, {
+        method: "DELETE",
+      }),
+
+    // Admin Projects, Milestones & Tasks
+    adminListProjects: () =>
+      request<AdminProjectOut[]>("/api/v1/admin/projects"),
+    adminCreateProject: (payload: ProjectCreateIn) =>
+      request<AdminProjectOut>("/api/v1/admin/projects", {
+        method: "POST",
+        body: JSON.stringify(payload),
+      }),
+    adminCreateMilestone: (projectId: string, payload: MilestoneCreateIn) =>
+      request<MilestoneOut>(`/api/v1/admin/projects/${projectId}/milestones`, {
+        method: "POST",
+        body: JSON.stringify(payload),
+      }),
+    adminUpdateMilestone: (
+      milestoneId: string,
+      payload: Schemas["MilestoneUpdateIn"],
+    ) =>
+      request<MilestoneOut>(`/api/v1/admin/milestones/${milestoneId}`, {
+        method: "PATCH",
+        body: JSON.stringify(payload),
+      }),
+    adminCreateTask: (projectId: string, payload: TaskCreateIn) =>
+      request<AdminTaskOut>(`/api/v1/admin/projects/${projectId}/tasks`, {
+        method: "POST",
+        body: JSON.stringify(payload),
+      }),
+    adminUpdateTask: (taskId: string, payload: Schemas["TaskUpdateIn"]) =>
+      request<AdminTaskOut>(`/api/v1/admin/tasks/${taskId}`, {
+        method: "PATCH",
+        body: JSON.stringify(payload),
+      }),
+
+    // Client Portal
+    portalListProjects: () =>
+      request<PortalProjectOut[]>("/api/v1/portal/projects"),
+    portalGetProject: (slug: string) =>
+      request<PortalProjectOut>(
+        `/api/v1/portal/projects/${encodeURIComponent(slug)}`,
+      ),
+    portalCreateTaskComment: (taskId: string, body: string) =>
+      request<Schemas["TaskCommentOut"]>(
+        `/api/v1/portal/tasks/${taskId}/comments`,
+        {
+          method: "POST",
+          body: JSON.stringify({ body }),
+        },
+      ),
+  };
+}
