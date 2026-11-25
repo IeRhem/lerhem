@@ -67,6 +67,7 @@ class Inquiry(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     name = models.CharField(max_length=160)
     email = models.EmailField()
+    phone = models.CharField(max_length=40, blank=True, default="")
     company = models.CharField(max_length=160, blank=True, default="")
     budget_range = models.CharField(max_length=80, blank=True, default="")
     timeline = models.CharField(max_length=80, blank=True, default="")

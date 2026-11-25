@@ -804,6 +804,10 @@
             "title": "Name",
             "type": "string"
           },
+          "phone": {
+            "title": "Phone",
+            "type": "string"
+          },
           "project_summary": {
             "title": "Project Summary",
             "type": "string"
@@ -821,6 +825,7 @@
           "id",
           "name",
           "email",
+          "phone",
           "company",
           "budget_range",
           "timeline",
@@ -854,6 +859,12 @@
             "maxLength": 160,
             "minLength": 2,
             "title": "Name",
+            "type": "string"
+          },
+          "phone": {
+            "default": "",
+            "maxLength": 40,
+            "title": "Phone",
             "type": "string"
           },
           "project_summary": {
@@ -1944,6 +1955,68 @@
         "title": "RefreshIn",
         "type": "object"
       },
+      "SiteSettingsOut": {
+        "properties": {
+          "contact_email": {
+            "title": "Contact Email",
+            "type": "string"
+          },
+          "location": {
+            "title": "Location",
+            "type": "string"
+          },
+          "prefer_whatsapp_on_contact": {
+            "title": "Prefer Whatsapp On Contact",
+            "type": "boolean"
+          },
+          "whatsapp_number": {
+            "title": "Whatsapp Number",
+            "type": "string"
+          },
+          "whatsapp_url": {
+            "title": "Whatsapp Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "contact_email",
+          "whatsapp_number",
+          "whatsapp_url",
+          "location",
+          "prefer_whatsapp_on_contact"
+        ],
+        "title": "SiteSettingsOut",
+        "type": "object"
+      },
+      "SiteSettingsUpdateIn": {
+        "properties": {
+          "contact_email": {
+            "default": "",
+            "maxLength": 254,
+            "title": "Contact Email",
+            "type": "string"
+          },
+          "location": {
+            "default": "Taraba, Nigeria",
+            "maxLength": 120,
+            "title": "Location",
+            "type": "string"
+          },
+          "prefer_whatsapp_on_contact": {
+            "default": true,
+            "title": "Prefer Whatsapp On Contact",
+            "type": "boolean"
+          },
+          "whatsapp_number": {
+            "default": "",
+            "maxLength": 40,
+            "title": "Whatsapp Number",
+            "type": "string"
+          }
+        },
+        "title": "SiteSettingsUpdateIn",
+        "type": "object"
+      },
       "TaskCommentCreateIn": {
         "properties": {
           "body": {
@@ -2945,6 +3018,68 @@
         ]
       }
     },
+    "/api/v1/admin/site-settings": {
+      "get": {
+        "operationId": "adminGetSiteSettings",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SiteSettingsOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "AdminJWTAuth": []
+          }
+        ],
+        "summary": "Admin Get Site Settings",
+        "tags": [
+          "Admin Content"
+        ]
+      },
+      "put": {
+        "operationId": "adminUpdateSiteSettings",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SiteSettingsUpdateIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SiteSettingsOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "AdminJWTAuth": []
+          }
+        ],
+        "summary": "Admin Update Site Settings",
+        "tags": [
+          "Admin Content"
+        ]
+      }
+    },
     "/api/v1/admin/tasks/{task_id}": {
       "patch": {
         "operationId": "adminUpdateTask",
@@ -3264,6 +3399,28 @@
           }
         },
         "summary": "Get Published Journal Entry",
+        "tags": [
+          "Public Content"
+        ]
+      }
+    },
+    "/api/v1/content/site-settings": {
+      "get": {
+        "operationId": "getPublicSiteSettings",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SiteSettingsOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Get Public Site Settings",
         "tags": [
           "Public Content"
         ]

@@ -15,6 +15,6 @@ class ClientMembershipAdmin(admin.ModelAdmin):
 
 @admin.register(Inquiry)
 class InquiryAdmin(admin.ModelAdmin):
-    list_display = ("name", "email", "company", "budget_range", "status", "created_at")
+    list_display = ("name", "email", "phone", "company", "budget_range", "status", "created_at")
     list_filter = ("status",)
-    search_fields = ("name", "email", "company", "project_summary")
+    search_fields = ("name", "email", "phone", "company", "project_summary")

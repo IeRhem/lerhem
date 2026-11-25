@@ -48,6 +48,18 @@ async function InquiriesContent() {
                   {lead.email}
                   {lead.company ? ` • ${lead.company}` : ""}
                 </div>
+                {lead.phone && (
+                  <div className="mt-1 text-xs font-medium">
+                    <a
+                      href={`https://wa.me/${lead.phone.replace(/\D/g, "")}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-secondary hover:underline"
+                    >
+                      WhatsApp: {lead.phone} &nearr;
+                    </a>
+                  </div>
+                )}
               </th>
               <td data-label="Budget & Timeline" className="px-4 py-4 text-muted-foreground">
                 <div>{lead.budget_range || "Unspecified"}</div>

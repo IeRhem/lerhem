@@ -100,3 +100,18 @@ class JournalEntryPatchIn(Schema):
     reading_time_minutes: int | None = None
     tags: list[str] | None = None
     status: str | None = None
+
+
+class SiteSettingsOut(Schema):
+    contact_email: str
+    whatsapp_number: str
+    whatsapp_url: str
+    location: str
+    prefer_whatsapp_on_contact: bool
+
+
+class SiteSettingsUpdateIn(Schema):
+    contact_email: str = Field(default="", max_length=254)
+    whatsapp_number: str = Field(default="", max_length=40)
+    location: str = Field(default="Taraba, Nigeria", max_length=120)
+    prefer_whatsapp_on_contact: bool = True

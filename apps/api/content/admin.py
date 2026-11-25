@@ -1,5 +1,16 @@
 from django.contrib import admin
-from .models import CaseStudy, JournalEntry
+from .models import CaseStudy, JournalEntry, SiteSettings
+
+
+@admin.register(SiteSettings)
+class SiteSettingsAdmin(admin.ModelAdmin):
+    list_display = (
+        "contact_email",
+        "whatsapp_number",
+        "location",
+        "prefer_whatsapp_on_contact",
+        "updated_at",
+    )
 
 
 @admin.register(CaseStudy)

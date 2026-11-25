@@ -1,25 +1,24 @@
-import {
-  IconBrandGithubFilled,
-  IconBrandInstagramFilled,
-  IconBrandLinkedinFilled,
-  IconBrandX,
-  IconBrandYoutubeFilled,
-} from "@tabler/icons-react";
 import Link from "next/link";
+import GradientASCII from "@/components/ui/GradientASCII";
 import CTAButton from "@/components/shared/CTAButton";
-
-const socialLinks = [
-  { name: "GitHub", href: "https://github.com/IeRhem", icon: <IconBrandGithubFilled /> },
-  { name: "LinkedIn", href: "https://www.linkedin.com/in/lerhem", icon: <IconBrandLinkedinFilled /> },
-  { name: "X", href: "https://x.com/leRhem", icon: <IconBrandX stroke={2} /> },
-  { name: "Instagram", href: "https://www.instagram.com/lerhem_01/", icon: <IconBrandInstagramFilled /> },
-  { name: "YouTube", href: "https://www.youtube.com/@leRhem.1", icon: <IconBrandYoutubeFilled /> },
-];
+import { socialLinks } from "@/lib/socials";
 
 export default function ContactFooter() {
   return (
-    <section className="relative isolate z-20 mt-20 overflow-hidden">
-      <div className="z-10 mt-20">
+    <footer className="relative mt-auto pt-20">
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute bottom-0 left-1/2 z-1 h-full w-screen -translate-x-1/2"
+      >
+        <GradientASCII
+          shape="horizon"
+          cellSize={18}
+          density={0.8}
+          className="scale-y-[-1]"
+        />
+      </div>
+
+      <div className="relative z-20 overflow-hidden pt-20">
         <div className="my-10 flex flex-col items-end gap-6 font-heading font-medium lg:flex-row lg:justify-between">
           <p
             data-reveal
@@ -49,14 +48,15 @@ export default function ContactFooter() {
           </div>
           <span className="text-xl font-semibold">&copy;2026</span>
         </div>
+
+        <p
+          aria-hidden="true"
+          data-reveal
+          className="mt-20 mb-[-0.14em] text-center font-bitcount text-8xl leading-none text-white lg:mb-[-0.16em] lg:text-[18rem]"
+        >
+          leRhem
+        </p>
       </div>
-      <p
-        aria-hidden="true"
-        data-reveal
-        className="z-10 mb-[-0.14em] mt-20 text-center font-bitcount text-8xl leading-none text-white lg:mb-[-0.16em] lg:text-[18rem]"
-      >
-        leRhem
-      </p>
-    </section>
+    </footer>
   );
 }

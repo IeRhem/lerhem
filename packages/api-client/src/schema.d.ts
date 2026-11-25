@@ -231,6 +231,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/site-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Admin Get Site Settings */
+        get: operations["adminGetSiteSettings"];
+        /** Admin Update Site Settings */
+        put: operations["adminUpdateSiteSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/tasks/{task_id}": {
         parameters: {
             query?: never;
@@ -393,6 +411,23 @@ export interface paths {
         };
         /** Get Published Journal Entry */
         get: operations["getPublishedJournalEntry"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/content/site-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Public Site Settings */
+        get: operations["getPublicSiteSettings"];
         put?: never;
         post?: never;
         delete?: never;
@@ -845,6 +880,8 @@ export interface components {
             id: string;
             /** Name */
             name: string;
+            /** Phone */
+            phone: string;
             /** Project Summary */
             project_summary: string;
             /** Status */
@@ -871,6 +908,11 @@ export interface components {
             email: string;
             /** Name */
             name: string;
+            /**
+             * Phone
+             * @default
+             */
+            phone: string;
             /** Project Summary */
             project_summary: string;
             /**
@@ -1283,6 +1325,42 @@ export interface components {
         RefreshIn: {
             /** Refresh */
             refresh: string;
+        };
+        /** SiteSettingsOut */
+        SiteSettingsOut: {
+            /** Contact Email */
+            contact_email: string;
+            /** Location */
+            location: string;
+            /** Prefer Whatsapp On Contact */
+            prefer_whatsapp_on_contact: boolean;
+            /** Whatsapp Number */
+            whatsapp_number: string;
+            /** Whatsapp Url */
+            whatsapp_url: string;
+        };
+        /** SiteSettingsUpdateIn */
+        SiteSettingsUpdateIn: {
+            /**
+             * Contact Email
+             * @default
+             */
+            contact_email: string;
+            /**
+             * Location
+             * @default Taraba, Nigeria
+             */
+            location: string;
+            /**
+             * Prefer Whatsapp On Contact
+             * @default true
+             */
+            prefer_whatsapp_on_contact: boolean;
+            /**
+             * Whatsapp Number
+             * @default
+             */
+            whatsapp_number: string;
         };
         /** TaskCommentCreateIn */
         TaskCommentCreateIn: {
@@ -1832,6 +1910,50 @@ export interface operations {
             };
         };
     };
+    adminGetSiteSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteSettingsOut"];
+                };
+            };
+        };
+    };
+    adminUpdateSiteSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SiteSettingsUpdateIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteSettingsOut"];
+                };
+            };
+        };
+    };
     adminUpdateTask: {
         parameters: {
             query?: never;
@@ -2054,6 +2176,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["JournalEntryPublicOut"];
+                };
+            };
+        };
+    };
+    getPublicSiteSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteSettingsOut"];
                 };
             };
         };

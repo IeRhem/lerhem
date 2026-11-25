@@ -7,6 +7,7 @@ from pydantic import EmailStr, Field
 class InquiryCreateIn(Schema):
     name: str = Field(..., min_length=2, max_length=160)
     email: EmailStr
+    phone: str = Field(default="", max_length=40)
     company: str = Field(default="", max_length=160)
     budget_range: str = Field(default="", max_length=80)
     timeline: str = Field(default="", max_length=80)
@@ -24,6 +25,7 @@ class InquiryAdminOut(Schema):
     id: UUID
     name: str
     email: str
+    phone: str
     company: str
     budget_range: str
     timeline: str

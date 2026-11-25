@@ -32,6 +32,7 @@ class LerhemApiTestSuite(TestCase):
                 {
                     "name": "Adaeze Okonkwo",
                     "email": "ada@fintech.ng",
+                    "phone": "+2348012345678",
                     "company": "KoboFlow",
                     "budget_range": "$10k - $25k",
                     "timeline": "6-8 weeks",
@@ -50,6 +51,30 @@ class LerhemApiTestSuite(TestCase):
         self.assertEqual(notifs_res.status_code, 200)
         self.assertEqual(len(notifs_res.json()), 1)
         self.assertIn("Adaeze Okonkwo", notifs_res.json()[0]["title"])
+
+    def test_site_settings_whatsapp_and_email_roundtrip(self) -> None:
+        update_res = self.http.put(
+            "/api/v1/admin/site-settings",
+            data=json.dumps(
+                {
+                    "contact_email": "hello@lerhem.dev",
+                    "whatsapp_number": "+234 801 234 5678",
+                    "location": "Taraba, Nigeria",
+                    "prefer_whatsapp_on_contact": True,
+                }
+            ),
+            content_type="application/json",
+            **self.admin_headers,
+        )
+        self.assertEqual(update_res.status_code, 200)
+        self.assertEqual(
+            update_res.json()["whatsapp_url"], "https://wa.me/2348012345678"
+        )
+
+        public_res = self.http.get("/api/v1/content/site-settings")
+        self.assertEqual(public_res.status_code, 200)
+        self.assertEqual(public_res.json()["contact_email"], "hello@lerhem.dev")
+        self.assertTrue(public_res.json()["prefer_whatsapp_on_contact"])
 
     def test_published_case_studies_isolated_from_drafts(self) -> None:
         CaseStudy.objects.create(

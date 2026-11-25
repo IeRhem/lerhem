@@ -4,7 +4,28 @@ import {
   createApiClient,
   type CaseStudyPublicOut,
   type JournalEntryPublicOut,
+  type SiteSettingsOut,
 } from "@lerhem/api-client";
+
+const defaultSiteSettings: SiteSettingsOut = {
+  contact_email: process.env.NEXT_PUBLIC_CONTACT_EMAIL || "rhema.lemua@gmail.com",
+  whatsapp_number: "",
+  whatsapp_url: "",
+  location: "Taraba, Nigeria",
+  prefer_whatsapp_on_contact: true,
+};
+
+export async function getPublicSiteSettings(): Promise<SiteSettingsOut> {
+  "use cache";
+  cacheLife("hours");
+  cacheTag("site-settings");
+
+  try {
+    return await createApiClient().getSiteSettings();
+  } catch {
+    return defaultSiteSettings;
+  }
+}
 
 export async function getPublishedCaseStudies(): Promise<CaseStudyPublicOut[]> {
   "use cache";

@@ -36,6 +36,7 @@ def submit_inquiry(request, payload: InquiryCreateIn):
     inquiry = Inquiry.objects.create(
         name=payload.name.strip(),
         email=payload.email.strip().lower(),
+        phone=payload.phone.strip(),
         company=payload.company.strip(),
         budget_range=payload.budget_range.strip(),
         timeline=payload.timeline.strip(),

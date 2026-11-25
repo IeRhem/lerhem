@@ -10,6 +10,41 @@ export interface ActionResult {
   inviteUrl?: string;
 }
 
+export async function updateSiteSettingsAction(
+  _prev: ActionResult,
+  formData: FormData,
+): Promise<ActionResult> {
+  const { accessToken } = await requireAdminSession();
+  const contact_email = String(formData.get("contact_email") ?? "").trim();
+  const whatsapp_number = String(formData.get("whatsapp_number") ?? "").trim();
+  const location = String(formData.get("location") ?? "").trim();
+  const prefer_whatsapp_on_contact =
+    formData.get("prefer_whatsapp_on_contact") === "on";
+
+  try {
+    await createApiClient({ accessToken }).adminUpdateSiteSettings({
+      contact_email,
+      whatsapp_number,
+      location,
+      prefer_whatsapp_on_contact,
+    });
+    revalidatePath("/settings");
+    return {
+      ok: true,
+      message:
+        "Saved public contact settings and revalidated lerhem.dev/contact.",
+    };
+  } catch (error) {
+    return {
+      ok: false,
+      message:
+        error instanceof ApiError
+          ? error.detail
+          : "Failed to save contact settings.",
+    };
+  }
+}
+
 export async function updateInquiryStatusAction(formData: FormData) {
   const { accessToken } = await requireAdminSession();
   const id = String(formData.get("inquiry_id") ?? "");

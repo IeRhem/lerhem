@@ -67,3 +67,33 @@ class JournalEntry(models.Model):
 
     def __str__(self) -> str:
         return f"{self.title} ({self.status})"
+
+
+class SiteSettings(models.Model):
+    singleton_id = models.PositiveSmallIntegerField(
+        primary_key=True, default=1, editable=False
+    )
+    contact_email = models.EmailField(blank=True, default="rhema.lemua@gmail.com")
+    whatsapp_number = models.CharField(max_length=40, blank=True, default="")
+    location = models.CharField(
+        max_length=120, blank=True, default="Taraba, Nigeria"
+    )
+    prefer_whatsapp_on_contact = models.BooleanField(default=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = "Site Settings"
+        verbose_name_plural = "Site Settings"
+
+    @classmethod
+    def load(cls) -> "SiteSettings":
+        obj, _ = cls.objects.get_or_create(singleton_id=1)
+        return obj
+
+    @property
+    def whatsapp_url(self) -> str:
+        digits = "".join(ch for ch in self.whatsapp_number if ch.isdigit())
+        return f"https://wa.me/{digits}" if digits else ""
+
+    def __str__(self) -> str:
+        return "Public Contact & Site Settings"

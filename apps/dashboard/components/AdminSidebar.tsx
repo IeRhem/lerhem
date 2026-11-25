@@ -6,6 +6,7 @@ import {
   IconInbox,
   IconLayoutDashboard,
   IconLogout,
+  IconSettings,
 } from "@tabler/icons-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -16,6 +17,7 @@ const navItems = [
   { href: "/inquiries", label: "Inquiries", icon: IconInbox },
   { href: "/projects", label: "Clients & Projects", icon: IconBriefcase },
   { href: "/content", label: "Portfolio & Journal", icon: IconArticle },
+  { href: "/settings", label: "Contact Settings", icon: IconSettings },
 ];
 
 export default function AdminSidebar() {

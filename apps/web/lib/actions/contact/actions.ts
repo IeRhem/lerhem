@@ -14,6 +14,7 @@ export async function submitContactInquiry(
 ): Promise<ContactActionState> {
   const name = String(formData.get("name") ?? "").trim();
   const email = String(formData.get("email") ?? "").trim();
+  const phone = String(formData.get("phone") ?? "").trim();
   const company = String(formData.get("company") ?? "").trim();
   const budget_range = String(formData.get("budget_range") ?? "").trim();
   const timeline = String(formData.get("timeline") ?? "").trim();
@@ -44,6 +45,7 @@ export async function submitContactInquiry(
     const result = await createApiClient().submitInquiry({
       name,
       email,
+      phone,
       company,
       budget_range,
       timeline,

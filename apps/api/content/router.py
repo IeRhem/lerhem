@@ -7,7 +7,7 @@ from ninja.errors import HttpError
 
 from config.auth import admin_auth
 from projects.models import Project
-from .models import CaseStudy, ContentStatus, JournalEntry
+from .models import CaseStudy, ContentStatus, JournalEntry, SiteSettings
 from .schemas import (
     CaseStudyAdminOut,
     CaseStudyPatchIn,
@@ -17,6 +17,8 @@ from .schemas import (
     JournalEntryPatchIn,
     JournalEntryPublicOut,
     JournalEntryWriteIn,
+    SiteSettingsOut,
+    SiteSettingsUpdateIn,
 )
 from .services import trigger_web_revalidation
 
@@ -27,6 +29,43 @@ admin_content_router = Router(tags=["Admin Content"], auth=admin_auth)
 def _estimate_reading_minutes(markdown_text: str) -> int:
     words = len(markdown_text.split())
     return max(1, math.ceil(words / 220))
+
+
+@public_content_router.get(
+    "/site-settings",
+    response=SiteSettingsOut,
+    operation_id="getPublicSiteSettings",
+)
+def get_public_site_settings(request):
+    return SiteSettings.load()
+
+
+@admin_content_router.get(
+    "/site-settings",
+    response=SiteSettingsOut,
+    operation_id="adminGetSiteSettings",
+)
+def admin_get_site_settings(request):
+    return SiteSettings.load()
+
+
+@admin_content_router.put(
+    "/site-settings",
+    response=SiteSettingsOut,
+    operation_id="adminUpdateSiteSettings",
+)
+def admin_update_site_settings(request, payload: SiteSettingsUpdateIn):
+    settings_obj = SiteSettings.load()
+    email = payload.contact_email.strip().lower()
+    if email and "@" not in email:
+        raise HttpError(400, "Please provide a valid contact email address.")
+    settings_obj.contact_email = email
+    settings_obj.whatsapp_number = payload.whatsapp_number.strip()
+    settings_obj.location = payload.location.strip()
+    settings_obj.prefer_whatsapp_on_contact = payload.prefer_whatsapp_on_contact
+    settings_obj.save()
+    trigger_web_revalidation(["site-settings"])
+    return settings_obj
 
 
 @public_content_router.get(

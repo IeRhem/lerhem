@@ -1,9 +1,9 @@
 import Image from "next/image";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { Badge } from "@lerhem/ui";
 import MarkdownArticle from "@/components/shared/MarkdownArticle";
+import PageBreadcrumbs from "@/components/shared/PageBreadcrumbs";
 import { getPublishedCaseStudy } from "@/lib/content";
 
 async function CaseStudyDetails({
@@ -18,7 +18,15 @@ async function CaseStudyDetails({
 
   return (
     <>
-      <header className="mt-12 flex flex-col gap-6">
+      <PageBreadcrumbs
+        items={[
+          { label: "Home", href: "/" },
+          { label: "Projects", href: "/projects" },
+          { label: project.title, href: `/projects/${project.slug}` },
+        ]}
+      />
+
+      <header className="mt-8 flex flex-col gap-6">
         <div className="flex flex-wrap items-center gap-2">
           <Badge variant="secondary">{project.category}</Badge>
           {project.tech_stack.map((tech) => (
@@ -83,18 +91,20 @@ export default function ProjectDetailsPage(
   props: PageProps<"/projects/[slug]">,
 ) {
   return (
-    <main className="mx-auto mt-10 w-full max-w-6xl px-6 py-16 text-foreground sm:px-10">
-      <Link
-        href="/projects"
-        className="inline-flex rounded-lg border border-border px-5 py-2 text-sm text-muted-foreground transition-colors hover:border-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
-      >
-        Back to projects
-      </Link>
+    <main className="mx-auto w-full max-w-6xl px-6 pt-32 pb-16 text-foreground sm:px-10">
       <Suspense
         fallback={
-          <p className="mt-12 text-lg text-muted-foreground">
-            Loading case study…
-          </p>
+          <div>
+            <PageBreadcrumbs
+              items={[
+                { label: "Home", href: "/" },
+                { label: "Projects", href: "/projects" },
+              ]}
+            />
+            <p className="mt-10 text-lg text-muted-foreground">
+              Loading case study…
+            </p>
+          </div>
         }
       >
         <CaseStudyDetails params={props.params} />

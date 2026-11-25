@@ -10,6 +10,8 @@ export type CaseStudyWriteIn = Schemas["CaseStudyWriteIn"];
 export type JournalEntryPublicOut = Schemas["JournalEntryPublicOut"];
 export type JournalEntryAdminOut = Schemas["JournalEntryAdminOut"];
 export type JournalEntryWriteIn = Schemas["JournalEntryWriteIn"];
+export type SiteSettingsOut = Schemas["SiteSettingsOut"];
+export type SiteSettingsUpdateIn = Schemas["SiteSettingsUpdateIn"];
 export type InquiryCreateIn = Schemas["InquiryCreateIn"];
 export type InquirySubmittedOut = Schemas["InquirySubmittedOut"];
 export type InquiryAdminOut = Schemas["InquiryAdminOut"];
@@ -140,6 +142,8 @@ export function createApiClient(options: ApiClientOptions = {}) {
       }),
 
     // Public Portfolio & Inquiries
+    getSiteSettings: () =>
+      request<SiteSettingsOut>("/api/v1/content/site-settings"),
     listPublishedCaseStudies: () =>
       request<CaseStudyPublicOut[]>("/api/v1/content/case-studies"),
     getPublishedCaseStudy: (slug: string) =>
@@ -181,6 +185,13 @@ export function createApiClient(options: ApiClientOptions = {}) {
       }),
 
     // Admin Content CMS
+    adminGetSiteSettings: () =>
+      request<SiteSettingsOut>("/api/v1/admin/site-settings"),
+    adminUpdateSiteSettings: (payload: SiteSettingsUpdateIn) =>
+      request<SiteSettingsOut>("/api/v1/admin/site-settings", {
+        method: "PUT",
+        body: JSON.stringify(payload),
+      }),
     adminListCaseStudies: () =>
       request<CaseStudyAdminOut[]>("/api/v1/admin/case-studies"),
     adminCreateCaseStudy: (payload: CaseStudyWriteIn) =>

@@ -5,11 +5,12 @@ import TechStackLoop from "@/components/sections/TechStackLoop";
 import ScrollReveal from "@/components/sections/ScrollReveal";
 import AboutSection from "@/components/sections/AboutSection";
 import JournalSection from "@/components/sections/JournalSection";
-import ContactFooter from "@/components/sections/ContactFooter";
+
 import {
   getPublishedCaseStudies,
   getPublishedJournalEntries,
 } from "@/lib/content";
+import ContactFooter from "@/components/shared/ContactFooter";
 
 export default async function Home() {
   const [caseStudies, journalList] = await Promise.all([
@@ -37,7 +38,7 @@ export default async function Home() {
   }));
 
   return (
-    <ScrollReveal className="relative isolate flex min-h-screen flex-col gap-10 bg-background px-6 pt-24 pb-0 sm:px-10">
+    <ScrollReveal className="relative isolate flex min-h-screen flex-col gap-10 overflow-x-clip bg-background px-6 pt-24 pb-0 sm:px-10">
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-x-0 top-0 h-dvh"
@@ -105,17 +106,6 @@ export default async function Home() {
       <AboutSection />
       <JournalSection entries={journalEntries} />
       <ContactFooter />
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 bottom-0 z-1 h-svw"
-      >
-        <GradientASCII
-          shape="horizon"
-          cellSize={18}
-          density={0.8}
-          className="scale-y-[-1]"
-        />
-      </div>
     </ScrollReveal>
   );
 }
