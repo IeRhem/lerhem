@@ -1,25 +1,16 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
+import { IconInbox, IconSettings } from "@tabler/icons-react";
 import { createApiClient } from "@lerhem/api-client";
-import { Badge, Card, ResponsiveTable } from "@lerhem/ui";
-import { updateInquiryStatusAction } from "@/app/actions/admin";
+import { Card } from "@lerhem/ui";
 import { TablePageSkeleton } from "@/components/AdminSkeletons";
-import SubmitButton from "@/components/SubmitButton";
-import { formatStatusLabel } from "@/lib/formatters";
 import { requireAdminSession } from "@/lib/session";
+import InquiriesClient from "./InquiriesClient";
 
 export const metadata: Metadata = {
   title: "Project Inquiries | leRhem Portal",
 };
-
-const statuses = [
-  "NEW",
-  "IN_REVIEW",
-  "PROPOSAL_SENT",
-  "CONVERTED",
-  "ARCHIVED",
-] as const;
 
 async function InquiriesContent() {
   const { accessToken } = await requireAdminSession();
@@ -38,110 +29,28 @@ async function InquiriesContent() {
         </div>
         <Link
           href="/settings"
-          className="inline-flex min-h-10 w-fit shrink-0 items-center rounded-xl border border-border bg-card px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          className="inline-flex min-h-10 w-fit shrink-0 items-center gap-2 rounded-xl border border-border bg-card px-4 py-2 text-sm font-medium text-foreground shadow-xs transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         >
-          Contact Settings
+          <IconSettings size={16} stroke={1.75} aria-hidden="true" />
+          <span>Contact Settings</span>
         </Link>
       </header>
 
       {inquiries.length === 0 ? (
-        <Card className="space-y-2 p-8 text-sm text-muted-foreground">
-          <p className="font-medium text-foreground">No inquiries yet</p>
-          <p>
-            Submissions from lerhem.dev/contact land here instantly with direct
-            WhatsApp follow-up links.
-          </p>
+        <Card className="space-y-3 p-8 text-sm text-muted-foreground">
+          <span className="flex size-10 items-center justify-center rounded-xl bg-muted text-foreground">
+            <IconInbox size={18} stroke={1.75} aria-hidden="true" />
+          </span>
+          <div className="space-y-1">
+            <p className="font-medium text-foreground">No inquiries yet</p>
+            <p>
+              Submissions from lerhem.dev/contact land here instantly with
+              direct WhatsApp follow-up links.
+            </p>
+          </div>
         </Card>
       ) : (
-        <ResponsiveTable
-          caption="Submitted project inquiries"
-          headers={["Lead", "Budget & Timeline", "Summary", "Status", "Update"]}
-        >
-          {inquiries.map((lead) => (
-            <tr key={lead.id}>
-              <th
-                scope="row"
-                className="min-w-44 px-4 py-4 text-start font-medium text-foreground"
-              >
-                <div className="break-words">{lead.name}</div>
-                <div className="text-xs font-normal text-muted-foreground break-all">
-                  {lead.email}
-                  {lead.company ? ` • ${lead.company}` : ""}
-                </div>
-                {lead.phone && (
-                  <div className="mt-1 text-xs font-medium">
-                    <a
-                      href={`https://wa.me/${lead.phone.replace(/\D/g, "")}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="rounded-sm text-secondary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-                    >
-                      WhatsApp: {lead.phone} &nearr;
-                    </a>
-                  </div>
-                )}
-              </th>
-              <td
-                data-label="Budget & Timeline"
-                className="px-4 py-4 text-muted-foreground"
-              >
-                <div className="tabular-nums">
-                  {lead.budget_range || "Unspecified"}
-                </div>
-                {lead.timeline && (
-                  <div className="text-xs">{lead.timeline}</div>
-                )}
-              </td>
-              <td
-                data-label="Summary"
-                className="max-w-md px-4 py-4 text-foreground"
-              >
-                <p className="line-clamp-3 break-words">
-                  {lead.project_summary}
-                </p>
-              </td>
-              <td data-label="Status" className="px-4 py-4">
-                <Badge variant={lead.status === "NEW" ? "primary" : "outline"}>
-                  {formatStatusLabel(lead.status)}
-                </Badge>
-              </td>
-              <td data-label="Update" className="px-4 py-4">
-                <form
-                  action={updateInquiryStatusAction}
-                  className="flex flex-wrap items-center gap-2"
-                >
-                  <input type="hidden" name="inquiry_id" value={lead.id} />
-                  <label
-                    htmlFor={`status-${lead.id}`}
-                    className="visually-hidden"
-                  >
-                    Status for {lead.name}
-                  </label>
-                  <select
-                    id={`status-${lead.id}`}
-                    name="status"
-                    defaultValue={lead.status}
-                    className="min-h-10 rounded-lg border border-input bg-background px-2.5 py-1.5 text-xs text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-                  >
-                    {statuses.map((st) => (
-                      <option key={st} value={st}>
-                        {formatStatusLabel(st)}
-                      </option>
-                    ))}
-                  </select>
-                  <SubmitButton
-                    variant="outline"
-                    size="sm"
-                    pendingLabel="Saving…"
-                    aria-label={`Save status for ${lead.name}`}
-                  >
-                    Save
-                  </SubmitButton>
-                </form>
-              </td>
-            </tr>
-          ))}
-        </ResponsiveTable>
+        <InquiriesClient inquiries={inquiries} />
       )}
     </div>
   );

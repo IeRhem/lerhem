@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
+import { IconArrowRight, IconBolt, IconSparkles } from "@tabler/icons-react";
 import { Button, Card, Input } from "@lerhem/ui";
 import {
   loginWithPasswordAction,
@@ -23,14 +24,24 @@ export default function LoginForm({ magicToken }: { magicToken?: string }) {
   if (magicToken) {
     return (
       <Card className="w-full max-w-md space-y-6 p-8">
-        <div>
-          <p className="text-xs font-semibold tracking-wider text-secondary uppercase">
-            Client Invitation
-          </p>
-          <h1 className="mt-1 font-heading text-3xl font-bold text-foreground">
+        <div className="space-y-3">
+          <div className="inline-flex items-center gap-2.5">
+            <span className="flex size-9 items-center justify-center rounded-lg bg-foreground text-background shadow-xs">
+              <IconBolt
+                size={18}
+                stroke={2}
+                className="text-primary"
+                aria-hidden="true"
+              />
+            </span>
+            <span className="font-heading text-lg font-bold tracking-tight text-foreground">
+              leRhem
+            </span>
+          </div>
+          <h1 className="font-heading text-3xl font-bold text-foreground">
             Accept your portal invite
           </h1>
-          <p className="mt-2 text-sm text-muted-foreground">
+          <p className="text-sm text-muted-foreground">
             Continue directly into your project workspace, or optionally set a
             password for future sign-ins.
           </p>
@@ -39,7 +50,7 @@ export default function LoginForm({ magicToken }: { magicToken?: string }) {
         <form action={magicAction} method="POST" className="space-y-5">
           {magicState.error && (
             <p
-              role="status"
+              role="alert"
               aria-live="polite"
               className="rounded-xl border border-destructive/40 bg-destructive/10 p-3 text-sm font-medium text-destructive"
             >
@@ -62,7 +73,10 @@ export default function LoginForm({ magicToken }: { magicToken?: string }) {
             disabled={magicPending}
             className="w-full"
           >
-            {magicPending ? "Activating portal…" : "Enter Client Portal"}
+            <IconSparkles size={18} stroke={1.75} aria-hidden="true" />
+            <span>
+              {magicPending ? "Activating portal…" : "Enter Client Portal"}
+            </span>
           </Button>
         </form>
       </Card>
@@ -72,15 +86,27 @@ export default function LoginForm({ magicToken }: { magicToken?: string }) {
   return (
     <div className="flex w-full max-w-md flex-col gap-6">
       <Card className="space-y-6 p-8">
-        <div>
-          <p className="font-bitcount text-3xl text-secondary">leRhem</p>
+        <div className="space-y-2.5">
+          <div className="inline-flex items-center gap-2.5">
+            <span className="flex size-9 items-center justify-center rounded-lg bg-foreground text-background shadow-xs">
+              <IconBolt
+                size={18}
+                stroke={2}
+                className="text-primary"
+                aria-hidden="true"
+              />
+            </span>
+            <span className="font-heading text-lg font-bold tracking-tight text-foreground">
+              leRhem
+            </span>
+          </div>
           <h1
             id="password-signin-heading"
-            className="mt-2 font-heading text-3xl font-bold text-foreground"
+            className="font-heading text-3xl font-bold text-foreground"
           >
             Sign in to workspace
           </h1>
-          <p className="mt-1 text-sm text-muted-foreground">
+          <p className="text-sm text-muted-foreground">
             Invite-only access for leRhem Admin and active project clients.
           </p>
         </div>
@@ -93,7 +119,7 @@ export default function LoginForm({ magicToken }: { magicToken?: string }) {
         >
           {pwState.error && (
             <p
-              role="status"
+              role="alert"
               aria-live="polite"
               className="rounded-xl border border-destructive/40 bg-destructive/10 p-3 text-sm font-medium text-destructive"
             >
@@ -124,7 +150,8 @@ export default function LoginForm({ magicToken }: { magicToken?: string }) {
             disabled={pwPending}
             className="w-full"
           >
-            {pwPending ? "Signing in…" : "Sign in"}
+            <span>{pwPending ? "Signing in…" : "Sign in"}</span>
+            <IconArrowRight size={18} stroke={2} aria-hidden="true" />
           </Button>
         </form>
       </Card>
@@ -144,7 +171,7 @@ export default function LoginForm({ magicToken }: { magicToken?: string }) {
         >
           {magicState.error && (
             <p
-              role="status"
+              role="alert"
               aria-live="polite"
               className="rounded-xl border border-destructive/40 bg-destructive/10 p-3 text-xs font-medium text-destructive"
             >
@@ -166,7 +193,10 @@ export default function LoginForm({ magicToken }: { magicToken?: string }) {
             disabled={magicPending}
             className="w-full"
           >
-            {magicPending ? "Verifying…" : "Redeem invitation"}
+            <IconSparkles size={16} stroke={1.75} aria-hidden="true" />
+            <span>
+              {magicPending ? "Verifying…" : "Redeem invitation"}
+            </span>
           </Button>
         </form>
       </Card>

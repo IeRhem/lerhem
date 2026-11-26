@@ -41,7 +41,7 @@ async function AuthenticatedNavbar() {
 
 export default function DashboardShell({ children }: { children: ReactNode }) {
   return (
-    <div className="min-h-dvh bg-muted/40 text-foreground">
+    <div className="min-h-dvh bg-muted/50 text-foreground">
       <a href="#main-content" className="skip-link visually-hidden">
         Skip to main content
       </a>

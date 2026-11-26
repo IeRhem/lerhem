@@ -1,6 +1,12 @@
 "use client";
 
 import { useActionState, useState } from "react";
+import {
+  IconCheck,
+  IconCopy,
+  IconPlus,
+  IconSend,
+} from "@tabler/icons-react";
 import type { ClientOrganizationOut } from "@lerhem/api-client";
 import { Button, Input, ModalDialog, Textarea } from "@lerhem/ui";
 import {
@@ -122,7 +128,8 @@ export default function ProjectModals({
               Close
             </Button>
             <Button type="submit" variant="primary" disabled={clientPending}>
-              {clientPending ? "Creating…" : "Create Client"}
+              <IconPlus size={16} stroke={2} aria-hidden="true" />
+              <span>{clientPending ? "Creating…" : "Create Client"}</span>
             </Button>
           </div>
         </form>
@@ -160,7 +167,17 @@ export default function ProjectModals({
                     size="sm"
                     onClick={() => handleCopyInvite(inviteState.inviteUrl!)}
                   >
-                    {copied ? "Copied!" : "Copy Magic Link"}
+                    {copied ? (
+                      <>
+                        <IconCheck size={14} stroke={2} aria-hidden="true" />
+                        <span>Copied!</span>
+                      </>
+                    ) : (
+                      <>
+                        <IconCopy size={14} stroke={1.75} aria-hidden="true" />
+                        <span>Copy Magic Link</span>
+                      </>
+                    )}
                   </Button>
                 </div>
               )}
@@ -204,7 +221,8 @@ export default function ProjectModals({
               Close
             </Button>
             <Button type="submit" variant="primary" disabled={invitePending}>
-              {invitePending ? "Sending…" : "Generate Magic Link"}
+              <IconSend size={16} stroke={1.75} aria-hidden="true" />
+              <span>{invitePending ? "Sending…" : "Generate Magic Link"}</span>
             </Button>
           </div>
         </form>
@@ -275,7 +293,8 @@ export default function ProjectModals({
               Close
             </Button>
             <Button type="submit" variant="primary" disabled={projPending}>
-              {projPending ? "Creating…" : "Create Project"}
+              <IconPlus size={16} stroke={2} aria-hidden="true" />
+              <span>{projPending ? "Creating…" : "Create Project"}</span>
             </Button>
           </div>
         </form>

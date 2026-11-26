@@ -31,7 +31,7 @@ export default function AdminAccountSettingsPage() {
   return (
     <Suspense
       fallback={
-        <FormPageSkeleton label="Loading account settings" columns={2} />
+        <FormPageSkeleton label="Loading account settings" layout="two-col" />
       }
     >
       <AccountContent />

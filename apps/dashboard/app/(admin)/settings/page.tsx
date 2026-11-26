@@ -35,7 +35,9 @@ async function SettingsContent() {
 export default function AdminSettingsPage() {
   return (
     <Suspense
-      fallback={<FormPageSkeleton label="Loading contact settings" columns={1} />}
+      fallback={
+        <FormPageSkeleton label="Loading contact settings" layout="split" />
+      }
     >
       <SettingsContent />
     </Suspense>

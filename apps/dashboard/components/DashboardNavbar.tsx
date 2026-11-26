@@ -1,8 +1,13 @@
 "use client";
 
 import {
+  IconArticle,
   IconBell,
+  IconBolt,
+  IconBriefcase,
   IconExternalLink,
+  IconInbox,
+  IconLayoutDashboard,
   IconLogout,
   IconMenu2,
   IconSearch,
@@ -15,11 +20,11 @@ import { useEffect, useId, useRef, useState } from "react";
 import { logoutAction } from "@/app/actions/auth";
 
 const navItems = [
-  { href: "/overview", label: "Home" },
-  { href: "/inquiries", label: "Inquiries" },
-  { href: "/projects", label: "Projects" },
-  { href: "/content", label: "Content" },
-  { href: "/settings", label: "Settings" },
+  { href: "/overview", label: "Overview", icon: IconLayoutDashboard },
+  { href: "/inquiries", label: "Inquiries", icon: IconInbox },
+  { href: "/projects", label: "Projects", icon: IconBriefcase },
+  { href: "/content", label: "Content", icon: IconArticle },
+  { href: "/settings", label: "Settings", icon: IconSettings },
 ] as const;
 
 export interface DashboardNavbarProps {
@@ -204,12 +209,20 @@ export default function DashboardNavbar({
         ref={innerRef}
         className="dash-header-inner mx-auto flex w-full max-w-[88rem] items-center justify-between gap-4 px-4 py-3 sm:px-8 sm:py-3.5"
       >
-        {/* Left: Wordmark */}
+        {/* Left: Brand Lockup */}
         <Link
           href="/overview"
           className="inline-flex items-center gap-2.5 rounded-xl focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
         >
-          <span className="font-heading text-xl font-bold tracking-tight text-foreground">
+          <span className="flex size-9 items-center justify-center rounded-lg bg-foreground text-background shadow-xs">
+            <IconBolt
+              size={18}
+              stroke={2}
+              className="text-primary"
+              aria-hidden="true"
+            />
+          </span>
+          <span className="font-heading text-lg font-bold tracking-tight text-foreground">
             leRhem
           </span>
         </Link>
@@ -223,7 +236,7 @@ export default function DashboardNavbar({
             className="dash-menu-button inline-flex min-h-11 items-center gap-2 rounded-xl border border-border/70 bg-card px-4 py-2 text-sm font-medium text-foreground shadow-xs hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             {...popoverTriggerAttrs}
           >
-            <IconMenu2 size={18} stroke={2} aria-hidden="true" />
+            <IconMenu2 size={18} stroke={1.75} aria-hidden="true" />
             <span>Menu</span>
           </button>
 
@@ -234,6 +247,7 @@ export default function DashboardNavbar({
             {...popoverListAttrs}
           >
             {navItems.map((item) => {
+              const Icon = item.icon;
               const isActive =
                 pathname === item.href || pathname.startsWith(`${item.href}/`);
               return (
@@ -256,13 +270,14 @@ export default function DashboardNavbar({
                         }
                       }
                     }}
-                    className={`relative block rounded-md px-4 py-2 text-sm transition-colors focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${
+                    className={`relative inline-flex w-full items-center gap-2 rounded-lg px-3.5 py-2 text-sm transition-colors focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${
                       isActive
-                        ? "bg-secondary font-semibold text-background shadow-xs"
-                        : "font-medium text-muted-foreground hover:text-foreground"
+                        ? "bg-foreground font-semibold text-background shadow-xs"
+                        : "font-medium text-muted-foreground hover:bg-muted/70 hover:text-foreground"
                     }`}
                   >
-                    {item.label}
+                    <Icon size={16} stroke={1.75} aria-hidden="true" />
+                    <span>{item.label}</span>
                   </Link>
                 </li>
               );
@@ -280,7 +295,7 @@ export default function DashboardNavbar({
             >
               <IconSearch
                 size={16}
-                stroke={2}
+                stroke={1.75}
                 className="shrink-0 text-muted-foreground"
                 aria-hidden="true"
               />
@@ -313,7 +328,7 @@ export default function DashboardNavbar({
             }
             className="relative flex size-11 items-center justify-center rounded-xl border border-border/70 bg-card text-foreground shadow-xs transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           >
-            <IconBell size={18} stroke={1.8} aria-hidden="true" />
+            <IconBell size={18} stroke={1.75} aria-hidden="true" />
             {unreadCount > 0 && (
               <span
                 aria-hidden="true"
@@ -353,7 +368,7 @@ export default function DashboardNavbar({
                     onClick={() => setAccountOpen(false)}
                     className="flex min-h-10 items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                   >
-                    <IconUserCog size={15} stroke={1.9} aria-hidden="true" />
+                    <IconUserCog size={16} stroke={1.75} aria-hidden="true" />
                     <span>Account Settings</span>
                   </Link>
 
@@ -362,7 +377,7 @@ export default function DashboardNavbar({
                     onClick={() => setAccountOpen(false)}
                     className="flex min-h-10 items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                   >
-                    <IconSettings size={15} stroke={1.9} aria-hidden="true" />
+                    <IconSettings size={16} stroke={1.75} aria-hidden="true" />
                     <span>Contact Settings</span>
                   </Link>
 
@@ -372,7 +387,11 @@ export default function DashboardNavbar({
                     className="flex min-h-10 items-center justify-between rounded-lg px-3 py-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                   >
                     <span>Preview Client Portal</span>
-                    <IconExternalLink size={14} aria-hidden="true" />
+                    <IconExternalLink
+                      size={15}
+                      stroke={1.75}
+                      aria-hidden="true"
+                    />
                   </Link>
 
                   <div className="my-1 border-t border-border" />
@@ -382,7 +401,7 @@ export default function DashboardNavbar({
                       type="submit"
                       className="flex min-h-10 w-full items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-medium text-destructive transition-colors hover:bg-destructive/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                     >
-                      <IconLogout size={15} stroke={1.9} aria-hidden="true" />
+                      <IconLogout size={16} stroke={1.75} aria-hidden="true" />
                       <span>Sign out</span>
                     </button>
                   </form>

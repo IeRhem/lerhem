@@ -1,7 +1,17 @@
 "use client";
 
-import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useId, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
+import {
+  IconBuilding,
+  IconFilterOff,
+  IconFolders,
+  IconPlus,
+  IconSearch,
+  IconSend,
+  IconUsers,
+  IconX,
+} from "@tabler/icons-react";
 import type {
   AdminProjectOut,
   ClientOrganizationOut,
@@ -19,14 +29,26 @@ export default function ProjectsManagerClient({
   projects: AdminProjectOut[];
   initialQuery?: string;
 }) {
+  const router = useRouter();
+  const searchId = useId();
+  const orgFilterId = useId();
+
+  const [query, setQuery] = useState(initialQuery);
+  const [selectedOrg, setSelectedOrg] = useState("ALL");
   const [clientModalOpen, setClientModalOpen] = useState(false);
   const [inviteModalOpen, setInviteModalOpen] = useState(false);
   const [projectModalOpen, setProjectModalOpen] = useState(false);
 
   const filteredProjects = useMemo(() => {
-    const q = initialQuery.trim().toLowerCase();
-    if (!q) return projects;
+    const q = query.trim().toLowerCase();
     return projects.filter((project) => {
+      if (
+        selectedOrg !== "ALL" &&
+        String(project.organization_id) !== selectedOrg
+      ) {
+        return false;
+      }
+      if (!q) return true;
       const haystack = [
         project.name,
         project.organization_name,
@@ -40,97 +62,178 @@ export default function ProjectsManagerClient({
         .toLowerCase();
       return haystack.includes(q);
     });
-  }, [projects, initialQuery]);
+  }, [projects, query, selectedOrg]);
+
+  const hasActiveFilters = query.trim().length > 0 || selectedOrg !== "ALL";
+
+  function handleResetFilters() {
+    setQuery("");
+    setSelectedOrg("ALL");
+    if (initialQuery) {
+      router.replace("/projects");
+    }
+  }
 
   return (
     <div className="space-y-8">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap gap-3">
+      <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+        <div className="flex flex-wrap items-center gap-2.5">
           <Button
             variant="primary"
             onClick={() => setProjectModalOpen(true)}
             disabled={clients.length === 0}
           >
-            + New Project
+            <IconPlus size={16} stroke={2} aria-hidden="true" />
+            <span>New Project</span>
           </Button>
           <Button variant="outline" onClick={() => setClientModalOpen(true)}>
-            + New Client Org
+            <IconBuilding size={16} stroke={1.75} aria-hidden="true" />
+            <span>New Client Org</span>
           </Button>
           <Button
             variant="outline"
             onClick={() => setInviteModalOpen(true)}
             disabled={clients.length === 0}
           >
-            Invite Client
+            <IconSend size={16} stroke={1.75} aria-hidden="true" />
+            <span>Invite Client</span>
           </Button>
         </div>
 
-        {initialQuery && (
-          <div className="flex items-center gap-2 rounded-xl border border-border bg-card px-3.5 py-2 text-sm">
-            <span className="text-muted-foreground">
-              Showing{" "}
-              <strong className="font-semibold text-foreground tabular-nums">
-                {filteredProjects.length}
-              </strong>{" "}
-              match{filteredProjects.length === 1 ? "" : "es"} for &ldquo;
-              {initialQuery}&rdquo;
-            </span>
-            <Link
-              href="/projects"
-              className="rounded-md font-medium text-secondary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-            >
-              Clear
-            </Link>
+        {projects.length > 0 && (
+          <div className="flex flex-col gap-2 rounded-xl border border-border bg-card p-1.5 shadow-xs sm:flex-row sm:items-center">
+            <div className="flex h-9 items-center gap-2 rounded-lg px-2.5 focus-within:outline-2 focus-within:outline-offset-1 focus-within:outline-ring sm:w-56">
+              <IconSearch
+                size={16}
+                stroke={1.75}
+                className="shrink-0 text-muted-foreground"
+                aria-hidden="true"
+              />
+              <label htmlFor={searchId} className="visually-hidden">
+                Filter projects
+              </label>
+              <input
+                id={searchId}
+                type="search"
+                value={query}
+                onChange={(e) => setQuery(e.currentTarget.value)}
+                placeholder="Filter projects, tasks…"
+                autoCorrect="off"
+                autoCapitalize="none"
+                spellCheck={false}
+                className="w-full min-w-0 bg-transparent text-sm text-foreground placeholder:text-muted-foreground focus:outline-none"
+              />
+              {query && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setQuery("");
+                    if (initialQuery) {
+                      router.replace("/projects");
+                    }
+                  }}
+                  aria-label="Clear project search"
+                  className="inline-flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                >
+                  <IconX size={14} stroke={2} aria-hidden="true" />
+                </button>
+              )}
+            </div>
+
+            {clients.length > 1 && (
+              <>
+                <div
+                  aria-hidden="true"
+                  className="hidden h-5 w-px bg-border sm:block"
+                />
+                <div className="flex items-center px-1">
+                  <label htmlFor={orgFilterId} className="visually-hidden">
+                    Filter by client organization
+                  </label>
+                  <select
+                    id={orgFilterId}
+                    value={selectedOrg}
+                    onChange={(e) => setSelectedOrg(e.currentTarget.value)}
+                    className="h-9 w-full rounded-lg bg-transparent px-2 text-xs font-medium text-foreground focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring sm:w-44"
+                  >
+                    <option value="ALL">All organizations</option>
+                    {clients.map((org) => (
+                      <option key={org.id} value={String(org.id)}>
+                        {org.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </>
+            )}
           </div>
         )}
       </div>
 
       {clients.length === 0 ? (
-        <Card className="space-y-3 p-8 text-sm text-muted-foreground">
-          <p className="font-medium text-foreground">
-            No client organizations yet
-          </p>
-          <p>
-            Create your first client organization to start tracking milestones,
-            client-visible tasks, and portal invites.
-          </p>
+        <Card className="space-y-4 p-8 text-sm text-muted-foreground">
+          <span className="flex size-10 items-center justify-center rounded-xl bg-muted text-foreground">
+            <IconUsers size={18} stroke={1.75} aria-hidden="true" />
+          </span>
+          <div className="space-y-1">
+            <p className="font-medium text-foreground">
+              No client organizations yet
+            </p>
+            <p className="max-w-prose">
+              Create your first client organization to start tracking
+              milestones, client-visible tasks, and portal invites.
+            </p>
+          </div>
           <div>
             <Button variant="primary" onClick={() => setClientModalOpen(true)}>
-              + New Client Org
+              <IconPlus size={16} stroke={2} aria-hidden="true" />
+              <span>New Client Org</span>
             </Button>
           </div>
         </Card>
       ) : projects.length === 0 ? (
-        <Card className="space-y-3 p-8 text-sm text-muted-foreground">
-          <p className="font-medium text-foreground">No projects yet</p>
-          <p>
-            You have {clients.length} client organization
-            {clients.length === 1 ? "" : "s"} registered. Create a project to
-            open an engagement workspace.
-          </p>
+        <Card className="space-y-4 p-8 text-sm text-muted-foreground">
+          <span className="flex size-10 items-center justify-center rounded-xl bg-muted text-foreground">
+            <IconFolders size={18} stroke={1.75} aria-hidden="true" />
+          </span>
+          <div className="space-y-1">
+            <p className="font-medium text-foreground">No projects yet</p>
+            <p className="max-w-prose tabular-nums">
+              You have {clients.length} client{" "}
+              {clients.length === 1 ? "organization" : "organizations"}{" "}
+              registered. Create a project to open an engagement workspace.
+            </p>
+          </div>
           <div>
             <Button variant="primary" onClick={() => setProjectModalOpen(true)}>
-              + New Project
+              <IconPlus size={16} stroke={2} aria-hidden="true" />
+              <span>New Project</span>
             </Button>
           </div>
         </Card>
       ) : filteredProjects.length === 0 ? (
-        <Card className="space-y-3 p-8 text-sm text-muted-foreground">
-          <p className="font-medium text-foreground">
-            No matching projects for &ldquo;{initialQuery}&rdquo;
-          </p>
-          <p>
-            Try searching by client name, project title, repository, milestone,
-            or task.
-          </p>
-          <div>
-            <Link
-              href="/projects"
-              className="inline-flex min-h-10 items-center rounded-xl border border-border bg-background px-4 py-2 text-sm font-medium text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-            >
-              Reset search
-            </Link>
+        <Card className="space-y-4 p-8 text-sm text-muted-foreground">
+          <span className="flex size-10 items-center justify-center rounded-xl bg-muted text-foreground">
+            <IconFilterOff size={18} stroke={1.75} aria-hidden="true" />
+          </span>
+          <div className="space-y-1">
+            <p className="font-medium text-foreground">
+              No matching projects
+              {query.trim() ? ` for “${query.trim()}”` : ""}
+            </p>
+            <p className="max-w-prose">
+              Try searching by client name, project title, repository,
+              milestone, or task.
+            </p>
           </div>
+          {hasActiveFilters && (
+            <div>
+              <Button variant="outline" onClick={handleResetFilters}>
+                <IconFilterOff size={16} stroke={1.75} aria-hidden="true" />
+                <span>Reset filters</span>
+              </Button>
+            </div>
+          )}
         </Card>
       ) : (
         <div className="space-y-8">

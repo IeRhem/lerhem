@@ -4,37 +4,37 @@ export function OverviewSkeleton() {
       role="status"
       aria-busy="true"
       aria-label="Loading overview"
-      className="space-y-10"
+      className="space-y-8"
     >
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div className="space-y-2">
           <div className="h-9 w-72 max-w-full animate-pulse rounded-lg bg-muted" />
-          <div className="h-4 w-56 max-w-full animate-pulse rounded-md bg-muted" />
+          <div className="h-4 w-64 max-w-full animate-pulse rounded-md bg-muted" />
         </div>
-        <div className="h-7 w-32 animate-pulse rounded-lg bg-muted" />
+        <div className="flex gap-2.5">
+          <div className="h-10 w-32 animate-pulse rounded-xl bg-muted" />
+          <div className="h-10 w-36 animate-pulse rounded-xl bg-muted" />
+        </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {Array.from({ length: 4 }).map((_, index) => (
-          <div
-            key={index}
-            className="h-28 animate-pulse rounded-2xl border border-border bg-card p-6"
-          />
-        ))}
-      </div>
-
-      <div className="grid grid-cols-1 gap-8 xl:grid-cols-2">
-        {Array.from({ length: 2 }).map((_, col) => (
-          <div key={col} className="space-y-3">
-            <div className="h-6 w-44 animate-pulse rounded-md bg-muted" />
-            {Array.from({ length: 3 }).map((__, row) => (
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-start">
+        <div className="space-y-6 lg:col-span-7">
+          <div className="h-44 animate-pulse rounded-2xl border border-border bg-card" />
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+            {Array.from({ length: 3 }).map((_, index) => (
               <div
-                key={row}
-                className="h-24 animate-pulse rounded-2xl border border-border bg-card"
+                key={index}
+                className="h-32 animate-pulse rounded-2xl border border-border bg-card"
               />
             ))}
           </div>
-        ))}
+          <div className="h-64 animate-pulse rounded-2xl border border-border bg-card" />
+        </div>
+
+        <div className="space-y-6 lg:col-span-5">
+          <div className="h-72 animate-pulse rounded-2xl border border-border bg-card" />
+          <div className="h-64 animate-pulse rounded-2xl border border-border bg-card" />
+        </div>
       </div>
     </div>
   );
@@ -97,10 +97,10 @@ export function ProjectsSkeleton() {
 
 export function FormPageSkeleton({
   label,
-  columns = 1,
+  layout = "two-col",
 }: {
   label: string;
-  columns?: 1 | 2;
+  layout?: "split" | "two-col";
 }) {
   return (
     <div
@@ -114,20 +114,21 @@ export function FormPageSkeleton({
         <div className="h-4 w-80 max-w-full animate-pulse rounded-md bg-muted" />
       </div>
 
-      <div
-        className={
-          columns === 2
-            ? "grid max-w-4xl grid-cols-1 gap-8 lg:grid-cols-2"
-            : "max-w-2xl"
-        }
-      >
-        {Array.from({ length: columns }).map((_, index) => (
-          <div
-            key={index}
-            className="h-80 animate-pulse rounded-2xl border border-border bg-card"
-          />
-        ))}
-      </div>
+      {layout === "split" ? (
+        <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:items-start">
+          <div className="h-96 animate-pulse rounded-2xl border border-border bg-card lg:col-span-7" />
+          <div className="h-72 animate-pulse rounded-2xl border border-border bg-card lg:col-span-5" />
+        </div>
+      ) : (
+        <div className="grid max-w-4xl grid-cols-1 gap-6 lg:grid-cols-2">
+          {Array.from({ length: 2 }).map((_, index) => (
+            <div
+              key={index}
+              className="h-80 animate-pulse rounded-2xl border border-border bg-card"
+            />
+          ))}
+        </div>
+      )}
     </div>
   );
 }
