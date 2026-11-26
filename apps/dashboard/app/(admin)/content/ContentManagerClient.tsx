@@ -2,7 +2,10 @@
 
 import { Marked } from "marked";
 import { useActionState, useMemo, useState } from "react";
-import type { CaseStudyAdminOut, JournalEntryAdminOut } from "@lerhem/api-client";
+import type {
+  CaseStudyAdminOut,
+  JournalEntryAdminOut,
+} from "@lerhem/api-client";
 import {
   Badge,
   Button,
@@ -19,6 +22,8 @@ import {
   toggleJournalStatusAction,
   type ActionResult,
 } from "@/app/actions/admin";
+import SubmitButton from "@/components/SubmitButton";
+import { formatStatusLabel } from "@/lib/formatters";
 
 function escapeHtml(raw: string): string {
   return raw
@@ -50,8 +55,12 @@ export default function ContentManagerClient({
 }) {
   const [csModalOpen, setCsModalOpen] = useState(false);
   const [journalModalOpen, setJournalModalOpen] = useState(false);
-  const [csMarkdown, setCsMarkdown] = useState("## Overview\n\nDescribe the architecture and production impact.");
-  const [journalMarkdown, setJournalMarkdown] = useState("## Context\n\nWrite your technical notes here.");
+  const [csMarkdown, setCsMarkdown] = useState(
+    "## Overview\n\nDescribe the architecture and production impact.",
+  );
+  const [journalMarkdown, setJournalMarkdown] = useState(
+    "## Context\n\nWrite your technical notes here.",
+  );
 
   const [csState, csAction, csPending] = useActionState(
     createCaseStudyAction,
@@ -76,7 +85,7 @@ export default function ContentManagerClient({
       {/* Portfolio Case Studies */}
       <section aria-labelledby="case-studies-heading" className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-4">
-          <div>
+          <div className="min-w-0">
             <h2
               id="case-studies-heading"
               className="font-heading text-2xl font-bold text-foreground"
@@ -84,7 +93,7 @@ export default function ContentManagerClient({
               Selected Projects (Case Studies)
             </h2>
             <p className="text-sm text-muted-foreground">
-              Public showcase items rendered on `lerhem.dev`. Drafts stay hidden.
+              Public showcase items rendered on lerhem.dev. Drafts stay hidden.
             </p>
           </div>
           <Button variant="primary" onClick={() => setCsModalOpen(true)}>
@@ -93,48 +102,66 @@ export default function ContentManagerClient({
         </div>
 
         {caseStudies.length === 0 ? (
-          <Card className="p-6 text-sm text-muted-foreground">
-            No case studies created yet. While empty, `Selected Projects` stays
-            cleanly hidden on the public site.
+          <Card className="space-y-2 p-6 text-sm text-muted-foreground">
+            <p className="font-medium text-foreground">No case studies yet</p>
+            <p>
+              While empty, Selected Projects stays cleanly hidden on the public
+              site.
+            </p>
           </Card>
         ) : (
           <ResponsiveTable
             caption="Portfolio case studies"
             headers={["Title", "Slug", "Category", "Status", "Action"]}
           >
-            {caseStudies.map((cs) => (
-              <tr key={cs.id}>
-                <th scope="row" className="px-4 py-3.5 text-left font-medium text-foreground">
-                  {cs.title}
-                </th>
-                <td data-label="Slug" className="px-4 py-3.5 font-mono text-xs text-muted-foreground">
-                  /projects/{cs.slug}
-                </td>
-                <td data-label="Category" className="px-4 py-3.5 text-muted-foreground">
-                  {cs.category}
-                </td>
-                <td data-label="Status" className="px-4 py-3.5">
-                  <Badge
-                    variant={cs.status === "PUBLISHED" ? "primary" : "muted"}
+            {caseStudies.map((cs) => {
+              const isPublished = cs.status === "PUBLISHED";
+              return (
+                <tr key={cs.id}>
+                  <th
+                    scope="row"
+                    className="px-4 py-3.5 text-start font-medium text-foreground break-words"
                   >
-                    {cs.status}
-                  </Badge>
-                </td>
-                <td data-label="Action" className="px-4 py-3.5">
-                  <form action={toggleCaseStudyStatusAction}>
-                    <input type="hidden" name="id" value={cs.id} />
-                    <input
-                      type="hidden"
-                      name="next_status"
-                      value={cs.status === "PUBLISHED" ? "DRAFT" : "PUBLISHED"}
-                    />
-                    <Button type="submit" variant="outline" size="sm">
-                      {cs.status === "PUBLISHED" ? "Unpublish" : "Publish"}
-                    </Button>
-                  </form>
-                </td>
-              </tr>
-            ))}
+                    {cs.title}
+                  </th>
+                  <td
+                    data-label="Slug"
+                    className="px-4 py-3.5 font-mono text-xs text-muted-foreground break-all"
+                  >
+                    /projects/{cs.slug}
+                  </td>
+                  <td
+                    data-label="Category"
+                    className="px-4 py-3.5 text-muted-foreground"
+                  >
+                    {cs.category}
+                  </td>
+                  <td data-label="Status" className="px-4 py-3.5">
+                    <Badge variant={isPublished ? "primary" : "muted"}>
+                      {formatStatusLabel(cs.status)}
+                    </Badge>
+                  </td>
+                  <td data-label="Action" className="px-4 py-3.5">
+                    <form action={toggleCaseStudyStatusAction}>
+                      <input type="hidden" name="id" value={cs.id} />
+                      <input
+                        type="hidden"
+                        name="next_status"
+                        value={isPublished ? "DRAFT" : "PUBLISHED"}
+                      />
+                      <SubmitButton
+                        variant="outline"
+                        size="sm"
+                        pendingLabel={isPublished ? "Unpublishing…" : "Publishing…"}
+                        aria-label={`${isPublished ? "Unpublish" : "Publish"} case study "${cs.title}"`}
+                      >
+                        {isPublished ? "Unpublish" : "Publish"}
+                      </SubmitButton>
+                    </form>
+                  </td>
+                </tr>
+              );
+            })}
           </ResponsiveTable>
         )}
       </section>
@@ -142,7 +169,7 @@ export default function ContentManagerClient({
       {/* Journal Articles */}
       <section aria-labelledby="journal-cms-heading" className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-4">
-          <div>
+          <div className="min-w-0">
             <h2
               id="journal-cms-heading"
               className="font-heading text-2xl font-bold text-foreground"
@@ -150,7 +177,8 @@ export default function ContentManagerClient({
               Journal Articles
             </h2>
             <p className="text-sm text-muted-foreground">
-              Markdown articles rendered with server-side Shiki code highlighting.
+              Markdown articles rendered with server-side Shiki code
+              highlighting.
             </p>
           </div>
           <Button variant="secondary" onClick={() => setJournalModalOpen(true)}>
@@ -159,49 +187,66 @@ export default function ContentManagerClient({
         </div>
 
         {journalEntries.length === 0 ? (
-          <Card className="p-6 text-sm text-muted-foreground">
-            No journal articles created yet.
+          <Card className="space-y-2 p-6 text-sm text-muted-foreground">
+            <p className="font-medium text-foreground">No journal articles yet</p>
+            <p>
+              Draft your first engineering post above to publish it to the
+              journal.
+            </p>
           </Card>
         ) : (
           <ResponsiveTable
             caption="Journal articles"
             headers={["Title", "Slug", "Reading Time", "Status", "Action"]}
           >
-            {journalEntries.map((entry) => (
-              <tr key={entry.id}>
-                <th scope="row" className="px-4 py-3.5 text-left font-medium text-foreground">
-                  {entry.title}
-                </th>
-                <td data-label="Slug" className="px-4 py-3.5 font-mono text-xs text-muted-foreground">
-                  /journal/{entry.slug}
-                </td>
-                <td data-label="Reading Time" className="px-4 py-3.5 text-muted-foreground">
-                  {entry.reading_time_minutes} min
-                </td>
-                <td data-label="Status" className="px-4 py-3.5">
-                  <Badge
-                    variant={entry.status === "PUBLISHED" ? "primary" : "muted"}
+            {journalEntries.map((entry) => {
+              const isPublished = entry.status === "PUBLISHED";
+              return (
+                <tr key={entry.id}>
+                  <th
+                    scope="row"
+                    className="px-4 py-3.5 text-start font-medium text-foreground break-words"
                   >
-                    {entry.status}
-                  </Badge>
-                </td>
-                <td data-label="Action" className="px-4 py-3.5">
-                  <form action={toggleJournalStatusAction}>
-                    <input type="hidden" name="id" value={entry.id} />
-                    <input
-                      type="hidden"
-                      name="next_status"
-                      value={
-                        entry.status === "PUBLISHED" ? "DRAFT" : "PUBLISHED"
-                      }
-                    />
-                    <Button type="submit" variant="outline" size="sm">
-                      {entry.status === "PUBLISHED" ? "Unpublish" : "Publish"}
-                    </Button>
-                  </form>
-                </td>
-              </tr>
-            ))}
+                    {entry.title}
+                  </th>
+                  <td
+                    data-label="Slug"
+                    className="px-4 py-3.5 font-mono text-xs text-muted-foreground break-all"
+                  >
+                    /journal/{entry.slug}
+                  </td>
+                  <td
+                    data-label="Reading Time"
+                    className="px-4 py-3.5 text-muted-foreground tabular-nums"
+                  >
+                    {entry.reading_time_minutes} min
+                  </td>
+                  <td data-label="Status" className="px-4 py-3.5">
+                    <Badge variant={isPublished ? "primary" : "muted"}>
+                      {formatStatusLabel(entry.status)}
+                    </Badge>
+                  </td>
+                  <td data-label="Action" className="px-4 py-3.5">
+                    <form action={toggleJournalStatusAction}>
+                      <input type="hidden" name="id" value={entry.id} />
+                      <input
+                        type="hidden"
+                        name="next_status"
+                        value={isPublished ? "DRAFT" : "PUBLISHED"}
+                      />
+                      <SubmitButton
+                        variant="outline"
+                        size="sm"
+                        pendingLabel={isPublished ? "Unpublishing…" : "Publishing…"}
+                        aria-label={`${isPublished ? "Unpublish" : "Publish"} journal article "${entry.title}"`}
+                      >
+                        {isPublished ? "Unpublish" : "Publish"}
+                      </SubmitButton>
+                    </form>
+                  </td>
+                </tr>
+              );
+            })}
           </ResponsiveTable>
         )}
       </section>
@@ -212,17 +257,17 @@ export default function ContentManagerClient({
         onClose={() => setCsModalOpen(false)}
         title="New Case Study"
         description="Write in Markdown. Publishing triggers instant tag revalidation on lerhem.dev."
-        className="w-[min(64rem,calc(100vw-2rem))]"
+        className="w-[min(64rem,calc(100%-2rem))]"
       >
         <form action={csAction} method="POST" className="space-y-5">
           {csState.message && (
             <p
-              role="status"
+              role={csState.ok ? "status" : "alert"}
               aria-live="polite"
               className={`rounded-xl p-3 text-sm font-medium ${
                 csState.ok
                   ? "bg-primary/20 text-foreground"
-                  : "bg-destructive/10 text-destructive"
+                  : "border border-destructive/30 bg-destructive/10 text-destructive"
               }`}
             >
               {csState.message}
@@ -237,7 +282,12 @@ export default function ContentManagerClient({
               hint="e.g. settlement-engine"
               required
             />
-            <Input name="category" label="Category" hint="e.g. Fintech" required />
+            <Input
+              name="category"
+              label="Category"
+              hint="e.g. Fintech"
+              required
+            />
           </div>
           <Input
             name="summary"
@@ -264,18 +314,18 @@ export default function ContentManagerClient({
               value={csMarkdown}
               onChange={(e) => setCsMarkdown(e.currentTarget.value)}
             />
-            <div className="flex flex-col gap-1.5">
+            <div className="flex min-w-0 flex-col gap-1.5">
               <span className="text-sm font-medium text-foreground">
                 Live preview
               </span>
               <div
-                className="min-h-60 overflow-y-auto rounded-xl border border-border bg-muted/40 p-4 text-sm leading-relaxed [&_h2]:font-heading [&_h2]:text-lg [&_h2]:font-bold"
+                className="min-h-60 overflow-y-auto rounded-xl border border-border bg-muted/40 p-4 text-sm leading-relaxed break-words [&_h2]:font-heading [&_h2]:text-lg [&_h2]:font-bold"
                 dangerouslySetInnerHTML={{ __html: csPreviewHtml }}
               />
             </div>
           </div>
 
-          <fieldset className="flex items-center gap-6">
+          <fieldset className="flex flex-wrap items-center gap-6">
             <legend className="text-sm font-medium text-foreground">
               Initial status
             </legend>
@@ -288,7 +338,7 @@ export default function ContentManagerClient({
                 defaultChecked
                 className="size-4 accent-secondary"
               />
-              <label htmlFor="cs-draft" className="text-sm">
+              <label htmlFor="cs-draft" className="cursor-pointer text-sm">
                 Save as Draft
               </label>
             </div>
@@ -300,7 +350,7 @@ export default function ContentManagerClient({
                 value="PUBLISHED"
                 className="size-4 accent-secondary"
               />
-              <label htmlFor="cs-pub" className="text-sm">
+              <label htmlFor="cs-pub" className="cursor-pointer text-sm">
                 Publish immediately
               </label>
             </div>
@@ -327,17 +377,17 @@ export default function ContentManagerClient({
         onClose={() => setJournalModalOpen(false)}
         title="New Journal Entry"
         description="Author technical articles in Markdown with live preview."
-        className="w-[min(64rem,calc(100vw-2rem))]"
+        className="w-[min(64rem,calc(100%-2rem))]"
       >
         <form action={jAction} method="POST" className="space-y-5">
           {jState.message && (
             <p
-              role="status"
+              role={jState.ok ? "status" : "alert"}
               aria-live="polite"
               className={`rounded-xl p-3 text-sm font-medium ${
                 jState.ok
                   ? "bg-primary/20 text-foreground"
-                  : "bg-destructive/10 text-destructive"
+                  : "border border-destructive/30 bg-destructive/10 text-destructive"
               }`}
             >
               {jState.message}
@@ -354,7 +404,12 @@ export default function ContentManagerClient({
             />
           </div>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <Input name="excerpt" label="Short excerpt" required minLength={10} />
+            <Input
+              name="excerpt"
+              label="Short excerpt"
+              required
+              minLength={10}
+            />
             <Input
               name="tags"
               label="Tags (comma-separated)"
@@ -371,18 +426,18 @@ export default function ContentManagerClient({
               value={journalMarkdown}
               onChange={(e) => setJournalMarkdown(e.currentTarget.value)}
             />
-            <div className="flex flex-col gap-1.5">
+            <div className="flex min-w-0 flex-col gap-1.5">
               <span className="text-sm font-medium text-foreground">
                 Live preview
               </span>
               <div
-                className="min-h-60 overflow-y-auto rounded-xl border border-border bg-muted/40 p-4 text-sm leading-relaxed [&_h2]:font-heading [&_h2]:text-lg [&_h2]:font-bold"
+                className="min-h-60 overflow-y-auto rounded-xl border border-border bg-muted/40 p-4 text-sm leading-relaxed break-words [&_h2]:font-heading [&_h2]:text-lg [&_h2]:font-bold"
                 dangerouslySetInnerHTML={{ __html: journalPreviewHtml }}
               />
             </div>
           </div>
 
-          <fieldset className="flex items-center gap-6">
+          <fieldset className="flex flex-wrap items-center gap-6">
             <legend className="text-sm font-medium text-foreground">
               Initial status
             </legend>
@@ -395,7 +450,7 @@ export default function ContentManagerClient({
                 defaultChecked
                 className="size-4 accent-secondary"
               />
-              <label htmlFor="j-draft" className="text-sm">
+              <label htmlFor="j-draft" className="cursor-pointer text-sm">
                 Save as Draft
               </label>
             </div>
@@ -407,7 +462,7 @@ export default function ContentManagerClient({
                 value="PUBLISHED"
                 className="size-4 accent-secondary"
               />
-              <label htmlFor="j-pub" className="text-sm">
+              <label htmlFor="j-pub" className="cursor-pointer text-sm">
                 Publish immediately
               </label>
             </div>

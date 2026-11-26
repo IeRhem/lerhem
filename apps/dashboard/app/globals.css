@@ -1,1 +1,144 @@
 @import "@lerhem/ui/theme.css";
+
+/* Dashboard Operate-mode browser surfaces & fixed-header focus offset */
+html {
+  scroll-padding-block-start: 5.5rem;
+}
+
+::selection {
+  background-color: color-mix(in oklch, var(--primary) 45%, transparent);
+  color: var(--foreground);
+}
+
+input,
+textarea {
+  caret-color: var(--secondary);
+}
+
+h1,
+h2 {
+  text-wrap: balance;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Skip link: hidden until focused, floats above fixed header */
+.skip-link:focus-visible {
+  position: fixed;
+  inset-block-start: 0.75rem;
+  inset-inline-start: 0.75rem;
+  z-index: 60;
+  border-radius: var(--radius-lg);
+  background: var(--foreground);
+  color: var(--background);
+  padding: 0.625rem 1rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+/* Responsive Dashboard Navbar (inline when wide, anchored popover when narrow) */
+.dash-header .dash-header-inner > * {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.dash-header.is-measuring,
+.dash-header.is-measuring * {
+  transition: none !important;
+}
+
+.dash-header .dash-menu-button {
+  anchor-name: --dash-menu-button;
+}
+
+/* Base fallback for narrow popover (works without CSS Anchor Positioning) */
+.dash-header .dash-nav-list {
+  position: fixed;
+  inset-block-start: 4.75rem;
+  inset-inline-end: 1rem;
+  inset-inline-start: auto;
+  inset-block-end: auto;
+  inline-size: min(85dvw, 18rem);
+  max-inline-size: calc(100% - 2rem);
+  block-size: fit-content;
+  max-block-size: calc(100dvh - 6rem);
+  margin: 0;
+  overflow: auto;
+  border-radius: var(--radius-xl);
+  border: 1px solid var(--border);
+  background: var(--card);
+  padding: 0.5rem;
+  box-shadow: 0 12px 32px -8px
+    color-mix(in oklch, var(--foreground) 16%, transparent);
+}
+
+/* Progressive enhancement: tether to menu button with viewport-edge flip fallbacks */
+@supports (position-area: block-end) {
+  .dash-header:not(.is-wide) .dash-nav-list {
+    inset: auto;
+    position-anchor: --dash-menu-button;
+    position-area: block-end span-inline-start;
+    position-try-fallbacks: flip-inline, flip-block, flip-block flip-inline;
+    margin-block-start: 0.5rem;
+  }
+}
+
+.dash-header .dash-nav-list:is(:popover-open, .\:popover-open),
+.dash-header .dash-nav-list[data-fallback-open="true"] {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+@supports not selector(:popover-open) {
+  .dash-header:not(.is-wide)
+    .dash-nav-list[popover]:not([data-fallback-open="true"]) {
+    display: none;
+  }
+}
+
+.dash-header.is-wide .dash-menu-button {
+  display: none;
+}
+
+.dash-header.is-wide .dash-nav-list {
+  position: static;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 0.25rem;
+  inline-size: auto;
+  max-inline-size: none;
+  block-size: auto;
+  max-block-size: none;
+  overflow: visible;
+  margin: 0;
+  border: 1px solid color-mix(in oklch, var(--border) 75%, transparent);
+  border-radius: var(--radius-xl);
+  background: var(--card);
+  padding: 0.3125rem;
+  box-shadow: 0 1px 2px color-mix(in oklch, var(--foreground) 5%, transparent);
+}
+
+.dash-header.is-wide .dash-nav-list::backdrop {
+  display: none;
+}
+
+@media (forced-colors: active) {
+  .dash-header .dash-nav-list a[aria-current="page"] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+  }
+}

@@ -1,11 +1,13 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { ApiError, createApiClient } from "@lerhem/api-client";
-import { clearAuthCookies, setAuthCookies } from "@/lib/session";
+import { clearAuthCookies, requireSession, setAuthCookies } from "@/lib/session";
 
 export interface AuthFormState {
   error?: string;
+  success?: string;
 }
 
 export async function loginWithPasswordAction(
@@ -73,4 +75,62 @@ export async function verifyMagicInviteAction(
 export async function logoutAction() {
   await clearAuthCookies();
   redirect("/login");
+}
+
+export async function updateAccountProfileAction(
+  _prev: AuthFormState,
+  formData: FormData,
+): Promise<AuthFormState> {
+  const { accessToken } = await requireSession();
+  const full_name = String(formData.get("full_name") ?? "").trim();
+  const email = String(formData.get("email") ?? "").trim();
+  const avatar_url = String(formData.get("avatar_url") ?? "").trim();
+
+  if (!full_name || !email) {
+    return { error: "Full name and email are required." };
+  }
+
+  try {
+    await createApiClient({ accessToken }).updateMe({
+      full_name,
+      email,
+      avatar_url,
+    });
+    revalidatePath("/account");
+    revalidatePath("/overview");
+    return { success: "Account profile updated." };
+  } catch (error) {
+    return {
+      error:
+        error instanceof ApiError
+          ? error.detail
+          : "Failed to update account profile.",
+    };
+  }
+}
+
+export async function changePasswordAction(
+  _prev: AuthFormState,
+  formData: FormData,
+): Promise<AuthFormState> {
+  const { accessToken } = await requireSession();
+  const current_password = String(formData.get("current_password") ?? "");
+  const new_password = String(formData.get("new_password") ?? "");
+
+  if (new_password.length < 8) {
+    return { error: "New password must be at least 8 characters." };
+  }
+
+  try {
+    await createApiClient({ accessToken }).changePassword({
+      current_password,
+      new_password,
+    });
+    return { success: "Password updated." };
+  } catch (error) {
+    return {
+      error:
+        error instanceof ApiError ? error.detail : "Failed to change password.",
+    };
+  }
 }

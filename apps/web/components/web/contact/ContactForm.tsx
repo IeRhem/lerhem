@@ -84,7 +84,7 @@ export default function ContactForm({
   };
 
   return (
-    <div className="rounded-[2rem] border border-border/70 bg-muted/60 p-3 shadow-sm sm:p-4">
+    <div className="rounded-[2rem] border border-border/70 bg-muted/60 p-1 shadow-sm sm:p-2">
       <div className="rounded-3xl border border-border/60 bg-card p-6 shadow-xs sm:p-9">
         <h2
           id="contact-form-heading"
@@ -136,18 +136,17 @@ export default function ContactForm({
               className={softFieldClass}
               error={mergedErrors.name}
               onBlur={(e) => {
-                if (!e.currentTarget.value && !touched.name) return;
+                const value = e.currentTarget.value;
+                if (!value && !touched.name) return;
                 setTouched((prev) => ({ ...prev, name: true }));
                 setClientErrors((prev) => ({
                   ...prev,
-                  name: validateField("name", e.currentTarget.value),
+                  name: validateField("name", value),
                 }));
               }}
               onChange={(e) => {
-                if (
-                  mergedErrors.name &&
-                  !validateField("name", e.currentTarget.value)
-                ) {
+                const value = e.currentTarget.value;
+                if (mergedErrors.name && !validateField("name", value)) {
                   setClientErrors((prev) => ({ ...prev, name: undefined }));
                 }
               }}
@@ -164,18 +163,17 @@ export default function ContactForm({
               className={softFieldClass}
               error={mergedErrors.email}
               onBlur={(e) => {
-                if (!e.currentTarget.value && !touched.email) return;
+                const value = e.currentTarget.value;
+                if (!value && !touched.email) return;
                 setTouched((prev) => ({ ...prev, email: true }));
                 setClientErrors((prev) => ({
                   ...prev,
-                  email: validateField("email", e.currentTarget.value),
+                  email: validateField("email", value),
                 }));
               }}
               onChange={(e) => {
-                if (
-                  mergedErrors.email &&
-                  !validateField("email", e.currentTarget.value)
-                ) {
+                const value = e.currentTarget.value;
+                if (mergedErrors.email && !validateField("email", value)) {
                   setClientErrors((prev) => ({ ...prev, email: undefined }));
                 }
               }}
@@ -255,20 +253,19 @@ export default function ContactForm({
             className={softFieldClass}
             error={mergedErrors.project_summary}
             onBlur={(e) => {
-              if (!e.currentTarget.value && !touched.project_summary) return;
+              const value = e.currentTarget.value;
+              if (!value && !touched.project_summary) return;
               setTouched((prev) => ({ ...prev, project_summary: true }));
               setClientErrors((prev) => ({
                 ...prev,
-                project_summary: validateField(
-                  "project_summary",
-                  e.currentTarget.value,
-                ),
+                project_summary: validateField("project_summary", value),
               }));
             }}
             onChange={(e) => {
+              const value = e.currentTarget.value;
               if (
                 mergedErrors.project_summary &&
-                !validateField("project_summary", e.currentTarget.value)
+                !validateField("project_summary", value)
               ) {
                 setClientErrors((prev) => ({
                   ...prev,
@@ -297,9 +294,8 @@ export default function ContactForm({
               aria-hidden="true"
             />
             <span>
-              I respect your data and keep project details strictly
-              confidential — your information is never shared without your
-              consent.
+              I respect your data and keep project details strictly confidential
+              — your information is never shared without your consent.
             </span>
           </p>
         </form>

@@ -99,8 +99,15 @@ export function createApiClient(options: ApiClientOptions = {}) {
           detail = body.detail;
         } else if (Array.isArray(body?.detail)) {
           detail = body.detail
-            .map((item: { msg?: string }) => item?.msg || JSON.stringify(item))
-            .join("; ");
+            .map((item: { loc?: unknown[]; msg?: string }) => {
+              const field = Array.isArray(item?.loc)
+                ? String(item.loc[item.loc.length - 1] ?? "")
+                : "";
+              return field && item?.msg
+                ? `${field}: ${item.msg}`
+                : item?.msg || JSON.stringify(item);
+            })
+            .join(" | ");
         }
       } catch {
         // Ignore non-JSON error payloads
@@ -135,6 +142,16 @@ export function createApiClient(options: ApiClientOptions = {}) {
         body: JSON.stringify(payload),
       }),
     getMe: () => request<UserOut>("/api/v1/auth/me"),
+    updateMe: (payload: Schemas["AccountUpdateIn"]) =>
+      request<UserOut>("/api/v1/auth/me", {
+        method: "PATCH",
+        body: JSON.stringify(payload),
+      }),
+    changePassword: (payload: Schemas["PasswordChangeIn"]) =>
+      request<{ ok: boolean }>("/api/v1/auth/change-password", {
+        method: "POST",
+        body: JSON.stringify(payload),
+      }),
     createInvite: (payload: Schemas["InviteCreateIn"]) =>
       request<InviteOut>("/api/v1/auth/invites", {
         method: "POST",

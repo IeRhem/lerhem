@@ -12,10 +12,12 @@ from crm.models import ClientMembership, ClientOrganization
 from notifications.dispatcher import send_email_notification
 from .models import MagicLinkInvite, User, UserRole
 from .schemas import (
+    AccountUpdateIn,
     InviteCreateIn,
     InviteOut,
     LoginIn,
     MagicLinkVerifyIn,
+    PasswordChangeIn,
     RefreshIn,
     TokenPairOut,
     UserOut,
@@ -101,6 +103,36 @@ def verify_magic_link(request, payload: MagicLinkVerifyIn):
 @router.get("/me", response=UserOut, auth=jwt_auth, operation_id="authMe")
 def get_me(request):
     return request.auth
+
+
+@router.patch("/me", response=UserOut, auth=jwt_auth, operation_id="authUpdateMe")
+def update_me(request, payload: AccountUpdateIn):
+    user: User = request.auth
+    normalized_email = payload.email.strip().lower()
+    if User.objects.exclude(id=user.id).filter(email=normalized_email).exists():
+        raise HttpError(400, "Another account already uses this email address.")
+    user.full_name = payload.full_name.strip()
+    user.email = normalized_email
+    user.avatar_url = payload.avatar_url.strip()
+    user.save(update_fields=["full_name", "email", "avatar_url", "updated_at"])
+    return user
+
+
+@router.post(
+    "/change-password",
+    auth=jwt_auth,
+    operation_id="authChangePassword",
+)
+def change_password(request, payload: PasswordChangeIn):
+    user: User = request.auth
+    if user.has_usable_password():
+        if not payload.current_password or not user.check_password(
+            payload.current_password
+        ):
+            raise HttpError(400, "Your current password is incorrect.")
+    user.set_password(payload.new_password)
+    user.save(update_fields=["password", "updated_at"])
+    return {"ok": True}
 
 
 @router.post(
