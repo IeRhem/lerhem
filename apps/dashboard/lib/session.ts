@@ -9,6 +9,8 @@ import {
 
 export const ACCESS_COOKIE = "lerhem_access";
 export const REFRESH_COOKIE = "lerhem_refresh";
+export const ACCESS_MAX_AGE = 60 * 60 * 2;
+export const REFRESH_PERSISTENT_MAX_AGE = 60 * 60 * 24 * 14;
 
 const isProd = process.env.NODE_ENV === "production";
 
@@ -19,14 +21,16 @@ export async function setAuthCookies(tokens: TokenPairOut) {
     secure: isProd,
     sameSite: "lax",
     path: "/",
-    maxAge: 60 * 60 * 2,
+    maxAge: ACCESS_MAX_AGE,
   });
   store.set(REFRESH_COOKIE, tokens.refresh, {
     httpOnly: true,
     secure: isProd,
     sameSite: "lax",
     path: "/",
-    maxAge: 60 * 60 * 24 * 14,
+    ...(tokens.remember_me !== false
+      ? { maxAge: REFRESH_PERSISTENT_MAX_AGE }
+      : {}),
   });
 }
 
@@ -59,7 +63,7 @@ export async function getActiveSession(): Promise<ActiveSession | null> {
 export async function requireSession(): Promise<ActiveSession> {
   const session = await getActiveSession();
   if (!session) {
-    redirect("/login");
+    redirect("/login?expired=1");
   }
   return session;
 }

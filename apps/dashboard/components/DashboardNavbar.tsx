@@ -3,7 +3,6 @@
 import {
   IconArticle,
   IconBell,
-  IconBolt,
   IconBriefcase,
   IconExternalLink,
   IconInbox,
@@ -24,7 +23,6 @@ const navItems = [
   { href: "/inquiries", label: "Inquiries", icon: IconInbox },
   { href: "/projects", label: "Projects", icon: IconBriefcase },
   { href: "/content", label: "Content", icon: IconArticle },
-  { href: "/settings", label: "Settings", icon: IconSettings },
 ] as const;
 
 export interface DashboardNavbarProps {
@@ -214,14 +212,6 @@ export default function DashboardNavbar({
           href="/overview"
           className="inline-flex items-center gap-2.5 rounded-xl focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
         >
-          <span className="flex size-9 items-center justify-center rounded-lg bg-foreground text-background shadow-xs">
-            <IconBolt
-              size={18}
-              stroke={2}
-              className="text-primary"
-              aria-hidden="true"
-            />
-          </span>
           <span className="font-heading text-lg font-bold tracking-tight text-foreground">
             leRhem
           </span>
@@ -373,12 +363,12 @@ export default function DashboardNavbar({
                   </Link>
 
                   <Link
-                    href="/settings"
+                    href="/content?tab=contact"
                     onClick={() => setAccountOpen(false)}
                     className="flex min-h-10 items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                   >
                     <IconSettings size={16} stroke={1.75} aria-hidden="true" />
-                    <span>Contact Settings</span>
+                    <span>Contact &amp; WhatsApp</span>
                   </Link>
 
                   <Link

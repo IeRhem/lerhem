@@ -3,14 +3,15 @@
 import { useState } from "react";
 import {
   IconArrowRight,
+  IconBrandGithub,
   IconBriefcase,
   IconBuilding,
   IconCheck,
   IconCircleCheck,
   IconCircleDashed,
+  IconExternalLink,
   IconEye,
   IconEyeOff,
-  IconGitBranch,
   IconLock,
   IconPlus,
   IconProgress,
@@ -88,13 +89,26 @@ export default function ProjectCard({ project }: { project: AdminProjectOut }) {
             </StatusBadge>
             <StatusBadge status={project.status} />
             {project.repo_full_name && (
-              <StatusBadge
-                tone="outline"
-                icon={<IconGitBranch size={13} stroke={2} aria-hidden="true" />}
-                className="max-w-full font-mono"
+              <a
+                href={`https://github.com/${project.repo_full_name}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex max-w-full items-center gap-1.5 rounded-md border border-border bg-background px-2.5 py-1 font-mono text-xs font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
               >
+                <IconBrandGithub
+                  size={13}
+                  stroke={2}
+                  className="shrink-0"
+                  aria-hidden="true"
+                />
                 <span className="truncate">{project.repo_full_name}</span>
-              </StatusBadge>
+                <IconExternalLink
+                  size={12}
+                  stroke={2}
+                  className="shrink-0 text-muted-foreground"
+                  aria-hidden="true"
+                />
+              </a>
             )}
           </div>
           <h2 className="mt-2.5 font-heading text-2xl font-bold text-foreground break-words">

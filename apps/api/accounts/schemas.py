@@ -15,16 +15,46 @@ class UserOut(Schema):
 class LoginIn(Schema):
     email: EmailStr
     password: str
+    remember_me: bool = True
 
 
 class RefreshIn(Schema):
     refresh: str
 
 
+class LogoutIn(Schema):
+    refresh: str | None = None
+
+
 class TokenPairOut(Schema):
     access: str
     refresh: str
+    session_id: UUID
+    expires_at: datetime
+    remember_me: bool = True
     user: UserOut
+
+
+class SessionOut(Schema):
+    id: UUID
+    device_label: str
+    device_type: str
+    auth_method: str
+    ip_address: str
+    is_current: bool
+    remember_me: bool
+    created_at: datetime
+    last_active_at: datetime
+    expires_at: datetime
+
+
+class RevokeSessionOut(Schema):
+    ok: bool
+    revoked_current: bool
+
+
+class RevokeOtherSessionsOut(Schema):
+    revoked_count: int
 
 
 class MagicLinkVerifyIn(Schema):

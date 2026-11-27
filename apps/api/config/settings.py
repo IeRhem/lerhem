@@ -112,17 +112,45 @@ STATIC_URL = "static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
 
 r2_bucket = os.environ.get("R2_BUCKET_NAME", "").strip()
+r2_custom_domain = (
+    os.environ.get("R2_PUBLIC_CUSTOM_DOMAIN", "")
+    .strip()
+    .removeprefix("https://")
+    .removeprefix("http://")
+    .rstrip("/")
+)
+R2_ENABLED = bool(r2_bucket)
+R2_PUBLIC_CUSTOM_DOMAIN = r2_custom_domain
+
 if r2_bucket:
+    from botocore.config import Config
+
     STORAGES = {
         "default": {
             "BACKEND": "storages.backends.s3.S3Storage",
             "OPTIONS": {
                 "bucket_name": r2_bucket,
-                "access_key": os.environ.get("R2_ACCESS_KEY_ID", ""),
-                "secret_key": os.environ.get("R2_SECRET_ACCESS_KEY", ""),
-                "endpoint_url": os.environ.get("R2_ENDPOINT_URL", ""),
-                "custom_domain": os.environ.get("R2_PUBLIC_CUSTOM_DOMAIN", "") or None,
+                "access_key": os.environ.get("R2_ACCESS_KEY_ID", "").strip(),
+                "secret_key": os.environ.get("R2_SECRET_ACCESS_KEY", "").strip(),
+                "endpoint_url": os.environ.get("R2_ENDPOINT_URL", "")
+                .strip()
+                .rstrip("/"),
+                "region_name": "auto",
+                "signature_version": "s3v4",
+                "addressing_style": "path",
+                "default_acl": None,
+                "file_overwrite": False,
+                "custom_domain": r2_custom_domain or None,
                 "querystring_auth": False,
+                "object_parameters": {
+                    "CacheControl": "public, max-age=31536000, immutable",
+                },
+                "client_config": Config(
+                    signature_version="s3v4",
+                    s3={"addressing_style": "path"},
+                    request_checksum_calculation="when_required",
+                    response_checksum_validation="when_required",
+                ),
             },
         },
         "staticfiles": {
@@ -130,9 +158,9 @@ if r2_bucket:
         },
     }
     MEDIA_URL = (
-        f"https://{os.environ['R2_PUBLIC_CUSTOM_DOMAIN']}/"
-        if os.environ.get("R2_PUBLIC_CUSTOM_DOMAIN")
-        else "/media/"
+        f"https://{r2_custom_domain}/"
+        if r2_custom_domain
+        else "/api/v1/content/media/"
     )
 else:
     MEDIA_URL = "/media/"
@@ -176,3 +204,6 @@ DEFAULT_FROM_EMAIL = os.environ.get("DEFAULT_FROM_EMAIL", "portal@lerhem.dev")
 DASHBOARD_PUBLIC_URL = os.environ.get("DASHBOARD_PUBLIC_URL", "http://localhost:3001").rstrip("/")
 WEB_REVALIDATE_URL = os.environ.get("WEB_REVALIDATE_URL", "http://localhost:3000/api/revalidate")
 REVALIDATE_SECRET = os.environ.get("REVALIDATE_SECRET", "dev-revalidate-secret")
+
+GITHUB_USERNAME = os.environ.get("GITHUB_USERNAME", "IeRhem").strip()
+GITHUB_TOKEN = os.environ.get("GITHUB_TOKEN", "").strip()

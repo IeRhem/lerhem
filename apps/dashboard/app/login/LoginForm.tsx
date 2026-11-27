@@ -11,7 +11,13 @@ import {
 
 const initialState: AuthFormState = {};
 
-export default function LoginForm({ magicToken }: { magicToken?: string }) {
+export default function LoginForm({
+  magicToken,
+  sessionExpired = false,
+}: {
+  magicToken?: string;
+  sessionExpired?: boolean;
+}) {
   const [pwState, pwAction, pwPending] = useActionState(
     loginWithPasswordAction,
     initialState,
@@ -117,6 +123,15 @@ export default function LoginForm({ magicToken }: { magicToken?: string }) {
           aria-labelledby="password-signin-heading"
           className="space-y-5"
         >
+          {sessionExpired && !pwState.error && (
+            <p
+              role="status"
+              aria-live="polite"
+              className="rounded-xl border border-border bg-muted/50 p-3 text-xs font-medium text-muted-foreground"
+            >
+              Your session expired or was revoked. Please sign in again.
+            </p>
+          )}
           {pwState.error && (
             <p
               role="alert"
@@ -143,6 +158,21 @@ export default function LoginForm({ magicToken }: { magicToken?: string }) {
             enterKeyHint="done"
             required
           />
+          <div className="flex items-center gap-2.5">
+            <input
+              type="checkbox"
+              id="login-remember-me"
+              name="remember_me"
+              defaultChecked
+              className="size-4 accent-secondary"
+            />
+            <label
+              htmlFor="login-remember-me"
+              className="cursor-pointer text-sm text-muted-foreground"
+            >
+              Keep me signed in for 14 days
+            </label>
+          </div>
           <Button
             type="submit"
             variant="primary"

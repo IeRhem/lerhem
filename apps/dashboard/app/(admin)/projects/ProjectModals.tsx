@@ -1,13 +1,19 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useId, useMemo, useState } from "react";
 import {
+  IconAlertTriangle,
+  IconBrandGithub,
   IconCheck,
   IconCopy,
+  IconLock,
   IconPlus,
+  IconRefresh,
+  IconSearch,
   IconSend,
+  IconWorld,
 } from "@tabler/icons-react";
-import type { ClientOrganizationOut } from "@lerhem/api-client";
+import type { ClientOrganizationOut, GitHubRepoOut } from "@lerhem/api-client";
 import { Button, Input, ModalDialog, Textarea } from "@lerhem/ui";
 import {
   createClientOrgAction,
@@ -15,9 +21,27 @@ import {
   issueClientInviteAction,
   type ActionResult,
 } from "@/app/actions/admin";
+import { useGithubRepos } from "@/lib/useGithubRepos";
 
 const initialResult: ActionResult = { ok: false };
 const currencies = ["USD", "NGN", "EUR", "GBP", "USDC"] as const;
+
+function toSlug(name: string): string {
+  return name
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+}
+
+function toDisplayName(name: string): string {
+  const spaced = name.replace(/[-_]+/g, " ").trim();
+  if (!spaced) return name;
+  const hasMixed = /[A-Z]/.test(spaced) && /[a-z]/.test(spaced);
+  return hasMixed
+    ? spaced
+    : spaced.replace(/\b\w/g, (ch) => ch.toUpperCase());
+}
 
 export interface ProjectModalsProps {
   clients: ClientOrganizationOut[];
@@ -38,7 +62,16 @@ export default function ProjectModals({
   projectModalOpen,
   onCloseProjectModal,
 }: ProjectModalsProps) {
+  const repoFilterId = useId();
   const [copied, setCopied] = useState(false);
+
+  const github = useGithubRepos();
+  const [repoPickerOpen, setRepoPickerOpen] = useState(false);
+  const [repoFilter, setRepoFilter] = useState("");
+  const [projectName, setProjectName] = useState("");
+  const [projectSlug, setProjectSlug] = useState("");
+  const [repoFullName, setRepoFullName] = useState("");
+  const [projectSummary, setProjectSummary] = useState("");
 
   const [clientState, clientAction, clientPending] = useActionState(
     createClientOrgAction,
@@ -52,6 +85,32 @@ export default function ProjectModals({
     createProjectAction,
     initialResult,
   );
+
+  const matchingRepos = useMemo(() => {
+    const q = repoFilter.trim().toLowerCase();
+    if (!q) return github.repos;
+    return github.repos.filter((repo) =>
+      [repo.full_name, repo.description, repo.language]
+        .filter(Boolean)
+        .join(" ")
+        .toLowerCase()
+        .includes(q),
+    );
+  }, [github.repos, repoFilter]);
+
+  function handleSelectRepo(repo: GitHubRepoOut) {
+    setRepoFullName(repo.full_name);
+    if (!projectName.trim()) {
+      setProjectName(toDisplayName(repo.name));
+    }
+    if (!projectSlug.trim()) {
+      setProjectSlug(toSlug(repo.name));
+    }
+    if (!projectSummary.trim() && repo.description) {
+      setProjectSummary(repo.description);
+    }
+    setRepoPickerOpen(false);
+  }
 
   async function handleCopyInvite(url: string) {
     try {
@@ -269,21 +328,166 @@ export default function ProjectModals({
               ))}
             </select>
           </div>
-          <Input name="name" label="Project name" required />
+
+          {/* GitHub Repo Picker */}
+          <div className="space-y-2.5">
+            <Input
+              name="repo_full_name"
+              label="GitHub repository (optional)"
+              value={repoFullName}
+              onChange={(e) => setRepoFullName(e.currentTarget.value)}
+              identifierField
+              hint="Type owner/repo or browse repositories from your GitHub account."
+            />
+            <div>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                aria-expanded={repoPickerOpen}
+                onClick={() => {
+                  const next = !repoPickerOpen;
+                  setRepoPickerOpen(next);
+                  if (next) {
+                    github.ensureLoaded();
+                  }
+                }}
+              >
+                <IconBrandGithub size={15} stroke={1.75} aria-hidden="true" />
+                <span>
+                  {repoPickerOpen ? "Hide GitHub list" : "Browse GitHub repos"}
+                </span>
+              </Button>
+            </div>
+
+            {repoPickerOpen && (
+              <div className="space-y-2.5 rounded-xl border border-border bg-muted/25 p-3">
+                <div className="flex items-center gap-2">
+                  <div className="flex h-9 flex-1 items-center gap-2 rounded-lg border border-input bg-background px-2.5">
+                    <IconSearch
+                      size={14}
+                      stroke={1.75}
+                      className="shrink-0 text-muted-foreground"
+                      aria-hidden="true"
+                    />
+                    <label htmlFor={repoFilterId} className="visually-hidden">
+                      Filter GitHub repositories
+                    </label>
+                    <input
+                      id={repoFilterId}
+                      type="search"
+                      value={repoFilter}
+                      onChange={(e) => setRepoFilter(e.currentTarget.value)}
+                      placeholder="Filter repositories…"
+                      autoCorrect="off"
+                      autoCapitalize="none"
+                      spellCheck={false}
+                      className="w-full min-w-0 bg-transparent text-xs text-foreground placeholder:text-muted-foreground focus:outline-none"
+                    />
+                  </div>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => void github.reload()}
+                    disabled={github.loading}
+                    aria-label="Refresh GitHub repositories"
+                  >
+                    <IconRefresh size={14} stroke={1.75} aria-hidden="true" />
+                  </Button>
+                </div>
+
+                {github.loading && !github.loaded ? (
+                  <p className="py-3 text-center text-xs text-muted-foreground">
+                    Fetching repositories from GitHub…
+                  </p>
+                ) : github.error ? (
+                  <div className="flex items-start gap-2 rounded-lg border border-destructive/30 bg-destructive/10 p-2.5 text-xs text-destructive">
+                    <IconAlertTriangle
+                      size={15}
+                      stroke={1.75}
+                      className="mt-0.5 shrink-0"
+                      aria-hidden="true"
+                    />
+                    <span>{github.error}</span>
+                  </div>
+                ) : matchingRepos.length === 0 ? (
+                  <p className="py-3 text-center text-xs text-muted-foreground">
+                    No matching repositories found.
+                  </p>
+                ) : (
+                  <ul className="max-h-48 divide-y divide-border overflow-y-auto rounded-lg border border-border bg-background">
+                    {matchingRepos.map((repo) => (
+                      <li key={repo.id}>
+                        <button
+                          type="button"
+                          onClick={() => handleSelectRepo(repo)}
+                          className="flex w-full items-start justify-between gap-2 px-3 py-2 text-start text-xs transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring"
+                        >
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center gap-1.5">
+                              {repo.private ? (
+                                <IconLock
+                                  size={12}
+                                  stroke={2}
+                                  className="shrink-0 text-secondary"
+                                  aria-hidden="true"
+                                />
+                              ) : (
+                                <IconWorld
+                                  size={12}
+                                  stroke={2}
+                                  className="shrink-0 text-muted-foreground"
+                                  aria-hidden="true"
+                                />
+                              )}
+                              <span className="truncate font-mono font-semibold text-foreground">
+                                {repo.full_name}
+                              </span>
+                            </div>
+                            {repo.description && (
+                              <p className="mt-0.5 line-clamp-1 text-muted-foreground">
+                                {repo.description}
+                              </p>
+                            )}
+                          </div>
+                          {repo.language && (
+                            <span className="shrink-0 rounded-md bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground">
+                              {repo.language}
+                            </span>
+                          )}
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            )}
+          </div>
+
+          <Input
+            name="name"
+            label="Project name"
+            value={projectName}
+            onChange={(e) => setProjectName(e.currentTarget.value)}
+            required
+          />
           <Input
             name="slug"
             label="Project slug"
+            value={projectSlug}
+            onChange={(e) => setProjectSlug(e.currentTarget.value)}
             identifierField
             hint="e.g. koboflow-core"
             required
           />
-          <Input
-            name="repo_full_name"
-            label="GitHub repository (optional)"
-            identifierField
-            hint="e.g. IeRhem/koboflow"
+          <Textarea
+            name="summary"
+            label="Project scope summary"
+            value={projectSummary}
+            onChange={(e) => setProjectSummary(e.currentTarget.value)}
+            rows={3}
           />
-          <Textarea name="summary" label="Project scope summary" rows={3} />
           <div className="flex justify-end gap-3">
             <Button
               type="button"

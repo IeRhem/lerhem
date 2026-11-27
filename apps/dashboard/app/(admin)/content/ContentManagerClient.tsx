@@ -1,121 +1,155 @@
 "use client";
 
-import { Marked } from "marked";
-import { useActionState, useId, useMemo, useRef, useState } from "react";
+import { useId, useRef, useState, useTransition } from "react";
 import {
+  IconAlertTriangle,
   IconArticle,
+  IconBrandGithub,
+  IconBrandWhatsapp,
   IconBriefcase,
-  IconCheck,
   IconClock,
   IconExternalLink,
   IconEye,
   IconEyeOff,
-  IconMarkdown,
+  IconPencil,
   IconPlus,
+  IconTrash,
 } from "@tabler/icons-react";
 import type {
   CaseStudyAdminOut,
   JournalEntryAdminOut,
+  SiteSettingsOut,
 } from "@lerhem/api-client";
+import { Button, Card, ModalDialog, ResponsiveTable } from "@lerhem/ui";
 import {
-  Button,
-  Card,
-  Input,
-  ModalDialog,
-  ResponsiveTable,
-  Textarea,
-} from "@lerhem/ui";
-import {
-  createCaseStudyAction,
-  createJournalEntryAction,
+  deleteCaseStudyAction,
+  deleteJournalEntryAction,
   toggleCaseStudyStatusAction,
   toggleJournalStatusAction,
-  type ActionResult,
 } from "@/app/actions/admin";
 import { StatusBadge } from "@/components/StatusBadge";
 import SubmitButton from "@/components/SubmitButton";
+import { useGithubRepos } from "@/lib/useGithubRepos";
+import CaseStudyEditorModal from "./CaseStudyEditorModal";
+import GithubImportModal from "./GithubImportModal";
+import JournalEditorModal from "./JournalEditorModal";
+import SettingsFormClient from "./SettingsFormClient";
 
-function escapeHtml(raw: string): string {
-  return raw
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;")
-    .replaceAll("'", "&#39;");
-}
+export type ContentTab = "case-studies" | "journal" | "contact";
+const TAB_ORDER: readonly ContentTab[] = ["case-studies", "journal", "contact"];
 
-const previewMarked = new Marked({
-  gfm: true,
-  breaks: false,
-  renderer: {
-    html(token) {
-      return escapeHtml(token.text);
-    },
-  },
-});
-
-const initialResult: ActionResult = { ok: false };
-type ContentTab = "case-studies" | "journal";
+type DeleteTarget = {
+  kind: "case-study" | "journal";
+  id: string;
+  title: string;
+};
 
 export default function ContentManagerClient({
   caseStudies,
   journalEntries,
+  settings,
+  initialTab = "case-studies",
 }: {
   caseStudies: CaseStudyAdminOut[];
   journalEntries: JournalEntryAdminOut[];
+  settings: SiteSettingsOut;
+  initialTab?: ContentTab;
 }) {
   const baseId = useId();
   const csTabId = `${baseId}-tab-cs`;
   const journalTabId = `${baseId}-tab-journal`;
+  const contactTabId = `${baseId}-tab-contact`;
   const csPanelId = `${baseId}-panel-cs`;
   const journalPanelId = `${baseId}-panel-journal`;
+  const contactPanelId = `${baseId}-panel-contact`;
 
   const csTabRef = useRef<HTMLButtonElement>(null);
   const journalTabRef = useRef<HTMLButtonElement>(null);
+  const contactTabRef = useRef<HTMLButtonElement>(null);
 
-  const [activeTab, setActiveTab] = useState<ContentTab>("case-studies");
-  const [csModalOpen, setCsModalOpen] = useState(false);
-  const [journalModalOpen, setJournalModalOpen] = useState(false);
-  const [csMarkdown, setCsMarkdown] = useState(
-    "## Overview\n\nDescribe the architecture and production impact.",
-  );
-  const [journalMarkdown, setJournalMarkdown] = useState(
-    "## Context\n\nWrite your technical notes here.",
-  );
+  const github = useGithubRepos();
+  const [activeTab, setActiveTab] = useState<ContentTab>(initialTab);
+  const [githubModalOpen, setGithubModalOpen] = useState(false);
 
-  const [csState, csAction, csPending] = useActionState(
-    createCaseStudyAction,
-    initialResult,
-  );
-  const [jState, jAction, jPending] = useActionState(
-    createJournalEntryAction,
-    initialResult,
-  );
+  const [csEditorOpen, setCsEditorOpen] = useState(false);
+  const [editingCaseStudy, setEditingCaseStudy] =
+    useState<CaseStudyAdminOut | null>(null);
 
-  const csPreviewHtml = useMemo(
-    () => String(previewMarked.parse(csMarkdown)),
-    [csMarkdown],
-  );
-  const journalPreviewHtml = useMemo(
-    () => String(previewMarked.parse(journalMarkdown)),
-    [journalMarkdown],
-  );
+  const [journalEditorOpen, setJournalEditorOpen] = useState(false);
+  const [editingJournal, setEditingJournal] =
+    useState<JournalEntryAdminOut | null>(null);
+
+  const [deleteTarget, setDeleteTarget] = useState<DeleteTarget | null>(null);
+  const [deleteError, setDeleteError] = useState("");
+  const [bannerMessage, setBannerMessage] = useState("");
+  const [deletePending, startDeleteTransition] = useTransition();
+
+  function openNewCaseStudy() {
+    setEditingCaseStudy(null);
+    setCsEditorOpen(true);
+  }
+
+  function openEditCaseStudy(cs: CaseStudyAdminOut) {
+    setEditingCaseStudy(cs);
+    setCsEditorOpen(true);
+  }
+
+  function openNewJournal() {
+    setEditingJournal(null);
+    setJournalEditorOpen(true);
+  }
+
+  function openEditJournal(entry: JournalEntryAdminOut) {
+    setEditingJournal(entry);
+    setJournalEditorOpen(true);
+  }
+
+  function confirmDelete() {
+    if (!deleteTarget) return;
+    const target = deleteTarget;
+    setDeleteError("");
+
+    startDeleteTransition(async () => {
+      const formData = new FormData();
+      formData.set("id", target.id);
+      formData.set("title", target.title);
+
+      const actionFn =
+        target.kind === "case-study"
+          ? deleteCaseStudyAction
+          : deleteJournalEntryAction;
+      const result = await actionFn({ ok: false }, formData);
+
+      if (result.ok) {
+        setDeleteTarget(null);
+        setBannerMessage(result.message ?? `Deleted "${target.title}".`);
+      } else {
+        setDeleteError(result.message ?? "Failed to delete item.");
+      }
+    });
+  }
 
   function focusTab(next: ContentTab) {
     setActiveTab(next);
     if (next === "case-studies") {
       csTabRef.current?.focus();
-    } else {
+    } else if (next === "journal") {
       journalTabRef.current?.focus();
+    } else {
+      contactTabRef.current?.focus();
     }
   }
 
   function handleTabKeyDown(event: React.KeyboardEvent<HTMLButtonElement>) {
+    const idx = TAB_ORDER.indexOf(activeTab);
     switch (event.key) {
       case "ArrowRight":
+        event.preventDefault();
+        focusTab(TAB_ORDER[(idx + 1) % TAB_ORDER.length]);
+        break;
       case "ArrowLeft":
         event.preventDefault();
-        focusTab(activeTab === "case-studies" ? "journal" : "case-studies");
+        focusTab(TAB_ORDER[(idx + TAB_ORDER.length - 1) % TAB_ORDER.length]);
         break;
       case "Home":
         event.preventDefault();
@@ -123,7 +157,7 @@ export default function ContentManagerClient({
         break;
       case "End":
         event.preventDefault();
-        focusTab("journal");
+        focusTab("contact");
         break;
     }
   }
@@ -135,7 +169,7 @@ export default function ContentManagerClient({
         <div
           role="tablist"
           aria-label="Content collections"
-          className="inline-flex w-fit gap-1 rounded-xl border border-border bg-card p-1 shadow-xs"
+          className="inline-flex w-fit max-w-full flex-wrap gap-1 rounded-xl border border-border bg-card p-1 shadow-xs"
         >
           <button
             ref={csTabRef}
@@ -194,24 +228,77 @@ export default function ContentManagerClient({
               {journalEntries.length}
             </span>
           </button>
+
+          <button
+            ref={contactTabRef}
+            id={contactTabId}
+            type="button"
+            role="tab"
+            aria-selected={activeTab === "contact"}
+            aria-controls={contactPanelId}
+            tabIndex={activeTab === "contact" ? 0 : -1}
+            onClick={() => setActiveTab("contact")}
+            onKeyDown={handleTabKeyDown}
+            className={`inline-flex min-h-10 items-center gap-2 rounded-lg px-3.5 py-1.5 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${
+              activeTab === "contact"
+                ? "bg-foreground font-semibold text-background shadow-xs"
+                : "font-medium text-muted-foreground hover:bg-muted/70 hover:text-foreground"
+            }`}
+          >
+            <IconBrandWhatsapp size={16} stroke={1.75} aria-hidden="true" />
+            <span>Contact &amp; WhatsApp</span>
+          </button>
         </div>
 
-        <Button
-          variant="primary"
-          onClick={() =>
-            activeTab === "case-studies"
-              ? setCsModalOpen(true)
-              : setJournalModalOpen(true)
-          }
-        >
-          <IconPlus size={16} stroke={2} aria-hidden="true" />
-          <span>
-            {activeTab === "case-studies"
-              ? "New Case Study"
-              : "New Journal Entry"}
-          </span>
-        </Button>
+        {activeTab !== "contact" && (
+          <div className="flex flex-wrap items-center gap-2.5">
+            {activeTab === "case-studies" && (
+              <Button
+                variant="outline"
+                onClick={() => {
+                  github.ensureLoaded();
+                  setGithubModalOpen(true);
+                }}
+              >
+                <IconBrandGithub size={16} stroke={1.75} aria-hidden="true" />
+                <span>Import from GitHub</span>
+              </Button>
+            )}
+            <Button
+              variant="primary"
+              onClick={() =>
+                activeTab === "case-studies"
+                  ? openNewCaseStudy()
+                  : openNewJournal()
+              }
+            >
+              <IconPlus size={16} stroke={2} aria-hidden="true" />
+              <span>
+                {activeTab === "case-studies"
+                  ? "New Case Study"
+                  : "New Journal Entry"}
+              </span>
+            </Button>
+          </div>
+        )}
       </div>
+
+      {bannerMessage && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="flex items-center justify-between gap-3 rounded-xl bg-primary/20 px-4 py-3 text-sm font-medium text-foreground"
+        >
+          <span>{bannerMessage}</span>
+          <button
+            type="button"
+            onClick={() => setBannerMessage("")}
+            className="rounded-md px-2 py-1 text-xs font-semibold text-foreground/80 hover:bg-background/40 hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
 
       {/* Case Studies Tab Panel */}
       <section
@@ -233,17 +320,27 @@ export default function ContentManagerClient({
                 lerhem.dev. Drafts remain private until published.
               </p>
             </div>
-            <div>
-              <Button variant="primary" onClick={() => setCsModalOpen(true)}>
+            <div className="flex flex-wrap items-center gap-2.5">
+              <Button variant="primary" onClick={openNewCaseStudy}>
                 <IconPlus size={16} stroke={2} aria-hidden="true" />
                 <span>New Case Study</span>
+              </Button>
+              <Button
+                variant="outline"
+                onClick={() => {
+                  github.ensureLoaded();
+                  setGithubModalOpen(true);
+                }}
+              >
+                <IconBrandGithub size={16} stroke={1.75} aria-hidden="true" />
+                <span>Import from GitHub</span>
               </Button>
             </div>
           </Card>
         ) : (
           <ResponsiveTable
             caption="Portfolio case studies"
-            headers={["Title", "Slug", "Category", "Status", "Action"]}
+            headers={["Title", "Slug", "Category", "Status", "Actions"]}
           >
             {caseStudies.map((cs) => {
               const isPublished = cs.status === "PUBLISHED";
@@ -286,43 +383,83 @@ export default function ContentManagerClient({
                   <td data-label="Status" className="px-4 py-3.5">
                     <StatusBadge status={cs.status} />
                   </td>
-                  <td data-label="Action" className="px-4 py-3.5">
-                    <form action={toggleCaseStudyStatusAction}>
-                      <input type="hidden" name="id" value={cs.id} />
-                      <input
-                        type="hidden"
-                        name="next_status"
-                        value={isPublished ? "DRAFT" : "PUBLISHED"}
-                      />
-                      <SubmitButton
+                  <td data-label="Actions" className="px-4 py-3.5">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <Button
+                        type="button"
                         variant="outline"
                         size="sm"
-                        pendingLabel={
-                          isPublished ? "Unpublishing…" : "Publishing…"
-                        }
-                        aria-label={`${isPublished ? "Unpublish" : "Publish"} case study "${cs.title}"`}
+                        onClick={() => openEditCaseStudy(cs)}
+                        aria-label={`Edit case study "${cs.title}"`}
                       >
-                        {isPublished ? (
-                          <>
-                            <IconEyeOff
-                              size={14}
-                              stroke={1.75}
-                              aria-hidden="true"
-                            />
-                            <span>Unpublish</span>
-                          </>
-                        ) : (
-                          <>
-                            <IconEye
-                              size={14}
-                              stroke={1.75}
-                              aria-hidden="true"
-                            />
-                            <span>Publish</span>
-                          </>
-                        )}
-                      </SubmitButton>
-                    </form>
+                        <IconPencil
+                          size={14}
+                          stroke={1.75}
+                          aria-hidden="true"
+                        />
+                        <span>Edit</span>
+                      </Button>
+
+                      <form action={toggleCaseStudyStatusAction}>
+                        <input type="hidden" name="id" value={cs.id} />
+                        <input
+                          type="hidden"
+                          name="next_status"
+                          value={isPublished ? "DRAFT" : "PUBLISHED"}
+                        />
+                        <SubmitButton
+                          variant="outline"
+                          size="sm"
+                          pendingLabel={
+                            isPublished ? "Unpublishing…" : "Publishing…"
+                          }
+                          aria-label={`${isPublished ? "Unpublish" : "Publish"} case study "${cs.title}"`}
+                        >
+                          {isPublished ? (
+                            <>
+                              <IconEyeOff
+                                size={14}
+                                stroke={1.75}
+                                aria-hidden="true"
+                              />
+                              <span>Unpublish</span>
+                            </>
+                          ) : (
+                            <>
+                              <IconEye
+                                size={14}
+                                stroke={1.75}
+                                aria-hidden="true"
+                              />
+                              <span>Publish</span>
+                            </>
+                          )}
+                        </SubmitButton>
+                      </form>
+
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+                        onClick={() => {
+                          setDeleteError("");
+                          setDeleteTarget({
+                            kind: "case-study",
+                            id: cs.id,
+                            title: cs.title,
+                          });
+                        }}
+                        aria-label={`Delete case study "${cs.title}"`}
+                      >
+                        <IconTrash
+                          size={14}
+                          stroke={1.75}
+                          aria-hidden="true"
+                        />
+                        <span className="sr-only sm:not-sr-only">Delete</span>
+                      </Button>
+                    </div>
                   </td>
                 </tr>
               );
@@ -349,15 +486,12 @@ export default function ContentManagerClient({
                 No journal articles yet
               </p>
               <p className="max-w-prose">
-                Draft technical notes in Markdown with server-side Shiki code
+                Draft technical notes with Tiptap and server-side Shiki code
                 highlighting on lerhem.dev.
               </p>
             </div>
             <div>
-              <Button
-                variant="primary"
-                onClick={() => setJournalModalOpen(true)}
-              >
+              <Button variant="primary" onClick={openNewJournal}>
                 <IconPlus size={16} stroke={2} aria-hidden="true" />
                 <span>New Journal Entry</span>
               </Button>
@@ -366,7 +500,7 @@ export default function ContentManagerClient({
         ) : (
           <ResponsiveTable
             caption="Journal articles"
-            headers={["Title", "Slug", "Reading Time", "Status", "Action"]}
+            headers={["Title", "Slug", "Reading Time", "Status", "Actions"]}
           >
             {journalEntries.map((entry) => {
               const isPublished = entry.status === "PUBLISHED";
@@ -416,43 +550,83 @@ export default function ContentManagerClient({
                   <td data-label="Status" className="px-4 py-3.5">
                     <StatusBadge status={entry.status} />
                   </td>
-                  <td data-label="Action" className="px-4 py-3.5">
-                    <form action={toggleJournalStatusAction}>
-                      <input type="hidden" name="id" value={entry.id} />
-                      <input
-                        type="hidden"
-                        name="next_status"
-                        value={isPublished ? "DRAFT" : "PUBLISHED"}
-                      />
-                      <SubmitButton
+                  <td data-label="Actions" className="px-4 py-3.5">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <Button
+                        type="button"
                         variant="outline"
                         size="sm"
-                        pendingLabel={
-                          isPublished ? "Unpublishing…" : "Publishing…"
-                        }
-                        aria-label={`${isPublished ? "Unpublish" : "Publish"} journal article "${entry.title}"`}
+                        onClick={() => openEditJournal(entry)}
+                        aria-label={`Edit journal article "${entry.title}"`}
                       >
-                        {isPublished ? (
-                          <>
-                            <IconEyeOff
-                              size={14}
-                              stroke={1.75}
-                              aria-hidden="true"
-                            />
-                            <span>Unpublish</span>
-                          </>
-                        ) : (
-                          <>
-                            <IconEye
-                              size={14}
-                              stroke={1.75}
-                              aria-hidden="true"
-                            />
-                            <span>Publish</span>
-                          </>
-                        )}
-                      </SubmitButton>
-                    </form>
+                        <IconPencil
+                          size={14}
+                          stroke={1.75}
+                          aria-hidden="true"
+                        />
+                        <span>Edit</span>
+                      </Button>
+
+                      <form action={toggleJournalStatusAction}>
+                        <input type="hidden" name="id" value={entry.id} />
+                        <input
+                          type="hidden"
+                          name="next_status"
+                          value={isPublished ? "DRAFT" : "PUBLISHED"}
+                        />
+                        <SubmitButton
+                          variant="outline"
+                          size="sm"
+                          pendingLabel={
+                            isPublished ? "Unpublishing…" : "Publishing…"
+                          }
+                          aria-label={`${isPublished ? "Unpublish" : "Publish"} journal article "${entry.title}"`}
+                        >
+                          {isPublished ? (
+                            <>
+                              <IconEyeOff
+                                size={14}
+                                stroke={1.75}
+                                aria-hidden="true"
+                              />
+                              <span>Unpublish</span>
+                            </>
+                          ) : (
+                            <>
+                              <IconEye
+                                size={14}
+                                stroke={1.75}
+                                aria-hidden="true"
+                              />
+                              <span>Publish</span>
+                            </>
+                          )}
+                        </SubmitButton>
+                      </form>
+
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+                        onClick={() => {
+                          setDeleteError("");
+                          setDeleteTarget({
+                            kind: "journal",
+                            id: entry.id,
+                            title: entry.title,
+                          });
+                        }}
+                        aria-label={`Delete journal article "${entry.title}"`}
+                      >
+                        <IconTrash
+                          size={14}
+                          stroke={1.75}
+                          aria-hidden="true"
+                        />
+                        <span className="sr-only sm:not-sr-only">Delete</span>
+                      </Button>
+                    </div>
                   </td>
                 </tr>
               );
@@ -461,252 +635,105 @@ export default function ContentManagerClient({
         )}
       </section>
 
-      {/* Case Study Authoring Dialog */}
-      <ModalDialog
-        open={csModalOpen}
-        onClose={() => setCsModalOpen(false)}
-        title="New Case Study"
-        description="Write in Markdown. Publishing triggers instant tag revalidation on lerhem.dev."
-        className="w-[min(64rem,calc(100%-2rem))]"
+      {/* Contact & WhatsApp Settings Tab Panel */}
+      <section
+        id={contactPanelId}
+        role="tabpanel"
+        aria-labelledby={contactTabId}
+        hidden={activeTab !== "contact"}
       >
-        <form action={csAction} method="POST" className="space-y-5">
-          {csState.message && (
-            <p
-              role={csState.ok ? "status" : "alert"}
-              aria-live="polite"
-              className={`rounded-xl p-3 text-sm font-medium ${
-                csState.ok
-                  ? "bg-primary/20 text-foreground"
-                  : "border border-destructive/30 bg-destructive/10 text-destructive"
-              }`}
-            >
-              {csState.message}
-            </p>
-          )}
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-            <Input name="title" label="Title" required />
-            <Input
-              name="slug"
-              label="URL slug"
-              identifierField
-              hint="e.g. settlement-engine"
-              required
-            />
-            <Input
-              name="category"
-              label="Category"
-              hint="e.g. Fintech"
-              required
-            />
-          </div>
-          <Input
-            name="summary"
-            label="One-sentence card summary"
-            required
-            minLength={10}
-          />
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-            <Input
-              name="tech_stack"
-              label="Tech stack (comma-separated)"
-              hint="Next.js, Django, PostgreSQL"
-            />
-            <Input type="url" name="live_url" label="Live URL (optional)" />
-            <Input type="url" name="repo_url" label="Repo URL (optional)" />
-          </div>
+        <SettingsFormClient settings={settings} />
+      </section>
 
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-            <div className="space-y-1.5">
-              <div className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-                <IconMarkdown size={15} stroke={1.75} aria-hidden="true" />
-                <span>Source</span>
-              </div>
-              <Textarea
-                name="body_markdown"
-                label="Case study Markdown"
-                rows={10}
-                required
-                value={csMarkdown}
-                onChange={(e) => setCsMarkdown(e.currentTarget.value)}
-              />
-            </div>
-            <div className="flex min-w-0 flex-col gap-1.5">
-              <span className="inline-flex items-center gap-1.5 text-sm font-medium text-foreground">
-                <IconEye size={15} stroke={1.75} aria-hidden="true" />
-                <span>Live preview</span>
-              </span>
-              <div
-                className="min-h-60 overflow-y-auto rounded-xl border border-border bg-muted/40 p-4 text-sm leading-relaxed break-words [&_h2]:font-heading [&_h2]:text-lg [&_h2]:font-bold"
-                dangerouslySetInnerHTML={{ __html: csPreviewHtml }}
-              />
-            </div>
-          </div>
+      {/* GitHub Repository Import Modal */}
+      <GithubImportModal
+        open={githubModalOpen}
+        onClose={() => setGithubModalOpen(false)}
+        github={github}
+        existingRepoUrls={caseStudies.map((cs) => cs.repo_url)}
+        existingSlugs={caseStudies.map((cs) => cs.slug)}
+      />
 
-          <fieldset className="flex flex-wrap items-center gap-6">
-            <legend className="text-sm font-medium text-foreground">
-              Initial status
-            </legend>
-            <div className="flex items-center gap-2">
-              <input
-                type="radio"
-                id="cs-draft"
-                name="status"
-                value="DRAFT"
-                defaultChecked
-                className="size-4 accent-secondary"
-              />
-              <label htmlFor="cs-draft" className="cursor-pointer text-sm">
-                Save as Draft
-              </label>
-            </div>
-            <div className="flex items-center gap-2">
-              <input
-                type="radio"
-                id="cs-pub"
-                name="status"
-                value="PUBLISHED"
-                className="size-4 accent-secondary"
-              />
-              <label htmlFor="cs-pub" className="cursor-pointer text-sm">
-                Publish immediately
-              </label>
-            </div>
-          </fieldset>
+      {/* Case Study Tiptap Create / Edit Modal */}
+      <CaseStudyEditorModal
+        open={csEditorOpen}
+        onClose={() => setCsEditorOpen(false)}
+        caseStudy={editingCaseStudy}
+      />
 
-          <div className="flex justify-end gap-3">
-            <Button
-              type="button"
-              variant="ghost"
-              onClick={() => setCsModalOpen(false)}
-            >
-              Close
-            </Button>
-            <Button type="submit" variant="primary" disabled={csPending}>
-              <IconCheck size={16} stroke={2} aria-hidden="true" />
-              <span>{csPending ? "Saving…" : "Save Case Study"}</span>
-            </Button>
-          </div>
-        </form>
-      </ModalDialog>
+      {/* Journal Tiptap Create / Edit Modal */}
+      <JournalEditorModal
+        open={journalEditorOpen}
+        onClose={() => setJournalEditorOpen(false)}
+        entry={editingJournal}
+      />
 
-      {/* Journal Authoring Dialog */}
+      {/* Delete Confirmation Dialog */}
       <ModalDialog
-        open={journalModalOpen}
-        onClose={() => setJournalModalOpen(false)}
-        title="New Journal Entry"
-        description="Author technical articles in Markdown with live preview."
-        className="w-[min(64rem,calc(100%-2rem))]"
+        open={deleteTarget !== null}
+        onClose={() => {
+          if (!deletePending) {
+            setDeleteTarget(null);
+            setDeleteError("");
+          }
+        }}
+        title={
+          deleteTarget?.kind === "case-study"
+            ? "Delete Case Study?"
+            : "Delete Journal Article?"
+        }
+        description="This permanently removes the entry from your database and triggers cache revalidation."
       >
-        <form action={jAction} method="POST" className="space-y-5">
-          {jState.message && (
-            <p
-              role={jState.ok ? "status" : "alert"}
-              aria-live="polite"
-              className={`rounded-xl p-3 text-sm font-medium ${
-                jState.ok
-                  ? "bg-primary/20 text-foreground"
-                  : "border border-destructive/30 bg-destructive/10 text-destructive"
-              }`}
-            >
-              {jState.message}
-            </p>
-          )}
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <Input name="title" label="Article title" required />
-            <Input
-              name="slug"
-              label="URL slug"
-              identifierField
-              hint="e.g. webhook-idempotency"
-              required
-            />
-          </div>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <Input
-              name="excerpt"
-              label="Short excerpt"
-              required
-              minLength={10}
-            />
-            <Input
-              name="tags"
-              label="Tags (comma-separated)"
-              hint="Payments, Architecture, Django"
-            />
-          </div>
+        {deleteTarget && (
+          <div className="space-y-4">
+            <div className="flex items-start gap-3 rounded-xl border border-destructive/25 bg-destructive/10 p-3.5 text-sm text-foreground">
+              <IconAlertTriangle
+                size={18}
+                stroke={1.75}
+                className="mt-0.5 shrink-0 text-destructive"
+                aria-hidden="true"
+              />
+              <p>
+                You are about to delete{" "}
+                <strong className="font-semibold">{deleteTarget.title}</strong>.
+                This action cannot be undone.
+              </p>
+            </div>
 
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-            <div className="space-y-1.5">
-              <div className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-                <IconMarkdown size={15} stroke={1.75} aria-hidden="true" />
-                <span>Source</span>
-              </div>
-              <Textarea
-                name="body_markdown"
-                label="Article Markdown"
-                rows={10}
-                required
-                value={journalMarkdown}
-                onChange={(e) => setJournalMarkdown(e.currentTarget.value)}
-              />
-            </div>
-            <div className="flex min-w-0 flex-col gap-1.5">
-              <span className="inline-flex items-center gap-1.5 text-sm font-medium text-foreground">
-                <IconEye size={15} stroke={1.75} aria-hidden="true" />
-                <span>Live preview</span>
-              </span>
-              <div
-                className="min-h-60 overflow-y-auto rounded-xl border border-border bg-muted/40 p-4 text-sm leading-relaxed break-words [&_h2]:font-heading [&_h2]:text-lg [&_h2]:font-bold"
-                dangerouslySetInnerHTML={{ __html: journalPreviewHtml }}
-              />
+            {deleteError && (
+              <p
+                role="alert"
+                className="rounded-xl border border-destructive/30 bg-destructive/10 p-3 text-sm font-medium text-destructive"
+              >
+                {deleteError}
+              </p>
+            )}
+
+            <div className="flex justify-end gap-3">
+              <Button
+                type="button"
+                variant="ghost"
+                disabled={deletePending}
+                onClick={() => {
+                  setDeleteTarget(null);
+                  setDeleteError("");
+                }}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="button"
+                variant="primary"
+                disabled={deletePending}
+                className="bg-destructive text-background hover:opacity-90"
+                onClick={confirmDelete}
+              >
+                <IconTrash size={15} stroke={1.75} aria-hidden="true" />
+                <span>{deletePending ? "Deleting…" : "Confirm Delete"}</span>
+              </Button>
             </div>
           </div>
-
-          <fieldset className="flex flex-wrap items-center gap-6">
-            <legend className="text-sm font-medium text-foreground">
-              Initial status
-            </legend>
-            <div className="flex items-center gap-2">
-              <input
-                type="radio"
-                id="j-draft"
-                name="status"
-                value="DRAFT"
-                defaultChecked
-                className="size-4 accent-secondary"
-              />
-              <label htmlFor="j-draft" className="cursor-pointer text-sm">
-                Save as Draft
-              </label>
-            </div>
-            <div className="flex items-center gap-2">
-              <input
-                type="radio"
-                id="j-pub"
-                name="status"
-                value="PUBLISHED"
-                className="size-4 accent-secondary"
-              />
-              <label htmlFor="j-pub" className="cursor-pointer text-sm">
-                Publish immediately
-              </label>
-            </div>
-          </fieldset>
-
-          <div className="flex justify-end gap-3">
-            <Button
-              type="button"
-              variant="ghost"
-              onClick={() => setJournalModalOpen(false)}
-            >
-              Close
-            </Button>
-            <Button type="submit" variant="primary" disabled={jPending}>
-              <IconCheck size={16} stroke={2} aria-hidden="true" />
-              <span>{jPending ? "Saving…" : "Save Article"}</span>
-            </Button>
-          </div>
-        </form>
+        )}
       </ModalDialog>
     </div>
   );

@@ -22,6 +22,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/case-studies/import-github": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Admin Import Case Study From Github */
+        post: operations["adminImportCaseStudyFromGithub"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/case-studies/{case_study_id}": {
         parameters: {
             query?: never;
@@ -52,6 +69,23 @@ export interface paths {
         put?: never;
         /** Create Client */
         post: operations["adminCreateClient"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/github/repos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Admin List Github Repos */
+        get: operations["adminListGithubRepos"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -126,6 +160,23 @@ export interface paths {
         head?: never;
         /** Admin Update Journal Entry */
         patch: operations["adminUpdateJournalEntry"];
+        trace?: never;
+    };
+    "/api/v1/admin/media/upload": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Admin Upload Content Media */
+        post: operations["adminUploadContentMedia"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/admin/milestones/{milestone_id}": {
@@ -317,6 +368,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/logout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Logout */
+        post: operations["authLogout"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/magic-link/verify": {
         parameters: {
             query?: never;
@@ -364,6 +432,57 @@ export interface paths {
         /** Refresh Token */
         post: operations["authRefresh"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Sessions */
+        get: operations["authListSessions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/sessions/revoke-others": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Revoke Other Sessions */
+        post: operations["authRevokeOtherSessions"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/sessions/{session_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Revoke Session */
+        delete: operations["authRevokeSession"];
         options?: never;
         head?: never;
         patch?: never;
@@ -726,6 +845,16 @@ export interface components {
              */
             updated_at: string;
         };
+        /** CaseStudyGitHubImportIn */
+        CaseStudyGitHubImportIn: {
+            /** Repo Full Name */
+            repo_full_name: string;
+            /**
+             * Status
+             * @default DRAFT
+             */
+            status: string;
+        };
         /** CaseStudyPatchIn */
         CaseStudyPatchIn: {
             /** Body Markdown */
@@ -820,7 +949,10 @@ export interface components {
              * @default
              */
             repo_url: string;
-            /** Slug */
+            /**
+             * Slug
+             * @default
+             */
             slug: string;
             /**
              * Status
@@ -885,6 +1017,54 @@ export interface components {
             slug: string;
             /** Website */
             website: string;
+        };
+        /** GitHubRepoListOut */
+        GitHubRepoListOut: {
+            /** Authenticated */
+            authenticated: boolean;
+            /** Repos */
+            repos: components["schemas"]["GitHubRepoOut"][];
+            /** Username */
+            username: string;
+        };
+        /** GitHubRepoOut */
+        GitHubRepoOut: {
+            /**
+             * Already Imported As Case Study
+             * @default false
+             */
+            already_imported_as_case_study: boolean;
+            /** Archived */
+            archived: boolean;
+            /** Default Branch */
+            default_branch: string;
+            /** Description */
+            description: string;
+            /** Full Name */
+            full_name: string;
+            /** Homepage */
+            homepage: string;
+            /** Html Url */
+            html_url: string;
+            /** Id */
+            id: number;
+            /** Language */
+            language: string;
+            /**
+             * Linked Client Project Count
+             * @default 0
+             */
+            linked_client_project_count: number;
+            /** Name */
+            name: string;
+            /** Private */
+            private: boolean;
+            /** Pushed At */
+            pushed_at: string | null;
+            /** Stargazers Count */
+            stargazers_count: number;
+            /** Topics */
+            topics: string[];
         };
         /** HealthOut */
         HealthOut: {
@@ -1125,7 +1305,10 @@ export interface components {
              * @default 4
              */
             reading_time_minutes: number;
-            /** Slug */
+            /**
+             * Slug
+             * @default
+             */
             slug: string;
             /**
              * Status
@@ -1146,6 +1329,16 @@ export interface components {
             email: string;
             /** Password */
             password: string;
+            /**
+             * Remember Me
+             * @default true
+             */
+            remember_me: boolean;
+        };
+        /** LogoutIn */
+        LogoutIn: {
+            /** Refresh */
+            refresh?: string | null;
         };
         /** MagicLinkVerifyIn */
         MagicLinkVerifyIn: {
@@ -1153,6 +1346,24 @@ export interface components {
             password?: string | null;
             /** Token */
             token: string;
+        };
+        /** MediaUploadOut */
+        MediaUploadOut: {
+            /** Content Type */
+            content_type: string;
+            /** Filename */
+            filename: string;
+            /** Path */
+            path: string;
+            /** Size */
+            size: number;
+            /**
+             * Storage
+             * @default local
+             */
+            storage: string;
+            /** Url */
+            url: string;
         };
         /** MilestoneCreateIn */
         MilestoneCreateIn: {
@@ -1369,6 +1580,53 @@ export interface components {
             /** Refresh */
             refresh: string;
         };
+        /** RevokeOtherSessionsOut */
+        RevokeOtherSessionsOut: {
+            /** Revoked Count */
+            revoked_count: number;
+        };
+        /** RevokeSessionOut */
+        RevokeSessionOut: {
+            /** Ok */
+            ok: boolean;
+            /** Revoked Current */
+            revoked_current: boolean;
+        };
+        /** SessionOut */
+        SessionOut: {
+            /** Auth Method */
+            auth_method: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Device Label */
+            device_label: string;
+            /** Device Type */
+            device_type: string;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Ip Address */
+            ip_address: string;
+            /** Is Current */
+            is_current: boolean;
+            /**
+             * Last Active At
+             * Format: date-time
+             */
+            last_active_at: string;
+            /** Remember Me */
+            remember_me: boolean;
+        };
         /** SiteSettingsOut */
         SiteSettingsOut: {
             /** Contact Email */
@@ -1486,8 +1744,23 @@ export interface components {
         TokenPairOut: {
             /** Access */
             access: string;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
             /** Refresh */
             refresh: string;
+            /**
+             * Remember Me
+             * @default true
+             */
+            remember_me: boolean;
+            /**
+             * Session Id
+             * Format: uuid
+             */
+            session_id: string;
             user: components["schemas"]["UserOut"];
         };
         /** UserOut */
@@ -1545,6 +1818,30 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["CaseStudyWriteIn"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CaseStudyAdminOut"];
+                };
+            };
+        };
+    };
+    adminImportCaseStudyFromGithub: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CaseStudyGitHubImportIn"];
             };
         };
         responses: {
@@ -1645,6 +1942,28 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ClientOrganizationOut"];
+                };
+            };
+        };
+    };
+    adminListGithubRepos: {
+        parameters: {
+            query?: {
+                include_forks?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GitHubRepoListOut"];
                 };
             };
         };
@@ -1781,6 +2100,36 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["JournalEntryAdminOut"];
+                };
+            };
+        };
+    };
+    adminUploadContentMedia: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /**
+                     * File
+                     * Format: binary
+                     */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MediaUploadOut"];
                 };
             };
         };
@@ -2093,6 +2442,28 @@ export interface operations {
             };
         };
     };
+    authLogout: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["LogoutIn"] | null;
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     authVerifyMagicLink: {
         parameters: {
             query?: never;
@@ -2181,6 +2552,68 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TokenPairOut"];
+                };
+            };
+        };
+    };
+    authListSessions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionOut"][];
+                };
+            };
+        };
+    };
+    authRevokeOtherSessions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RevokeOtherSessionsOut"];
+                };
+            };
+        };
+    };
+    authRevokeSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RevokeSessionOut"];
                 };
             };
         };

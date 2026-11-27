@@ -28,7 +28,7 @@ class CaseStudyAdminOut(CaseStudyPublicOut):
 
 
 class CaseStudyWriteIn(Schema):
-    slug: str = Field(..., min_length=2, max_length=180)
+    slug: str = Field(default="", max_length=180)
     title: str = Field(..., min_length=2, max_length=200)
     category: str = Field(..., min_length=2, max_length=80)
     summary: str = Field(..., min_length=10)
@@ -41,6 +41,11 @@ class CaseStudyWriteIn(Schema):
     featured_order: int = 0
     status: str = "DRAFT"
     linked_project_id: UUID | None = None
+
+
+class CaseStudyGitHubImportIn(Schema):
+    repo_full_name: str = Field(..., min_length=3, max_length=200)
+    status: str = "DRAFT"
 
 
 class CaseStudyPatchIn(Schema):
@@ -79,7 +84,7 @@ class JournalEntryAdminOut(JournalEntryPublicOut):
 
 
 class JournalEntryWriteIn(Schema):
-    slug: str = Field(..., min_length=2, max_length=180)
+    slug: str = Field(default="", max_length=180)
     title: str = Field(..., min_length=2, max_length=220)
     excerpt: str = Field(..., min_length=10)
     body_markdown: str = Field(..., min_length=10)
@@ -115,3 +120,12 @@ class SiteSettingsUpdateIn(Schema):
     whatsapp_number: str = Field(default="", max_length=40)
     location: str = Field(default="Taraba, Nigeria", max_length=120)
     prefer_whatsapp_on_contact: bool = True
+
+
+class MediaUploadOut(Schema):
+    url: str
+    path: str
+    filename: str
+    content_type: str
+    size: int
+    storage: str = "local"

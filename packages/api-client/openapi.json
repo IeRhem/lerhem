@@ -364,6 +364,26 @@
         "title": "CaseStudyAdminOut",
         "type": "object"
       },
+      "CaseStudyGitHubImportIn": {
+        "properties": {
+          "repo_full_name": {
+            "maxLength": 200,
+            "minLength": 3,
+            "title": "Repo Full Name",
+            "type": "string"
+          },
+          "status": {
+            "default": "DRAFT",
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "repo_full_name"
+        ],
+        "title": "CaseStudyGitHubImportIn",
+        "type": "object"
+      },
       "CaseStudyPatchIn": {
         "properties": {
           "body_markdown": {
@@ -653,8 +673,8 @@
             "type": "string"
           },
           "slug": {
+            "default": "",
             "maxLength": 180,
-            "minLength": 2,
             "title": "Slug",
             "type": "string"
           },
@@ -683,7 +703,6 @@
           }
         },
         "required": [
-          "slug",
           "title",
           "category",
           "summary",
@@ -782,6 +801,126 @@
           "created_at"
         ],
         "title": "ClientOrganizationOut",
+        "type": "object"
+      },
+      "GitHubRepoListOut": {
+        "properties": {
+          "authenticated": {
+            "title": "Authenticated",
+            "type": "boolean"
+          },
+          "repos": {
+            "items": {
+              "$ref": "#/components/schemas/GitHubRepoOut"
+            },
+            "title": "Repos",
+            "type": "array"
+          },
+          "username": {
+            "title": "Username",
+            "type": "string"
+          }
+        },
+        "required": [
+          "authenticated",
+          "username",
+          "repos"
+        ],
+        "title": "GitHubRepoListOut",
+        "type": "object"
+      },
+      "GitHubRepoOut": {
+        "properties": {
+          "already_imported_as_case_study": {
+            "default": false,
+            "title": "Already Imported As Case Study",
+            "type": "boolean"
+          },
+          "archived": {
+            "title": "Archived",
+            "type": "boolean"
+          },
+          "default_branch": {
+            "title": "Default Branch",
+            "type": "string"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "full_name": {
+            "title": "Full Name",
+            "type": "string"
+          },
+          "homepage": {
+            "title": "Homepage",
+            "type": "string"
+          },
+          "html_url": {
+            "title": "Html Url",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "language": {
+            "title": "Language",
+            "type": "string"
+          },
+          "linked_client_project_count": {
+            "default": 0,
+            "title": "Linked Client Project Count",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "private": {
+            "title": "Private",
+            "type": "boolean"
+          },
+          "pushed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pushed At"
+          },
+          "stargazers_count": {
+            "title": "Stargazers Count",
+            "type": "integer"
+          },
+          "topics": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Topics",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "full_name",
+          "description",
+          "html_url",
+          "homepage",
+          "language",
+          "topics",
+          "private",
+          "archived",
+          "stargazers_count",
+          "default_branch",
+          "pushed_at"
+        ],
+        "title": "GitHubRepoOut",
         "type": "object"
       },
       "HealthOut": {
@@ -1357,8 +1496,8 @@
             "type": "integer"
           },
           "slug": {
+            "default": "",
             "maxLength": 180,
-            "minLength": 2,
             "title": "Slug",
             "type": "string"
           },
@@ -1382,7 +1521,6 @@
           }
         },
         "required": [
-          "slug",
           "title",
           "excerpt",
           "body_markdown"
@@ -1400,6 +1538,11 @@
           "password": {
             "title": "Password",
             "type": "string"
+          },
+          "remember_me": {
+            "default": true,
+            "title": "Remember Me",
+            "type": "boolean"
           }
         },
         "required": [
@@ -1407,6 +1550,23 @@
           "password"
         ],
         "title": "LoginIn",
+        "type": "object"
+      },
+      "LogoutIn": {
+        "properties": {
+          "refresh": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Refresh"
+          }
+        },
+        "title": "LogoutIn",
         "type": "object"
       },
       "MagicLinkVerifyIn": {
@@ -1432,6 +1592,44 @@
           "token"
         ],
         "title": "MagicLinkVerifyIn",
+        "type": "object"
+      },
+      "MediaUploadOut": {
+        "properties": {
+          "content_type": {
+            "title": "Content Type",
+            "type": "string"
+          },
+          "filename": {
+            "title": "Filename",
+            "type": "string"
+          },
+          "path": {
+            "title": "Path",
+            "type": "string"
+          },
+          "size": {
+            "title": "Size",
+            "type": "integer"
+          },
+          "storage": {
+            "default": "local",
+            "title": "Storage",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url",
+          "path",
+          "filename",
+          "content_type",
+          "size"
+        ],
+        "title": "MediaUploadOut",
         "type": "object"
       },
       "MilestoneCreateIn": {
@@ -2001,6 +2199,99 @@
         "title": "RefreshIn",
         "type": "object"
       },
+      "RevokeOtherSessionsOut": {
+        "properties": {
+          "revoked_count": {
+            "title": "Revoked Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "revoked_count"
+        ],
+        "title": "RevokeOtherSessionsOut",
+        "type": "object"
+      },
+      "RevokeSessionOut": {
+        "properties": {
+          "ok": {
+            "title": "Ok",
+            "type": "boolean"
+          },
+          "revoked_current": {
+            "title": "Revoked Current",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "ok",
+          "revoked_current"
+        ],
+        "title": "RevokeSessionOut",
+        "type": "object"
+      },
+      "SessionOut": {
+        "properties": {
+          "auth_method": {
+            "title": "Auth Method",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "device_label": {
+            "title": "Device Label",
+            "type": "string"
+          },
+          "device_type": {
+            "title": "Device Type",
+            "type": "string"
+          },
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "ip_address": {
+            "title": "Ip Address",
+            "type": "string"
+          },
+          "is_current": {
+            "title": "Is Current",
+            "type": "boolean"
+          },
+          "last_active_at": {
+            "format": "date-time",
+            "title": "Last Active At",
+            "type": "string"
+          },
+          "remember_me": {
+            "title": "Remember Me",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "device_label",
+          "device_type",
+          "auth_method",
+          "ip_address",
+          "is_current",
+          "remember_me",
+          "created_at",
+          "last_active_at",
+          "expires_at"
+        ],
+        "title": "SessionOut",
+        "type": "object"
+      },
       "SiteSettingsOut": {
         "properties": {
           "contact_email": {
@@ -2279,8 +2570,23 @@
             "title": "Access",
             "type": "string"
           },
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
           "refresh": {
             "title": "Refresh",
+            "type": "string"
+          },
+          "remember_me": {
+            "default": true,
+            "title": "Remember Me",
+            "type": "boolean"
+          },
+          "session_id": {
+            "format": "uuid",
+            "title": "Session Id",
             "type": "string"
           },
           "user": {
@@ -2290,6 +2596,8 @@
         "required": [
           "access",
           "refresh",
+          "session_id",
+          "expires_at",
           "user"
         ],
         "title": "TokenPairOut",
@@ -2409,6 +2717,43 @@
           }
         ],
         "summary": "Admin Create Case Study",
+        "tags": [
+          "Admin Content"
+        ]
+      }
+    },
+    "/api/v1/admin/case-studies/import-github": {
+      "post": {
+        "operationId": "adminImportCaseStudyFromGithub",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CaseStudyGitHubImportIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CaseStudyAdminOut"
+                }
+              }
+            },
+            "description": "Created"
+          }
+        },
+        "security": [
+          {
+            "AdminJWTAuth": []
+          }
+        ],
+        "summary": "Admin Import Case Study From Github",
         "tags": [
           "Admin Content"
         ]
@@ -2554,6 +2899,44 @@
         "summary": "Create Client",
         "tags": [
           "Admin CRM"
+        ]
+      }
+    },
+    "/api/v1/admin/github/repos": {
+      "get": {
+        "operationId": "adminListGithubRepos",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "include_forks",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Include Forks",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GitHubRepoListOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "AdminJWTAuth": []
+          }
+        ],
+        "summary": "Admin List Github Repos",
+        "tags": [
+          "Admin Projects"
         ]
       }
     },
@@ -2774,6 +3157,54 @@
           }
         ],
         "summary": "Admin Update Journal Entry",
+        "tags": [
+          "Admin Content"
+        ]
+      }
+    },
+    "/api/v1/admin/media/upload": {
+      "post": {
+        "operationId": "adminUploadContentMedia",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "properties": {
+                  "file": {
+                    "format": "binary",
+                    "title": "File",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "file"
+                ],
+                "title": "FileParams",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MediaUploadOut"
+                }
+              }
+            },
+            "description": "Created"
+          }
+        },
+        "security": [
+          {
+            "AdminJWTAuth": []
+          }
+        ],
+        "summary": "Admin Upload Content Media",
         "tags": [
           "Admin Content"
         ]
@@ -3273,6 +3704,38 @@
         ]
       }
     },
+    "/api/v1/auth/logout": {
+      "post": {
+        "operationId": "authLogout",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/LogoutIn"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          },
+          "required": false
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "summary": "Logout",
+        "tags": [
+          "Auth"
+        ]
+      }
+    },
     "/api/v1/auth/magic-link/verify": {
       "post": {
         "operationId": "authVerifyMagicLink",
@@ -3394,6 +3857,102 @@
           }
         },
         "summary": "Refresh Token",
+        "tags": [
+          "Auth"
+        ]
+      }
+    },
+    "/api/v1/auth/sessions": {
+      "get": {
+        "operationId": "authListSessions",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SessionOut"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "AuthenticatedJWTAuth": []
+          }
+        ],
+        "summary": "List Sessions",
+        "tags": [
+          "Auth"
+        ]
+      }
+    },
+    "/api/v1/auth/sessions/revoke-others": {
+      "post": {
+        "operationId": "authRevokeOtherSessions",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RevokeOtherSessionsOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "AuthenticatedJWTAuth": []
+          }
+        ],
+        "summary": "Revoke Other Sessions",
+        "tags": [
+          "Auth"
+        ]
+      }
+    },
+    "/api/v1/auth/sessions/{session_id}": {
+      "delete": {
+        "operationId": "authRevokeSession",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Session Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RevokeSessionOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "AuthenticatedJWTAuth": []
+          }
+        ],
+        "summary": "Revoke Session",
         "tags": [
           "Auth"
         ]

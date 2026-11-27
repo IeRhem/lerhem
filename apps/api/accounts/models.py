@@ -2,7 +2,11 @@ import hashlib
 import secrets
 import uuid
 from datetime import timedelta
-from django.contrib.auth.models import AbstractBaseUser, BaseUserManager, PermissionsMixin
+from django.contrib.auth.models import (
+    AbstractBaseUser,
+    BaseUserManager,
+    PermissionsMixin,
+)
 from django.db import models
 from django.utils import timezone
 
@@ -10,6 +14,63 @@ from django.utils import timezone
 class UserRole(models.TextChoices):
     ADMIN = "ADMIN", "Admin"
     CLIENT = "CLIENT", "Client"
+
+
+class DeviceType(models.TextChoices):
+    DESKTOP = "DESKTOP", "Desktop"
+    MOBILE = "MOBILE", "Mobile"
+    TABLET = "TABLET", "Tablet"
+
+
+class AuthMethod(models.TextChoices):
+    PASSWORD = "PASSWORD", "Password"
+    MAGIC_LINK = "MAGIC_LINK", "Magic Link"
+
+
+def parse_user_agent(ua: str) -> tuple[str, str]:
+    raw = (ua or "").strip()
+    if not raw or raw.startswith("python") or raw.startswith("Django"):
+        return ("Web / API Client", DeviceType.DESKTOP)
+
+    if "iPhone" in raw:
+        os_name, device_type = "iPhone", DeviceType.MOBILE
+    elif "iPad" in raw:
+        os_name, device_type = "iPad", DeviceType.TABLET
+    elif "Android" in raw:
+        os_name = "Android"
+        device_type = DeviceType.MOBILE if "Mobile" in raw else DeviceType.TABLET
+    elif "CrOS" in raw:
+        os_name, device_type = "ChromeOS", DeviceType.DESKTOP
+    elif "Mac OS X" in raw or "Macintosh" in raw:
+        os_name, device_type = "macOS", DeviceType.DESKTOP
+    elif "Windows" in raw:
+        os_name, device_type = "Windows", DeviceType.DESKTOP
+    elif "Linux" in raw:
+        os_name, device_type = "Linux", DeviceType.DESKTOP
+    else:
+        os_name, device_type = "Unknown OS", DeviceType.DESKTOP
+
+    if "Edg/" in raw:
+        browser = "Edge"
+    elif "OPR/" in raw or "Opera" in raw:
+        browser = "Opera"
+    elif "Firefox/" in raw:
+        browser = "Firefox"
+    elif "Chrome/" in raw:
+        browser = "Chrome"
+    elif "Safari/" in raw:
+        browser = "Safari"
+    else:
+        browser = "Browser"
+
+    return (f"{browser} on {os_name}", device_type)
+
+
+def extract_client_ip(request) -> str:
+    forwarded = request.META.get("HTTP_X_FORWARDED_FOR", "").strip()
+    if forwarded:
+        return forwarded.split(",")[0].strip()[:64]
+    return request.META.get("REMOTE_ADDR", "").strip()[:64]
 
 
 class UserManager(BaseUserManager["User"]):
@@ -68,6 +129,48 @@ class User(AbstractBaseUser, PermissionsMixin):
 
     def __str__(self) -> str:
         return f"{self.full_name or self.email} ({self.role})"
+
+
+class UserSession(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    user = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        related_name="sessions",
+    )
+    refresh_jti = models.CharField(max_length=64, unique=True, db_index=True)
+    auth_method = models.CharField(
+        max_length=24,
+        choices=AuthMethod.choices,
+        default=AuthMethod.PASSWORD,
+    )
+    remember_me = models.BooleanField(default=True)
+    ip_address = models.CharField(max_length=64, blank=True, default="")
+    user_agent = models.CharField(max_length=512, blank=True, default="")
+    device_label = models.CharField(
+        max_length=120,
+        blank=True,
+        default="Web Browser",
+    )
+    device_type = models.CharField(
+        max_length=16,
+        choices=DeviceType.choices,
+        default=DeviceType.DESKTOP,
+    )
+    last_active_at = models.DateTimeField(default=timezone.now)
+    expires_at = models.DateTimeField()
+    revoked_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-last_active_at", "-created_at"]
+
+    def __str__(self) -> str:
+        return f"{self.user.email} — {self.device_label}"
+
+    @property
+    def is_valid(self) -> bool:
+        return self.revoked_at is None and self.expires_at > timezone.now()
 
 
 class MagicLinkInvite(models.Model):

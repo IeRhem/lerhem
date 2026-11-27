@@ -153,3 +153,27 @@ class AdminOverviewOut(Schema):
     published_case_studies: int
     published_journal_entries: int
     unread_notifications: int
+
+
+class GitHubRepoOut(Schema):
+    id: int
+    name: str
+    full_name: str
+    description: str
+    html_url: str
+    homepage: str
+    language: str
+    topics: list[str]
+    private: bool
+    archived: bool
+    stargazers_count: int
+    default_branch: str
+    pushed_at: datetime | None
+    already_imported_as_case_study: bool = False
+    linked_client_project_count: int = 0
+
+
+class GitHubRepoListOut(Schema):
+    authenticated: bool
+    username: str
+    repos: list[GitHubRepoOut]

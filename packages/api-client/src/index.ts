@@ -3,6 +3,9 @@ import type { components } from "./schema";
 export type Schemas = components["schemas"];
 export type UserOut = Schemas["UserOut"];
 export type TokenPairOut = Schemas["TokenPairOut"];
+export type SessionOut = Schemas["SessionOut"];
+export type RevokeSessionOut = Schemas["RevokeSessionOut"];
+export type RevokeOtherSessionsOut = Schemas["RevokeOtherSessionsOut"];
 export type InviteOut = Schemas["InviteOut"];
 export type CaseStudyPublicOut = Schemas["CaseStudyPublicOut"];
 export type CaseStudyAdminOut = Schemas["CaseStudyAdminOut"];
@@ -19,6 +22,8 @@ export type ClientOrganizationOut = Schemas["ClientOrganizationOut"];
 export type ClientOrganizationCreateIn = Schemas["ClientOrganizationCreateIn"];
 export type AdminOverviewOut = Schemas["AdminOverviewOut"];
 export type AdminProjectOut = Schemas["AdminProjectOut"];
+export type GitHubRepoOut = Schemas["GitHubRepoOut"];
+export type GitHubRepoListOut = Schemas["GitHubRepoListOut"];
 export type ProjectCreateIn = Schemas["ProjectCreateIn"];
 export type MilestoneOut = Schemas["MilestoneOut"];
 export type MilestoneCreateIn = Schemas["MilestoneCreateIn"];
@@ -136,6 +141,23 @@ export function createApiClient(options: ApiClientOptions = {}) {
         method: "POST",
         body: JSON.stringify({ refresh }),
       }),
+    logout: (refresh?: string) =>
+      request<{ ok: boolean }>("/api/v1/auth/logout", {
+        method: "POST",
+        body: JSON.stringify(refresh ? { refresh } : {}),
+      }),
+    listSessions: () => request<SessionOut[]>("/api/v1/auth/sessions"),
+    revokeSession: (sessionId: string) =>
+      request<RevokeSessionOut>(
+        `/api/v1/auth/sessions/${encodeURIComponent(sessionId)}`,
+        {
+          method: "DELETE",
+        },
+      ),
+    revokeOtherSessions: () =>
+      request<RevokeOtherSessionsOut>("/api/v1/auth/sessions/revoke-others", {
+        method: "POST",
+      }),
     verifyMagicLink: (payload: Schemas["MagicLinkVerifyIn"]) =>
       request<TokenPairOut>("/api/v1/auth/magic-link/verify", {
         method: "POST",
@@ -216,6 +238,13 @@ export function createApiClient(options: ApiClientOptions = {}) {
         method: "POST",
         body: JSON.stringify(payload),
       }),
+    adminImportCaseStudyFromGithub: (
+      payload: Schemas["CaseStudyGitHubImportIn"],
+    ) =>
+      request<CaseStudyAdminOut>("/api/v1/admin/case-studies/import-github", {
+        method: "POST",
+        body: JSON.stringify(payload),
+      }),
     adminUpdateCaseStudy: (id: string, payload: Schemas["CaseStudyPatchIn"]) =>
       request<CaseStudyAdminOut>(`/api/v1/admin/case-studies/${id}`, {
         method: "PATCH",
@@ -248,6 +277,10 @@ export function createApiClient(options: ApiClientOptions = {}) {
     // Admin Projects, Milestones & Tasks
     adminListProjects: () =>
       request<AdminProjectOut[]>("/api/v1/admin/projects"),
+    adminListGithubRepos: (includeForks = false) =>
+      request<GitHubRepoListOut>(
+        `/api/v1/admin/github/repos${includeForks ? "?include_forks=true" : ""}`,
+      ),
     adminCreateProject: (payload: ProjectCreateIn) =>
       request<AdminProjectOut>("/api/v1/admin/projects", {
         method: "POST",

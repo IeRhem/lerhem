@@ -4,14 +4,19 @@ import LoginForm from "./LoginForm";
 async function LoginContent({
   searchParams,
 }: {
-  searchParams: Promise<{ magic?: string }>;
+  searchParams: Promise<{ magic?: string; expired?: string }>;
 }) {
-  const { magic } = await searchParams;
-  return <LoginForm magicToken={typeof magic === "string" ? magic : undefined} />;
+  const { magic, expired } = await searchParams;
+  return (
+    <LoginForm
+      magicToken={typeof magic === "string" ? magic : undefined}
+      sessionExpired={expired === "1"}
+    />
+  );
 }
 
 export default function LoginPage(props: {
-  searchParams: Promise<{ magic?: string }>;
+  searchParams: Promise<{ magic?: string; expired?: string }>;
 }) {
   return (
     <main className="flex min-h-screen items-center justify-center bg-muted/40 px-4 py-12">

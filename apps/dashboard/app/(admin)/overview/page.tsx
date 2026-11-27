@@ -46,7 +46,7 @@ const quickActions = [
     icon: IconMarkdown,
   },
   {
-    href: "/settings",
+    href: "/content?tab=contact",
     title: "Contact & WhatsApp Channels",
     description: "Update public contact email, location, and wa.me link.",
     icon: IconBrandWhatsapp,

@@ -1,11 +1,13 @@
 from uuid import UUID
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
+from django.utils.text import slugify
 from ninja import Router
 from ninja.errors import HttpError
 
 from accounts.models import UserRole
 from config.auth import admin_auth, jwt_auth
+from config.github import list_github_repositories
 from content.models import CaseStudy, ContentStatus, JournalEntry
 from crm.models import ClientMembership, ClientOrganization, Inquiry, InquiryStatus
 from notifications.dispatcher import notify_admins
@@ -24,6 +26,8 @@ from .schemas import (
     AdminOverviewOut,
     AdminProjectOut,
     AdminTaskOut,
+    GitHubRepoListOut,
+    GitHubRepoOut,
     MilestoneCreateIn,
     MilestoneOut,
     MilestoneUpdateIn,
@@ -171,6 +175,62 @@ def get_admin_overview(request):
 )
 def admin_list_projects(request):
     return [_serialize_admin_project(p) for p in _project_queryset()]
+
+
+@admin_projects_router.get(
+    "/github/repos",
+    response=GitHubRepoListOut,
+    operation_id="adminListGithubRepos",
+)
+def admin_list_github_repos(request, include_forks: bool = False):
+    authenticated, username, repos = list_github_repositories(
+        include_forks=include_forks,
+    )
+    imported_repo_urls = {
+        url.rstrip("/").lower()
+        for url in CaseStudy.objects.exclude(repo_url="").values_list(
+            "repo_url", flat=True
+        )
+    }
+    imported_slugs = set(CaseStudy.objects.values_list("slug", flat=True))
+
+    linked_counts: dict[str, int] = {}
+    for repo_name in Project.objects.exclude(repo_full_name="").values_list(
+        "repo_full_name", flat=True
+    ):
+        key = repo_name.strip().lower()
+        linked_counts[key] = linked_counts.get(key, 0) + 1
+
+    items = [
+        GitHubRepoOut(
+            id=repo["id"],
+            name=repo["name"],
+            full_name=repo["full_name"],
+            description=repo["description"],
+            html_url=repo["html_url"],
+            homepage=repo["homepage"],
+            language=repo["language"],
+            topics=repo["topics"],
+            private=repo["private"],
+            archived=repo["archived"],
+            stargazers_count=repo["stargazers_count"],
+            default_branch=repo["default_branch"],
+            pushed_at=repo["pushed_at"],
+            already_imported_as_case_study=(
+                repo["html_url"].rstrip("/").lower() in imported_repo_urls
+                or (slugify(repo["name"]) in imported_slugs)
+            ),
+            linked_client_project_count=linked_counts.get(
+                repo["full_name"].lower(), 0
+            ),
+        )
+        for repo in repos
+    ]
+    return GitHubRepoListOut(
+        authenticated=authenticated,
+        username=username,
+        repos=items,
+    )
 
 
 @admin_projects_router.post(

@@ -80,7 +80,7 @@ async function CaseStudyDetails({
         </div>
       )}
 
-      <section className="mx-auto mt-12 max-w-3xl">
+      <section className="mx-auto mt-12 max-w-5xl">
         <MarkdownArticle markdown={project.body_markdown} />
       </section>
     </>

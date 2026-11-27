@@ -120,13 +120,17 @@ export function FormPageSkeleton({
           <div className="h-72 animate-pulse rounded-2xl border border-border bg-card lg:col-span-5" />
         </div>
       ) : (
-        <div className="grid max-w-4xl grid-cols-1 gap-6 lg:grid-cols-2">
-          {Array.from({ length: 2 }).map((_, index) => (
-            <div
-              key={index}
-              className="h-80 animate-pulse rounded-2xl border border-border bg-card"
-            />
-          ))}
+        <div className="max-w-4xl space-y-6">
+          <div className="h-20 animate-pulse rounded-2xl border border-border bg-card" />
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+            {Array.from({ length: 2 }).map((_, index) => (
+              <div
+                key={index}
+                className="h-80 animate-pulse rounded-2xl border border-border bg-card"
+              />
+            ))}
+          </div>
+          <div className="h-64 animate-pulse rounded-2xl border border-border bg-card" />
         </div>
       )}
     </div>

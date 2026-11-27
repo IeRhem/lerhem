@@ -1,15 +1,30 @@
+import io
 import math
-from uuid import UUID
+import re
+from uuid import UUID, uuid4
+from botocore.exceptions import BotoCoreError, ClientError
+from django.conf import settings
+from django.core.files.base import ContentFile
+from django.core.files.storage import default_storage
+from django.http import HttpResponse
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
-from ninja import Router
+from django.utils.text import slugify
+from ninja import File, Router, UploadedFile
 from ninja.errors import HttpError
+from PIL import Image, UnidentifiedImageError
 
 from config.auth import admin_auth
+from config.github import (
+    fetch_github_readme,
+    fetch_github_repo,
+    format_repo_title,
+)
 from projects.models import Project
 from .models import CaseStudy, ContentStatus, JournalEntry, SiteSettings
 from .schemas import (
     CaseStudyAdminOut,
+    CaseStudyGitHubImportIn,
     CaseStudyPatchIn,
     CaseStudyPublicOut,
     CaseStudyWriteIn,
@@ -17,6 +32,7 @@ from .schemas import (
     JournalEntryPatchIn,
     JournalEntryPublicOut,
     JournalEntryWriteIn,
+    MediaUploadOut,
     SiteSettingsOut,
     SiteSettingsUpdateIn,
 )
@@ -25,10 +41,141 @@ from .services import trigger_web_revalidation
 public_content_router = Router(tags=["Public Content"])
 admin_content_router = Router(tags=["Admin Content"], auth=admin_auth)
 
+MAX_IMAGE_UPLOAD_BYTES = 5 * 1024 * 1024
+ALLOWED_IMAGE_FORMATS = {
+    "PNG": (".png", "image/png"),
+    "JPEG": (".jpg", "image/jpeg"),
+    "WEBP": (".webp", "image/webp"),
+    "GIF": (".gif", "image/gif"),
+}
+EXT_CONTENT_TYPES = {
+    ".png": "image/png",
+    ".jpg": "image/jpeg",
+    ".webp": "image/webp",
+    ".gif": "image/gif",
+}
+MEDIA_OBJECT_PATH_RE = re.compile(
+    r"^content/banners/[a-f0-9]+\.(png|jpg|webp|gif)$"
+)
+
 
 def _estimate_reading_minutes(markdown_text: str) -> int:
     words = len(markdown_text.split())
     return max(1, math.ceil(words / 220))
+
+
+def _resolve_unique_slug(
+    model_cls,
+    raw_slug: str,
+    title: str,
+    duplicate_message: str,
+    exclude_id: UUID | None = None,
+) -> str:
+    qs = model_cls.objects.all()
+    if exclude_id is not None:
+        qs = qs.exclude(id=exclude_id)
+
+    cleaned = raw_slug.strip()
+    if cleaned:
+        normalized = slugify(cleaned)[:180]
+        if not normalized:
+            raise HttpError(400, "Slug must contain letters or numbers.")
+        if qs.filter(slug=normalized).exists():
+            raise HttpError(400, duplicate_message)
+        return normalized
+
+    base = slugify(title.strip())[:165] or "item"
+    candidate = base
+    suffix = 2
+    while qs.filter(slug=candidate).exists():
+        candidate = f"{base[:155]}-{suffix}"
+        suffix += 1
+    return candidate
+
+
+@admin_content_router.post(
+    "/media/upload",
+    response={201: MediaUploadOut},
+    operation_id="adminUploadContentMedia",
+)
+def admin_upload_content_media(request, file: UploadedFile = File(...)):
+    if file.size is not None and file.size > MAX_IMAGE_UPLOAD_BYTES:
+        raise HttpError(400, "Image must be 5 MB or smaller.")
+
+    raw_bytes = file.read()
+    if not raw_bytes:
+        raise HttpError(400, "Uploaded file is empty.")
+    if len(raw_bytes) > MAX_IMAGE_UPLOAD_BYTES:
+        raise HttpError(400, "Image must be 5 MB or smaller.")
+
+    try:
+        with Image.open(io.BytesIO(raw_bytes)) as img:
+            img_format = (img.format or "").upper()
+            img.verify()
+    except (UnidentifiedImageError, OSError, ValueError) as exc:
+        raise HttpError(
+            400, "Upload a valid PNG, JPG, WEBP, or GIF image."
+        ) from exc
+
+    if img_format not in ALLOWED_IMAGE_FORMATS:
+        raise HttpError(400, "Upload a valid PNG, JPG, WEBP, or GIF image.")
+
+    ext, content_type = ALLOWED_IMAGE_FORMATS[img_format]
+    target_path = f"content/banners/{uuid4().hex}{ext}"
+    r2_enabled = bool(getattr(settings, "R2_ENABLED", False))
+    try:
+        saved_path = default_storage.save(target_path, ContentFile(raw_bytes))
+    except (BotoCoreError, ClientError, OSError) as exc:
+        raise HttpError(
+            502,
+            "Could not upload image to Cloudflare R2. Verify R2 credentials and bucket access.",
+        ) from exc
+
+    r2_custom_domain = getattr(settings, "R2_PUBLIC_CUSTOM_DOMAIN", "")
+    if r2_enabled and r2_custom_domain:
+        public_url = f"https://{r2_custom_domain}/{saved_path}"
+    elif r2_enabled:
+        public_url = request.build_absolute_uri(
+            f"/api/v1/content/media/{saved_path}"
+        )
+    else:
+        stored_url = default_storage.url(saved_path)
+        public_url = (
+            stored_url
+            if stored_url.startswith(("http://", "https://"))
+            else request.build_absolute_uri(stored_url)
+        )
+
+    return 201, MediaUploadOut(
+        url=public_url,
+        path=saved_path,
+        filename=file.name or f"banner{ext}",
+        content_type=content_type,
+        size=len(raw_bytes),
+        storage="r2" if r2_enabled else "local",
+    )
+
+
+@public_content_router.get(
+    "/media/{path:object_path}",
+    include_in_schema=False,
+)
+def get_public_content_media(request, object_path: str):
+    if not MEDIA_OBJECT_PATH_RE.match(object_path):
+        raise HttpError(404, "Media file not found.")
+
+    ext = f".{object_path.rsplit('.', 1)[-1]}"
+    content_type = EXT_CONTENT_TYPES.get(ext, "application/octet-stream")
+
+    try:
+        with default_storage.open(object_path, "rb") as fh:
+            data = fh.read()
+    except (FileNotFoundError, ClientError, BotoCoreError, OSError) as exc:
+        raise HttpError(404, "Media file not found.") from exc
+
+    response = HttpResponse(data, content_type=content_type)
+    response["Cache-Control"] = "public, max-age=31536000, immutable"
+    return response
 
 
 @public_content_router.get(
@@ -127,17 +274,21 @@ def admin_list_case_studies(request):
     operation_id="adminCreateCaseStudy",
 )
 def admin_create_case_study(request, payload: CaseStudyWriteIn):
-    if CaseStudy.objects.filter(slug=payload.slug).exists():
-        raise HttpError(400, "A case study with this slug already exists.")
     if payload.status not in ContentStatus.values:
         raise HttpError(400, f"Invalid status '{payload.status}'.")
+    slug = _resolve_unique_slug(
+        CaseStudy,
+        payload.slug,
+        payload.title,
+        "A case study with this slug already exists.",
+    )
     linked_project = (
         get_object_or_404(Project, id=payload.linked_project_id)
         if payload.linked_project_id
         else None
     )
     case_study = CaseStudy.objects.create(
-        slug=payload.slug.strip(),
+        slug=slug,
         title=payload.title.strip(),
         category=payload.category.strip(),
         summary=payload.summary.strip(),
@@ -156,6 +307,83 @@ def admin_create_case_study(request, payload: CaseStudyWriteIn):
     return 201, case_study
 
 
+@admin_content_router.post(
+    "/case-studies/import-github",
+    response={201: CaseStudyAdminOut},
+    operation_id="adminImportCaseStudyFromGithub",
+)
+def admin_import_case_study_from_github(
+    request, payload: CaseStudyGitHubImportIn
+):
+    if payload.status not in ContentStatus.values:
+        raise HttpError(400, f"Invalid status '{payload.status}'.")
+
+    repo = fetch_github_repo(payload.repo_full_name)
+    readme = fetch_github_readme(repo["full_name"])
+
+    base_slug = slugify(repo["name"])[:165] or "github-project"
+    slug = base_slug
+    suffix = 2
+    while CaseStudy.objects.filter(slug=slug).exists():
+        slug = f"{base_slug[:155]}-{suffix}"
+        suffix += 1
+
+    title = format_repo_title(repo["name"])
+    language = repo["language"]
+    topics = repo["topics"]
+    tech_stack = list(dict.fromkeys([item for item in ([language] + topics) if item]))[:8]
+    category = (
+        (topics[0].replace("-", " ").title() if topics else language)
+        or "Engineering"
+    )
+
+    raw_desc = repo["description"]
+    summary = (
+        raw_desc
+        if len(raw_desc) >= 10
+        else f"{title} — built with {language or 'production software systems'}."
+    )
+
+    if len(readme) >= 10:
+        body_markdown = readme
+    else:
+        stack_line = ", ".join(tech_stack) if tech_stack else "Full-stack system"
+        body_markdown = (
+            f"## Overview\n\n{summary}\n\n"
+            f"## Technical Stack\n\n- {stack_line}\n"
+        )
+
+    raw_homepage = repo["homepage"]
+    if raw_homepage and not raw_homepage.startswith(("http://", "https://")):
+        live_url = f"https://{raw_homepage}"
+    else:
+        live_url = raw_homepage
+
+    repo_url = "" if repo["private"] else repo["html_url"]
+
+    case_study = CaseStudy.objects.create(
+        slug=slug,
+        title=title[:200],
+        category=category[:80],
+        summary=summary,
+        body_markdown=body_markdown,
+        cover_image_url="",
+        cover_image_alt=title[:240],
+        live_url=live_url,
+        repo_url=repo_url,
+        tech_stack=tech_stack,
+        featured_order=0,
+        status=payload.status,
+        published_at=(
+            timezone.now() if payload.status == ContentStatus.PUBLISHED else None
+        ),
+        linked_project=None,
+    )
+    if payload.status == ContentStatus.PUBLISHED:
+        trigger_web_revalidation(["case-studies", f"case-study:{case_study.slug}"])
+    return 201, case_study
+
+
 @admin_content_router.patch(
     "/case-studies/{case_study_id}",
     response=CaseStudyAdminOut,
@@ -163,7 +391,30 @@ def admin_create_case_study(request, payload: CaseStudyWriteIn):
 )
 def admin_update_case_study(request, case_study_id: UUID, payload: CaseStudyPatchIn):
     case_study = get_object_or_404(CaseStudy, id=case_study_id)
+    old_slug = case_study.slug
     updates = payload.dict(exclude_unset=True)
+    for str_field in (
+        "slug",
+        "title",
+        "category",
+        "summary",
+        "cover_image_url",
+        "cover_image_alt",
+        "live_url",
+        "repo_url",
+    ):
+        if str_field in updates and isinstance(updates[str_field], str):
+            updates[str_field] = updates[str_field].strip()
+
+    if "slug" in updates:
+        updates["slug"] = _resolve_unique_slug(
+            CaseStudy,
+            updates["slug"],
+            updates.get("title") or case_study.title,
+            "A case study with this slug already exists.",
+            exclude_id=case_study.id,
+        )
+
     if "status" in updates:
         if updates["status"] not in ContentStatus.values:
             raise HttpError(400, f"Invalid status '{updates['status']}'.")
@@ -175,7 +426,12 @@ def admin_update_case_study(request, case_study_id: UUID, payload: CaseStudyPatc
     for field, value in updates.items():
         setattr(case_study, field, value)
     case_study.save()
-    trigger_web_revalidation(["case-studies", f"case-study:{case_study.slug}"])
+    tags = list(
+        dict.fromkeys(
+            ["case-studies", f"case-study:{old_slug}", f"case-study:{case_study.slug}"]
+        )
+    )
+    trigger_web_revalidation(tags)
     return case_study
 
 
@@ -207,12 +463,16 @@ def admin_list_journal_entries(request):
     operation_id="adminCreateJournalEntry",
 )
 def admin_create_journal_entry(request, payload: JournalEntryWriteIn):
-    if JournalEntry.objects.filter(slug=payload.slug).exists():
-        raise HttpError(400, "A journal entry with this slug already exists.")
     if payload.status not in ContentStatus.values:
         raise HttpError(400, f"Invalid status '{payload.status}'.")
+    slug = _resolve_unique_slug(
+        JournalEntry,
+        payload.slug,
+        payload.title,
+        "A journal entry with this slug already exists.",
+    )
     entry = JournalEntry.objects.create(
-        slug=payload.slug.strip(),
+        slug=slug,
         title=payload.title.strip(),
         excerpt=payload.excerpt.strip(),
         body_markdown=payload.body_markdown,
@@ -235,7 +495,21 @@ def admin_create_journal_entry(request, payload: JournalEntryWriteIn):
 )
 def admin_update_journal_entry(request, entry_id: UUID, payload: JournalEntryPatchIn):
     entry = get_object_or_404(JournalEntry, id=entry_id)
+    old_slug = entry.slug
     updates = payload.dict(exclude_unset=True)
+    for str_field in ("slug", "title", "excerpt", "cover_image_url", "cover_image_alt"):
+        if str_field in updates and isinstance(updates[str_field], str):
+            updates[str_field] = updates[str_field].strip()
+
+    if "slug" in updates:
+        updates["slug"] = _resolve_unique_slug(
+            JournalEntry,
+            updates["slug"],
+            updates.get("title") or entry.title,
+            "A journal entry with this slug already exists.",
+            exclude_id=entry.id,
+        )
+
     if "status" in updates:
         if updates["status"] not in ContentStatus.values:
             raise HttpError(400, f"Invalid status '{updates['status']}'.")
@@ -246,7 +520,10 @@ def admin_update_journal_entry(request, entry_id: UUID, payload: JournalEntryPat
     for field, value in updates.items():
         setattr(entry, field, value)
     entry.save()
-    trigger_web_revalidation(["journal", f"journal:{entry.slug}"])
+    tags = list(
+        dict.fromkeys(["journal", f"journal:{old_slug}", f"journal:{entry.slug}"])
+    )
+    trigger_web_revalidation(tags)
     return entry
 
 

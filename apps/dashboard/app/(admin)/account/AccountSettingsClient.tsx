@@ -2,7 +2,7 @@
 
 import { useActionState, useState } from "react";
 import { IconCheck, IconLock, IconUserCog } from "@tabler/icons-react";
-import type { UserOut } from "@lerhem/api-client";
+import type { SessionOut, UserOut } from "@lerhem/api-client";
 import { Button, Card, Input } from "@lerhem/ui";
 import {
   changePasswordAction,
@@ -10,6 +10,7 @@ import {
   type AuthFormState,
 } from "@/app/actions/auth";
 import { StatusBadge } from "@/components/StatusBadge";
+import ActiveSessionsPanel from "./ActiveSessionsPanel";
 
 const initialState: AuthFormState = {};
 
@@ -21,7 +22,13 @@ function computeInitials(value: string): string {
   return value.trim().slice(0, 2).toUpperCase() || "LR";
 }
 
-export default function AccountSettingsClient({ user }: { user: UserOut }) {
+export default function AccountSettingsClient({
+  user,
+  sessions,
+}: {
+  user: UserOut;
+  sessions: SessionOut[];
+}) {
   const [fullName, setFullName] = useState(user.full_name);
   const [email, setEmail] = useState(user.email);
 
@@ -37,7 +44,7 @@ export default function AccountSettingsClient({ user }: { user: UserOut }) {
   const displayName = fullName.trim() || email.trim() || user.email;
 
   return (
-    <div className="max-w-4xl space-y-6">
+    <div className="w-full space-y-6">
       {/* Identity Summary Banner */}
       <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-border bg-card p-5 shadow-xs">
         <div className="flex min-w-0 items-center gap-3.5">
@@ -198,6 +205,8 @@ export default function AccountSettingsClient({ user }: { user: UserOut }) {
           </form>
         </Card>
       </div>
+
+      <ActiveSessionsPanel sessions={sessions} />
     </div>
   );
 }

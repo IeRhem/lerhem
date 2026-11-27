@@ -1,9 +1,16 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { ApiError, createApiClient } from "@lerhem/api-client";
-import { clearAuthCookies, requireSession, setAuthCookies } from "@/lib/session";
+import {
+  ACCESS_COOKIE,
+  REFRESH_COOKIE,
+  clearAuthCookies,
+  requireSession,
+  setAuthCookies,
+} from "@/lib/session";
 
 export interface AuthFormState {
   error?: string;
@@ -16,6 +23,7 @@ export async function loginWithPasswordAction(
 ): Promise<AuthFormState> {
   const email = String(formData.get("email") ?? "").trim();
   const password = String(formData.get("password") ?? "");
+  const remember_me = formData.get("remember_me") === "on";
 
   if (!email || !password) {
     return { error: "Please enter both your email address and password." };
@@ -23,7 +31,11 @@ export async function loginWithPasswordAction(
 
   let destination = "/overview";
   try {
-    const tokens = await createApiClient().login({ email, password });
+    const tokens = await createApiClient().login({
+      email,
+      password,
+      remember_me,
+    });
     await setAuthCookies(tokens);
     destination = tokens.user.role === "ADMIN" ? "/overview" : "/portal";
   } catch (error) {
@@ -73,6 +85,16 @@ export async function verifyMagicInviteAction(
 }
 
 export async function logoutAction() {
+  const store = await cookies();
+  const accessToken = store.get(ACCESS_COOKIE)?.value;
+  const refreshToken = store.get(REFRESH_COOKIE)?.value;
+
+  try {
+    await createApiClient({ accessToken }).logout(refreshToken);
+  } catch {
+    // Proceed with local cookie cleanup even if session was already expired
+  }
+
   await clearAuthCookies();
   redirect("/login");
 }
@@ -126,11 +148,58 @@ export async function changePasswordAction(
       current_password,
       new_password,
     });
-    return { success: "Password updated." };
+    revalidatePath("/account");
+    return {
+      success: "Password updated. Other active sessions have been signed out.",
+    };
   } catch (error) {
     return {
       error:
         error instanceof ApiError ? error.detail : "Failed to change password.",
+    };
+  }
+}
+
+export async function revokeSessionAction(formData: FormData): Promise<void> {
+  const { accessToken } = await requireSession();
+  const sessionId = String(formData.get("session_id") ?? "").trim();
+  if (!sessionId) return;
+
+  const result = await createApiClient({ accessToken }).revokeSession(
+    sessionId,
+  );
+  if (result.revoked_current) {
+    await clearAuthCookies();
+    redirect("/login");
+  }
+  revalidatePath("/account");
+}
+
+export async function revokeOtherSessionsAction(
+  _prev: AuthFormState,
+  _formData: FormData,
+): Promise<AuthFormState> {
+  void _prev;
+  void _formData;
+  const { accessToken } = await requireSession();
+
+  try {
+    const result = await createApiClient({
+      accessToken,
+    }).revokeOtherSessions();
+    revalidatePath("/account");
+    return {
+      success:
+        result.revoked_count === 0
+          ? "No other active sessions found."
+          : `Signed out ${result.revoked_count} other ${result.revoked_count === 1 ? "session" : "sessions"}.`,
+    };
+  } catch (error) {
+    return {
+      error:
+        error instanceof ApiError
+          ? error.detail
+          : "Failed to revoke other sessions.",
     };
   }
 }
