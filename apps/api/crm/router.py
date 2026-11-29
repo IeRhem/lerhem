@@ -3,7 +3,7 @@ from django.shortcuts import get_object_or_404
 from ninja import Router
 from ninja.errors import HttpError
 
-from config.auth import admin_auth
+from config.auth import admin_auth, enforce_rate_limit
 from notifications.dispatcher import notify_admins
 from notifications.models import NotificationCategory, NotificationSeverity
 from .models import ClientOrganization, Inquiry, InquiryStatus
@@ -26,6 +26,7 @@ admin_crm_router = Router(tags=["Admin CRM"], auth=admin_auth)
     operation_id="submitInquiry",
 )
 def submit_inquiry(request, payload: InquiryCreateIn):
+    enforce_rate_limit(request, scope="submit_inquiry", limit=5, window_seconds=60)
     if payload.website_honeypot.strip():
         return 201, InquirySubmittedOut(
             id=UUID(int=0),

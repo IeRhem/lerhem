@@ -87,7 +87,7 @@ export default function Navbar() {
                   href={link.href}
                   aria-current={isActive ? "page" : undefined}
                   className={`relative z-10 flex items-center justify-center rounded-lg p-2 transition-colors duration-200 ${
-                    isHighlighted ? "text-secondary" : "text-white"
+                    isHighlighted ? "text-secondary" : "text-secondary-foreground"
                   }`}
                   onMouseEnter={() => setHoveredIndex(index)}
                   onFocus={() => setFocusedIndex(index)}
@@ -115,7 +115,7 @@ export default function Navbar() {
           mobileMenuOpen ? "w-[min(20rem,calc(100vw-2.5rem))]" : "w-36"
         }`}
       >
-        <div className="overflow-hidden rounded-2xl bg-secondary p-1 text-lg text-white shadow-xl">
+        <div className="overflow-hidden rounded-2xl bg-secondary p-1 text-lg text-secondary-foreground shadow-xl">
           <button
             type="button"
             aria-label={
@@ -128,7 +128,7 @@ export default function Navbar() {
           >
             <span className="min-w-0 truncate uppercase">
               {mobileMenuOpen ? (
-                <span className="text-md text-white/70 capitalize">Menu</span>
+                <span className="text-md text-secondary-foreground/70 capitalize">Menu</span>
               ) : (
                 currentLink.name
               )}
@@ -174,7 +174,7 @@ export default function Navbar() {
                       className={`flex items-center justify-between rounded-xl px-5 py-3 transition-colors duration-200 ${
                         isActive
                           ? "bg-background text-secondary uppercase"
-                          : "text-white hover:bg-background/10"
+                          : "text-secondary-foreground hover:bg-background/10"
                       }`}
                     >
                       {link.name}

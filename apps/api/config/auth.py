@@ -1,8 +1,32 @@
+from django.core.cache import cache
 from django.core.exceptions import ValidationError
 from django.utils import timezone
 from ninja.errors import HttpError
 from ninja_jwt.authentication import JWTAuth
-from accounts.models import User, UserRole, UserSession
+from accounts.models import User, UserRole, UserSession, extract_client_ip
+
+
+def enforce_rate_limit(
+    request,
+    *,
+    scope: str,
+    limit: int,
+    window_seconds: int = 60,
+) -> None:
+    ip = extract_client_ip(request) or "unknown"
+    key = f"ratelimit:{scope}:{ip}"
+    if cache.add(key, 1, timeout=window_seconds):
+        return
+    try:
+        current = cache.incr(key)
+    except ValueError:
+        cache.set(key, 1, timeout=window_seconds)
+        current = 1
+    if current > limit:
+        raise HttpError(
+            429,
+            "Too many requests. Please wait a minute and try again.",
+        )
 
 
 class AuthenticatedJWTAuth(JWTAuth):

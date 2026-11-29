@@ -101,9 +101,9 @@ export function ModalDialog({
     >
       <div className="flex items-start justify-between gap-4">
         <div>
-          <h1 id={titleId} className="font-heading text-2xl font-bold text-foreground">
+          <h2 id={titleId} className="font-heading text-2xl font-bold text-foreground">
             {title}
-          </h1>
+          </h2>
           {description && (
             <p className="mt-1 text-sm text-muted-foreground">{description}</p>
           )}

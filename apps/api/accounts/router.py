@@ -10,7 +10,7 @@ from ninja.errors import HttpError
 from ninja_jwt.exceptions import TokenError
 from ninja_jwt.tokens import AccessToken, RefreshToken
 
-from config.auth import admin_auth, jwt_auth
+from config.auth import admin_auth, enforce_rate_limit, jwt_auth
 from crm.models import ClientMembership, ClientOrganization
 from notifications.dispatcher import send_email_notification
 from .models import (
@@ -86,6 +86,7 @@ def _create_session_and_tokens(
 
 @router.post("/login", response=TokenPairOut, operation_id="authLogin")
 def login(request, payload: LoginIn):
+    enforce_rate_limit(request, scope="auth_login", limit=10, window_seconds=60)
     user = authenticate(
         request,
         username=payload.email.strip().lower(),
@@ -276,6 +277,7 @@ def revoke_session(request, session_id: UUID):
     operation_id="authVerifyMagicLink",
 )
 def verify_magic_link(request, payload: MagicLinkVerifyIn):
+    enforce_rate_limit(request, scope="auth_magic_link", limit=10, window_seconds=60)
     token_hash = MagicLinkInvite.hash_token(payload.token.strip())
     invite = (
         MagicLinkInvite.objects.select_related("organization")

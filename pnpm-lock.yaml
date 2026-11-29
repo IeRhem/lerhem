@@ -201,9 +201,6 @@ importers:
       '@tiptap/starter-kit':
         specifier: ^3.35.0
         version: 3.35.0
-      marked:
-        specifier: ^15.0.7
-        version: 15.0.12
       next:
         specifier: 16.4.5
         version: 16.4.5(@babel/core@7.29.13(supports-color@7.2.0))(@types/node@20.19.43)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
@@ -256,9 +253,6 @@ importers:
       '@lerhem/ui':
         specifier: workspace:*
         version: link:../../packages/ui
-      '@tabler/icons':
-        specifier: ^3.50.0
-        version: 3.50.0
       '@tabler/icons-react':
         specifier: ^3.50.0
         version: 3.50.0(react@19.3.0)

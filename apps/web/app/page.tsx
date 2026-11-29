@@ -94,7 +94,7 @@ export default async function Home() {
 
       {projects.length > 0 && (
         <section id="selected-projects" className="mt-20">
-          <h2 data-reveal id="heading" className="section-heading">
+          <h2 data-reveal id="selected-projects-heading" className="section-heading">
             Selected Projects
           </h2>
           <div className="mt-10">

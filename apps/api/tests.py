@@ -619,3 +619,94 @@ class LerhemApiTestSuite(TestCase):
                     **self.admin_headers,
                 )
                 self.assertEqual(up_bad.status_code, 400)
+
+    @patch("notifications.dispatcher.httpx.post")
+    def test_telegram_and_webhook_check_http_status(self, mock_post) -> None:
+        import httpx
+        from notifications.dispatcher import send_telegram_alert, send_webhook_alert
+
+        resp = MagicMock()
+        resp.status_code = 401
+        resp.raise_for_status.side_effect = httpx.HTTPStatusError(
+            "401 Unauthorized", request=MagicMock(), response=resp
+        )
+        mock_post.return_value = resp
+
+        with patch.dict(
+            "os.environ",
+            {
+                "TELEGRAM_BOT_TOKEN": "bad-token",
+                "TELEGRAM_CHAT_ID": "12345",
+                "DISCORD_OR_SLACK_WEBHOOK_URL": "https://hooks.slack.com/services/T0/B0/X0",
+            },
+        ):
+            self.assertFalse(send_telegram_alert(title="Test", body="Body"))
+            self.assertFalse(
+                send_webhook_alert(title="Test", body="Body", severity="INFO")
+            )
+
+    @override_settings(
+        WEB_REVALIDATE_URL="http://localhost:3000/api/revalidate",
+        REVALIDATE_SECRET="wrong-secret",
+    )
+    @patch("content.services.httpx.post")
+    @patch("content.services.logger.warning")
+    def test_revalidation_logs_warning_on_non_2xx_response(
+        self, mock_warning, mock_post
+    ) -> None:
+        from content.services import trigger_web_revalidation
+
+        resp = MagicMock()
+        resp.status_code = 401
+        mock_post.return_value = resp
+
+        trigger_web_revalidation(["site-settings"])
+        self.assertTrue(mock_warning.called)
+
+    def test_rate_limiting_on_login_magic_link_and_inquiries(self) -> None:
+        from django.core.cache import cache
+
+        cache.clear()
+        for _ in range(10):
+            res = self.http.post(
+                "/api/v1/auth/login",
+                data=json.dumps({"email": "rhema@lerhem.dev", "password": "wrong"}),
+                content_type="application/json",
+            )
+            self.assertEqual(res.status_code, 401)
+
+        throttled_login = self.http.post(
+            "/api/v1/auth/login",
+            data=json.dumps({"email": "rhema@lerhem.dev", "password": "wrong"}),
+            content_type="application/json",
+        )
+        self.assertEqual(throttled_login.status_code, 429)
+
+        cache.clear()
+        for idx in range(5):
+            res = self.http.post(
+                "/api/v1/inquiries",
+                data=json.dumps(
+                    {
+                        "name": f"Tester {idx}",
+                        "email": f"tester{idx}@example.com",
+                        "project_summary": "Need a production web platform built quickly.",
+                    }
+                ),
+                content_type="application/json",
+            )
+            self.assertEqual(res.status_code, 201)
+
+        throttled_inquiry = self.http.post(
+            "/api/v1/inquiries",
+            data=json.dumps(
+                {
+                    "name": "Tester 6",
+                    "email": "tester6@example.com",
+                    "project_summary": "Need a production web platform built quickly.",
+                }
+            ),
+            content_type="application/json",
+        )
+        self.assertEqual(throttled_inquiry.status_code, 429)
+        cache.clear()

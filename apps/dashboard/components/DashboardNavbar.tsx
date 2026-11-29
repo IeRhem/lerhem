@@ -51,6 +51,7 @@ export default function DashboardNavbar({
   const accountBtnRef = useRef<HTMLButtonElement>(null);
 
   const [accountOpen, setAccountOpen] = useState(false);
+  const [menuExpanded, setMenuExpanded] = useState(false);
 
   // Measure natural inline width via ResizeObserver (no hardcoded breakpoint)
   useEffect(() => {
@@ -61,6 +62,13 @@ export default function DashboardNavbar({
 
     let lastCollapsedWidth = 0;
     let rafId = 0;
+
+    const syncAriaExpanded = () => {
+      setMenuExpanded(
+        navList.matches?.(":popover-open") ||
+          navList.getAttribute("data-fallback-open") === "true",
+      );
+    };
 
     const syncLayout = () => {
       const wasWide = header.classList.contains("is-wide");
@@ -94,6 +102,7 @@ export default function DashboardNavbar({
           }
         }
       }
+      syncAriaExpanded();
 
       cancelAnimationFrame(rafId);
       rafId = requestAnimationFrame(() => {
@@ -107,52 +116,50 @@ export default function DashboardNavbar({
     observer.observe(header);
     observer.observe(navList);
 
+    // Lightweight fallback for browsers lacking native Popover API
+    if (!Object.hasOwn(HTMLElement.prototype, "popover")) {
+      const btn = menuBtnRef.current;
+      const onToggleClick = () => {
+        if (header.classList.contains("is-wide")) return;
+        const open = navList.getAttribute("data-fallback-open") === "true";
+        navList.setAttribute("data-fallback-open", String(!open));
+        syncAriaExpanded();
+      };
+      const onKeyDown = (event: KeyboardEvent) => {
+        if (event.key === "Escape") {
+          navList.removeAttribute("data-fallback-open");
+          syncAriaExpanded();
+        }
+      };
+      const onPointerDown = (event: PointerEvent) => {
+        const target = event.target as Node | null;
+        if (target && !navList.contains(target) && !btn?.contains(target)) {
+          navList.removeAttribute("data-fallback-open");
+          syncAriaExpanded();
+        }
+      };
+      btn?.addEventListener("click", onToggleClick);
+      document.addEventListener("keydown", onKeyDown);
+      document.addEventListener("pointerdown", onPointerDown);
+      return () => {
+        cancelAnimationFrame(rafId);
+        observer.disconnect();
+        btn?.removeEventListener("click", onToggleClick);
+        document.removeEventListener("keydown", onKeyDown);
+        document.removeEventListener("pointerdown", onPointerDown);
+      };
+    }
+
+    const onPopoverToggle = (event: Event) => {
+      const toggleEvent = event as ToggleEvent;
+      setMenuExpanded(toggleEvent.newState === "open");
+    };
+    navList.addEventListener("toggle", onPopoverToggle);
+
     return () => {
       cancelAnimationFrame(rafId);
       observer.disconnect();
-    };
-  }, []);
-
-  // Lightweight fallback for browsers lacking native Popover API
-  useEffect(() => {
-    if (
-      typeof HTMLElement === "undefined" ||
-      Object.hasOwn(HTMLElement.prototype, "popover")
-    ) {
-      return;
-    }
-
-    const btn = menuBtnRef.current;
-    const navList = navListRef.current;
-    const header = headerRef.current;
-    if (!btn || !navList || !header) return;
-
-    const onToggleClick = () => {
-      if (header.classList.contains("is-wide")) return;
-      const open = navList.getAttribute("data-fallback-open") === "true";
-      navList.setAttribute("data-fallback-open", String(!open));
-    };
-
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        navList.removeAttribute("data-fallback-open");
-      }
-    };
-
-    const onPointerDown = (event: PointerEvent) => {
-      const target = event.target as Node | null;
-      if (target && !navList.contains(target) && !btn.contains(target)) {
-        navList.removeAttribute("data-fallback-open");
-      }
-    };
-
-    btn.addEventListener("click", onToggleClick);
-    document.addEventListener("keydown", onKeyDown);
-    document.addEventListener("pointerdown", onPointerDown);
-    return () => {
-      btn.removeEventListener("click", onToggleClick);
-      document.removeEventListener("keydown", onKeyDown);
-      document.removeEventListener("pointerdown", onPointerDown);
+      navList.removeEventListener("toggle", onPopoverToggle);
     };
   }, []);
 
@@ -223,6 +230,7 @@ export default function DashboardNavbar({
             ref={menuBtnRef}
             type="button"
             aria-controls={menuId}
+            aria-expanded={menuExpanded}
             className="dash-menu-button inline-flex min-h-11 items-center gap-2 rounded-xl border border-border/70 bg-card px-4 py-2 text-sm font-medium text-foreground shadow-xs hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             {...popoverTriggerAttrs}
           >
@@ -252,6 +260,7 @@ export default function DashboardNavbar({
                         !headerRef.current?.classList.contains("is-wide")
                       ) {
                         list.removeAttribute("data-fallback-open");
+                        setMenuExpanded(false);
                         if (
                           list.matches?.(":popover-open") &&
                           typeof list.hidePopover === "function"

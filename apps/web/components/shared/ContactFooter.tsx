@@ -32,7 +32,7 @@ export default function ContactFooter() {
           </div>
         </div>
 
-        <div className="flex items-center justify-between text-white">
+        <div className="flex items-center justify-between text-secondary-foreground">
           <div className="flex gap-4">
             {socialLinks
               .filter((link) => link.href.length > 0)
@@ -52,7 +52,7 @@ export default function ContactFooter() {
         <p
           aria-hidden="true"
           data-reveal
-          className="mt-20 mb-[-0.14em] text-center font-bitcount text-8xl leading-none text-white lg:mb-[-0.16em] lg:text-[18rem]"
+          className="mt-20 mb-[-0.14em] text-center font-bitcount text-8xl leading-none text-secondary-foreground lg:mb-[-0.16em] lg:text-[18rem]"
         >
           leRhem
         </p>

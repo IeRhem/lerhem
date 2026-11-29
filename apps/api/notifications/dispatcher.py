@@ -33,11 +33,12 @@ def send_telegram_alert(*, title: str, body: str) -> bool:
     if not bot_token or not chat_id:
         return False
     try:
-        httpx.post(
+        response = httpx.post(
             f"https://api.telegram.org/bot{bot_token}/sendMessage",
             json={"chat_id": chat_id, "text": f"{title}\n\n{body}"},
             timeout=5.0,
         )
+        response.raise_for_status()
         return True
     except Exception as exc:  # pragma: no cover
         logger.warning("Telegram alert delivery failed: %s", exc)
@@ -50,11 +51,12 @@ def send_webhook_alert(*, title: str, body: str, severity: str) -> bool:
         return False
     payload_text = f"[{severity}] *{title}*\n{body}"
     try:
-        httpx.post(
+        response = httpx.post(
             webhook_url,
             json={"text": payload_text, "content": payload_text},
             timeout=5.0,
         )
+        response.raise_for_status()
         return True
     except Exception as exc:  # pragma: no cover
         logger.warning("Webhook alert delivery failed: %s", exc)

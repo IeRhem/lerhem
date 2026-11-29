@@ -108,7 +108,14 @@ export default function ContactForm({
               aria-live="polite"
               className="rounded-xl border border-destructive/40 bg-destructive/10 p-4 text-sm font-medium text-destructive"
             >
-              {state.message}
+              <p>{state.message}</p>
+              {state.details && state.details.length > 0 && (
+                <ul className="mt-2 list-disc space-y-1 pl-5 text-xs font-normal">
+                  {state.details.map((detail) => (
+                    <li key={detail}>{detail}</li>
+                  ))}
+                </ul>
+              )}
             </div>
           )}
 
@@ -128,6 +135,7 @@ export default function ContactForm({
             <Input
               name="name"
               label="Name"
+              defaultValue={state.values?.name ?? ""}
               autoComplete="name"
               enterKeyHint="next"
               required
@@ -156,6 +164,7 @@ export default function ContactForm({
               type="email"
               name="email"
               label="Email"
+              defaultValue={state.values?.email ?? ""}
               autoComplete="email"
               identifierField
               enterKeyHint="next"
@@ -184,6 +193,7 @@ export default function ContactForm({
             <Input
               name="company"
               label="Company (optional)"
+              defaultValue={state.values?.company ?? ""}
               autoComplete="organization"
               enterKeyHint="next"
               maxLength={160}
@@ -193,6 +203,7 @@ export default function ContactForm({
             <Input
               type="tel"
               name="phone"
+              defaultValue={state.values?.phone ?? ""}
               label={
                 preferWhatsapp
                   ? "WhatsApp Number (optional)"
@@ -229,6 +240,7 @@ export default function ContactForm({
                       id={optionId}
                       name="budget_range"
                       value={option}
+                      defaultChecked={state.values?.budget_range === option}
                       className="size-4 accent-secondary"
                     />
                     <label
@@ -246,6 +258,7 @@ export default function ContactForm({
           <Textarea
             name="project_summary"
             label="Tell me about what you’re building"
+            defaultValue={state.values?.project_summary ?? ""}
             hint="Share your idea, goals, or the problem you want solved — rough notes are welcome."
             required
             minLength={15}

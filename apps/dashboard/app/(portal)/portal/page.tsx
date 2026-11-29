@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { createApiClient } from "@lerhem/api-client";
 import { Badge, Button, Card } from "@lerhem/ui";
 import { logoutAction } from "@/app/actions/auth";
+import { formatStatusLabel } from "@/lib/formatters";
 import { requireSession } from "@/lib/session";
 import PortalClientCommentForm from "./PortalClientCommentForm";
 
@@ -53,7 +54,7 @@ async function ClientPortalContent() {
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div className="flex items-center gap-2">
                     <Badge variant="secondary">{project.organization_name}</Badge>
-                    <Badge variant="primary">{project.status}</Badge>
+                    <Badge variant="primary">{formatStatusLabel(project.status)}</Badge>
                   </div>
                   <div className="flex gap-3 text-sm">
                     {project.staging_url && (
@@ -125,7 +126,7 @@ async function ClientPortalContent() {
                               ms.status === "COMPLETED" ? "primary" : "outline"
                             }
                           >
-                            {ms.status}
+                            {formatStatusLabel(ms.status)}
                           </Badge>
                         </li>
                       ))}
@@ -157,7 +158,7 @@ async function ClientPortalContent() {
                                 task.status === "DONE" ? "primary" : "outline"
                               }
                             >
-                              {task.status}
+                              {formatStatusLabel(task.status)}
                             </Badge>
                           </div>
                           {task.description && (

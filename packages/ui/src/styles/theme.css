@@ -137,7 +137,6 @@
     @apply bg-foreground text-background rounded-lg p-2.5;
   }
 
-  #heading,
   .section-heading {
     @apply text-5xl sm:text-6xl font-heading font-bold text-foreground;
   }
