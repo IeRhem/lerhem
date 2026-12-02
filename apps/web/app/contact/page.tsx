@@ -1,6 +1,7 @@
 import {
   IconArrowUpRight,
   IconBrandWhatsapp,
+  IconCalendarEvent,
   IconMail,
   IconMapPin,
 } from "@tabler/icons-react";
@@ -10,15 +11,24 @@ import ContactForm from "@/components/web/contact/ContactForm";
 import { getPublicSiteSettings } from "@/lib/content";
 
 export const metadata: Metadata = {
-  title: "Contact — leRhem",
+  title: "Contact",
   description:
     "Start a conversation with Rhema Joseph about building a production web or mobile system.",
+};
+
+const availabilityLabels: Record<string, string> = {
+  AVAILABLE: "Available for new projects",
+  LIMITED: "Limited availability",
+  BOOKED: "Currently booked",
 };
 
 export default async function ContactPage() {
   const settings = await getPublicSiteSettings();
   const contactEmail =
     settings.contact_email || process.env.NEXT_PUBLIC_CONTACT_EMAIL || "";
+  const availabilityLabel =
+    availabilityLabels[settings.availability_status] ||
+    "Available for new projects";
 
   return (
     <main className="relative isolate min-h-screen overflow-hidden bg-linear-to-br from-secondary/8 via-background to-primary/5 px-6 pt-32 pb-20 sm:px-10">
@@ -117,6 +127,31 @@ export default async function ContactPage() {
                 </div>
               </div>
             )}
+
+            <div className="flex items-center justify-between gap-4 rounded-2xl border border-border/80 bg-card/85 p-4 shadow-xs backdrop-blur-xs">
+              <div className="flex min-w-0 items-center gap-3.5">
+                <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/20 text-primary-foreground">
+                  <IconCalendarEvent
+                    size={20}
+                    stroke={1.8}
+                    aria-hidden="true"
+                  />
+                </span>
+                <div className="min-w-0">
+                  <span className="block text-xs text-muted-foreground">
+                    Availability
+                  </span>
+                  <span className="block text-sm font-semibold text-foreground">
+                    {availabilityLabel}
+                  </span>
+                  {settings.availability_note && (
+                    <span className="mt-0.5 block text-xs text-muted-foreground">
+                      {settings.availability_note}
+                    </span>
+                  )}
+                </div>
+              </div>
+            </div>
           </div>
         </div>
 

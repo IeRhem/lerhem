@@ -189,6 +189,12 @@ def get_admin_overview(request):
             recipient=request.auth,
             is_read=False,
         ).count(),
+        outstanding_invoices_count=Milestone.objects.filter(
+            invoice_status=InvoiceStatus.SENT
+        ).count(),
+        paid_invoices_count=Milestone.objects.filter(
+            invoice_status=InvoiceStatus.PAID
+        ).count(),
     )
 
 

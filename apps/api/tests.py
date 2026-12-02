@@ -825,3 +825,88 @@ class LerhemApiTestSuite(TestCase):
         purged = purge_expired_sessions_and_invites()
         self.assertGreaterEqual(purged["deleted_sessions"], 1)
         self.assertGreaterEqual(purged["deleted_invites"], 1)
+
+    def test_live_availability_mark_all_read_invoice_counts_and_project_draft(
+        self,
+    ) -> None:
+        from content.models import AvailabilityStatus
+        from crm.models import ClientOrganization
+        from notifications.models import Notification, NotificationCategory
+        from projects.models import InvoiceStatus, Milestone, Project
+
+        # 1. Live availability round-trip on SiteSettings
+        put_res = self.http.put(
+            "/api/v1/admin/site-settings",
+            data=json.dumps(
+                {
+                    "contact_email": "hello@lerhem.dev",
+                    "whatsapp_number": "+234 801 234 5678",
+                    "location": "Taraba, Nigeria",
+                    "prefer_whatsapp_on_contact": True,
+                    "availability_status": AvailabilityStatus.LIMITED,
+                    "availability_note": "Booking Q1 builds",
+                }
+            ),
+            content_type="application/json",
+            **self.admin_headers,
+        )
+        self.assertEqual(put_res.status_code, 200)
+        self.assertEqual(put_res.json()["availability_status"], "LIMITED")
+        self.assertEqual(put_res.json()["availability_note"], "Booking Q1 builds")
+
+        # 2. Mark all notifications read
+        Notification.objects.create(
+            recipient=self.admin,
+            category=NotificationCategory.PROJECT_UPDATE,
+            title="Test alert 1",
+            body="Body 1",
+        )
+        Notification.objects.create(
+            recipient=self.admin,
+            category=NotificationCategory.BILLING,
+            title="Test alert 2",
+            body="Body 2",
+        )
+        read_all_res = self.http.post(
+            "/api/v1/notifications/read-all", **self.admin_headers
+        )
+        self.assertEqual(read_all_res.status_code, 200)
+        self.assertGreaterEqual(read_all_res.json()["marked_count"], 2)
+
+        # 3. Overview invoice counts & Project -> Draft Case Study
+        org = ClientOrganization.objects.create(name="DeltaCo", slug="deltaco")
+        project = Project.objects.create(
+            organization=org,
+            name="Delta Payout Core",
+            slug="delta-payout-core",
+            summary="Production settlement core and portal.",
+            repo_full_name="IeRhem/delta-payout-core",
+            production_url="https://delta.lerhem.dev",
+        )
+        Milestone.objects.create(
+            project=project,
+            title="Ledger Schema",
+            invoice_amount=1500,
+            invoice_status=InvoiceStatus.SENT,
+        )
+        Milestone.objects.create(
+            project=project,
+            title="Auth Gateway",
+            invoice_amount=800,
+            invoice_status=InvoiceStatus.PAID,
+        )
+        ov_res = self.http.get("/api/v1/admin/overview", **self.admin_headers)
+        self.assertEqual(ov_res.status_code, 200)
+        self.assertEqual(ov_res.json()["outstanding_invoices_count"], 1)
+        self.assertEqual(ov_res.json()["paid_invoices_count"], 1)
+
+        draft_res = self.http.post(
+            f"/api/v1/admin/projects/{project.id}/draft-case-study",
+            **self.admin_headers,
+        )
+        self.assertEqual(draft_res.status_code, 201)
+        cs = draft_res.json()
+        self.assertEqual(cs["status"], "DRAFT")
+        self.assertEqual(cs["linked_project_id"], str(project.id))
+        self.assertEqual(cs["live_url"], "https://delta.lerhem.dev")
+        self.assertIn("Ledger Schema", cs["body_markdown"])

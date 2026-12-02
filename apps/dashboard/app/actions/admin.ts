@@ -14,12 +14,19 @@ export async function updateSiteSettingsAction(
   _prev: ActionResult,
   formData: FormData,
 ): Promise<ActionResult> {
+  void _prev;
   const { accessToken } = await requireAdminSession();
   const contact_email = String(formData.get("contact_email") ?? "").trim();
   const whatsapp_number = String(formData.get("whatsapp_number") ?? "").trim();
   const location = String(formData.get("location") ?? "").trim();
   const prefer_whatsapp_on_contact =
     formData.get("prefer_whatsapp_on_contact") === "on";
+  const availability_status = String(
+    formData.get("availability_status") ?? "AVAILABLE",
+  ).trim();
+  const availability_note = String(
+    formData.get("availability_note") ?? "",
+  ).trim();
 
   try {
     await createApiClient({ accessToken }).adminUpdateSiteSettings({
@@ -27,12 +34,14 @@ export async function updateSiteSettingsAction(
       whatsapp_number,
       location,
       prefer_whatsapp_on_contact,
+      availability_status,
+      availability_note,
     });
     revalidatePath("/content");
     return {
       ok: true,
       message:
-        "Saved public contact settings and revalidated lerhem.dev/contact.",
+        "Saved public settings and revalidated lerhem.dev.",
     };
   } catch (error) {
     return {
@@ -144,6 +153,41 @@ export async function markNotificationReadAction(formData: FormData) {
   if (!id) return;
   await createApiClient({ accessToken }).markNotificationRead(id);
   revalidatePath("/overview");
+}
+
+export async function markAllNotificationsReadAction() {
+  const { accessToken } = await requireAdminSession();
+  await createApiClient({ accessToken }).markAllNotificationsRead();
+  revalidatePath("/overview");
+}
+
+export async function draftCaseStudyFromProjectAction(
+  projectId: string,
+): Promise<{ ok: boolean; title?: string; message?: string }> {
+  const { accessToken } = await requireAdminSession();
+  if (!projectId) {
+    return { ok: false, message: "Missing project identifier." };
+  }
+  try {
+    const created = await createApiClient({
+      accessToken,
+    }).adminDraftCaseStudyFromProject(projectId);
+    revalidatePath("/content");
+    revalidatePath("/overview");
+    return {
+      ok: true,
+      title: created.title,
+      message: `Drafted "${created.title}" in Case Studies.`,
+    };
+  } catch (error) {
+    return {
+      ok: false,
+      message:
+        error instanceof ApiError
+          ? error.detail
+          : "Failed to draft case study from project.",
+    };
+  }
 }
 
 function parseCommaList(raw: FormDataEntryValue | null): string[] {

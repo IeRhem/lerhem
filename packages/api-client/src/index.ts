@@ -207,6 +207,10 @@ export function createApiClient(options: ApiClientOptions = {}) {
       request<NotificationOut>(`/api/v1/notifications/${id}/read`, {
         method: "POST",
       }),
+    markAllNotificationsRead: () =>
+      request<Schemas["MarkAllReadOut"]>("/api/v1/notifications/read-all", {
+        method: "POST",
+      }),
 
     // Admin Overview & CRM
     getAdminOverview: () => request<AdminOverviewOut>("/api/v1/admin/overview"),
@@ -268,6 +272,11 @@ export function createApiClient(options: ApiClientOptions = {}) {
     adminSyncCaseStudyGithubReadme: (id: string) =>
       request<CaseStudyAdminOut>(
         `/api/v1/admin/case-studies/${id}/sync-github`,
+        { method: "POST" },
+      ),
+    adminDraftCaseStudyFromProject: (projectId: string) =>
+      request<CaseStudyAdminOut>(
+        `/api/v1/admin/projects/${projectId}/draft-case-study`,
         { method: "POST" },
       ),
     adminListJournalEntries: () =>

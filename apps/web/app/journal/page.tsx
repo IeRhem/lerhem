@@ -5,7 +5,7 @@ import PageBreadcrumbs from "@/components/shared/PageBreadcrumbs";
 import { getPublishedJournalEntries } from "@/lib/content";
 
 export const metadata: Metadata = {
-  title: "Journal — leRhem",
+  title: "Journal",
   description:
     "Notes on backend reliability, accessible UI architecture, and shipping software.",
 };

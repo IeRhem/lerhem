@@ -1,8 +1,10 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, useTransition } from "react";
+import Link from "next/link";
 import {
   IconArrowRight,
+  IconArticle,
   IconBrandGithub,
   IconBriefcase,
   IconBuilding,
@@ -38,6 +40,7 @@ import {
   cycleMilestoneStatusAction,
   deleteMilestoneAction,
   deleteTaskAction,
+  draftCaseStudyFromProjectAction,
   updateTaskQuickAction,
 } from "@/app/actions/admin";
 import { StatusBadge, type StatusTone } from "@/components/StatusBadge";
@@ -129,6 +132,18 @@ export default function ProjectCard({ project }: { project: AdminProjectOut }) {
     useState<MilestoneOut | null>(null);
   const [editingTask, setEditingTask] = useState<AdminTaskOut | null>(null);
   const [openComments, setOpenComments] = useState<Record<string, boolean>>({});
+  const [draftPending, startDraftTransition] = useTransition();
+  const [draftFeedback, setDraftFeedback] = useState<{
+    ok?: boolean;
+    message?: string;
+  }>({});
+
+  function handleDraftCaseStudy() {
+    startDraftTransition(async () => {
+      const res = await draftCaseStudyFromProjectAction(project.id);
+      setDraftFeedback({ ok: res.ok, message: res.message });
+    });
+  }
 
   const progress = Math.max(0, Math.min(100, project.progress_percent));
   const currency = project.organization_currency || "USD";
@@ -224,7 +239,40 @@ export default function ProjectCard({ project }: { project: AdminProjectOut }) {
               <IconPencil size={13} stroke={1.75} aria-hidden="true" />
               <span>Edit</span>
             </button>
+            <button
+              type="button"
+              disabled={draftPending}
+              onClick={handleDraftCaseStudy}
+              aria-label={`Draft portfolio case study from "${project.name}"`}
+              className="inline-flex items-center gap-1 rounded-lg border border-border bg-background px-2.5 py-1 text-xs font-medium text-secondary transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50"
+            >
+              <IconArticle size={13} stroke={1.75} aria-hidden="true" />
+              <span>
+                {draftPending ? "Drafting…" : "Draft Case Study"}
+              </span>
+            </button>
           </div>
+
+          {draftFeedback.message && (
+            <div
+              role={draftFeedback.ok ? "status" : "alert"}
+              className={`mt-2 flex flex-wrap items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium ${
+                draftFeedback.ok
+                  ? "bg-primary/20 text-foreground"
+                  : "border border-destructive/30 bg-destructive/10 text-destructive"
+              }`}
+            >
+              <span>{draftFeedback.message}</span>
+              {draftFeedback.ok && (
+                <Link
+                  href="/content"
+                  className="font-semibold text-secondary hover:underline"
+                >
+                  Open in Content Studio &rarr;
+                </Link>
+              )}
+            </div>
+          )}
 
           {project.summary && (
             <p className="mt-1 max-w-prose text-sm text-muted-foreground break-words">

@@ -4,7 +4,7 @@ import { ServiceCards } from "@/components/web/ServiceCard";
 import ContactFooter from "@/components/shared/ContactFooter";
 
 export const metadata: Metadata = {
-  title: "Services — leRhem",
+  title: "Services",
   description:
     "Full-stack web applications, accessible front-end systems, and production infrastructure built by Rhema Joseph.",
 };

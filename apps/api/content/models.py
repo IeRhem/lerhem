@@ -7,6 +7,12 @@ class ContentStatus(models.TextChoices):
     PUBLISHED = "PUBLISHED", "Published"
 
 
+class AvailabilityStatus(models.TextChoices):
+    AVAILABLE = "AVAILABLE", "Available for projects"
+    LIMITED = "LIMITED", "Limited availability"
+    BOOKED = "BOOKED", "Booked"
+
+
 class CaseStudy(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     slug = models.SlugField(max_length=180, unique=True)
@@ -79,6 +85,12 @@ class SiteSettings(models.Model):
         max_length=120, blank=True, default="Taraba, Nigeria"
     )
     prefer_whatsapp_on_contact = models.BooleanField(default=True)
+    availability_status = models.CharField(
+        max_length=16,
+        choices=AvailabilityStatus.choices,
+        default=AvailabilityStatus.AVAILABLE,
+    )
+    availability_note = models.CharField(max_length=160, blank=True, default="")
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:

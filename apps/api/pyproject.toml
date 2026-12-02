@@ -11,8 +11,10 @@ dependencies = [
   "django-ninja-jwt>=5.3.5",
   "django-q2>=1.7.6",
   "django-storages[s3]>=1.14.5",
+  "gunicorn",
   "httpx>=0.28.1",
   "pillow>=11.1.0",
   "psycopg[binary]>=3.2.6",
   "pydantic[email]>=2.10.0",
+  "whitenoise",
 ]

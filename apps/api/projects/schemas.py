@@ -164,6 +164,8 @@ class AdminOverviewOut(Schema):
     published_case_studies: int
     published_journal_entries: int
     unread_notifications: int
+    outstanding_invoices_count: int = 0
+    paid_invoices_count: int = 0
 
 
 class GitHubRepoOut(Schema):

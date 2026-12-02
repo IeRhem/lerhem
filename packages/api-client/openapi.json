@@ -37,6 +37,16 @@
             "title": "New Inquiries",
             "type": "integer"
           },
+          "outstanding_invoices_count": {
+            "default": 0,
+            "title": "Outstanding Invoices Count",
+            "type": "integer"
+          },
+          "paid_invoices_count": {
+            "default": 0,
+            "title": "Paid Invoices Count",
+            "type": "integer"
+          },
           "published_case_studies": {
             "title": "Published Case Studies",
             "type": "integer"
@@ -1670,6 +1680,19 @@
         "title": "MagicLinkVerifyIn",
         "type": "object"
       },
+      "MarkAllReadOut": {
+        "properties": {
+          "marked_count": {
+            "title": "Marked Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "marked_count"
+        ],
+        "title": "MarkAllReadOut",
+        "type": "object"
+      },
       "MediaUploadOut": {
         "properties": {
           "content_type": {
@@ -2453,6 +2476,16 @@
       },
       "SiteSettingsOut": {
         "properties": {
+          "availability_note": {
+            "default": "",
+            "title": "Availability Note",
+            "type": "string"
+          },
+          "availability_status": {
+            "default": "AVAILABLE",
+            "title": "Availability Status",
+            "type": "string"
+          },
           "contact_email": {
             "title": "Contact Email",
             "type": "string"
@@ -2486,6 +2519,18 @@
       },
       "SiteSettingsUpdateIn": {
         "properties": {
+          "availability_note": {
+            "default": "",
+            "maxLength": 160,
+            "title": "Availability Note",
+            "type": "string"
+          },
+          "availability_status": {
+            "default": "AVAILABLE",
+            "maxLength": 16,
+            "title": "Availability Status",
+            "type": "string"
+          },
           "contact_email": {
             "default": "",
             "maxLength": 254,
@@ -3702,6 +3747,44 @@
         ]
       }
     },
+    "/api/v1/admin/projects/{project_id}/draft-case-study": {
+      "post": {
+        "operationId": "adminDraftCaseStudyFromProject",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CaseStudyAdminOut"
+                }
+              }
+            },
+            "description": "Created"
+          }
+        },
+        "security": [
+          {
+            "AdminJWTAuth": []
+          }
+        ],
+        "summary": "Admin Draft Case Study From Project",
+        "tags": [
+          "Admin Content"
+        ]
+      }
+    },
     "/api/v1/admin/projects/{project_id}/milestones": {
       "post": {
         "operationId": "adminCreateMilestone",
@@ -4508,6 +4591,33 @@
           }
         ],
         "summary": "List Notifications",
+        "tags": [
+          "Notifications"
+        ]
+      }
+    },
+    "/api/v1/notifications/read-all": {
+      "post": {
+        "operationId": "markAllNotificationsRead",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MarkAllReadOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "AuthenticatedJWTAuth": []
+          }
+        ],
+        "summary": "Mark All Notifications Read",
         "tags": [
           "Notifications"
         ]

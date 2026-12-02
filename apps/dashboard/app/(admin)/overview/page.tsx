@@ -26,7 +26,10 @@ import { StatusBadge } from "@/components/StatusBadge";
 import SubmitButton from "@/components/SubmitButton";
 import { formatStatusLabel } from "@/lib/formatters";
 import { requireAdminSession } from "@/lib/session";
-import { markNotificationReadAction } from "@/app/actions/admin";
+import {
+  markAllNotificationsReadAction,
+  markNotificationReadAction,
+} from "@/app/actions/admin";
 
 export const metadata: Metadata = {
   title: "Overview | leRhem Portal",
@@ -262,6 +265,9 @@ async function OverviewData() {
                 </p>
                 <p className="mt-0.5 text-xs font-medium text-muted-foreground">
                   Active projects
+                  {(overview.outstanding_invoices_count > 0 ||
+                    overview.paid_invoices_count > 0) &&
+                    ` · ${overview.outstanding_invoices_count} due / ${overview.paid_invoices_count} paid`}
                 </p>
               </div>
             </Link>
@@ -387,7 +393,7 @@ async function OverviewData() {
             aria-labelledby="notifications-heading"
             className="overflow-hidden rounded-2xl border border-border bg-card shadow-xs"
           >
-            <div className="flex items-center justify-between gap-3 border-b border-border px-6 py-4">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-6 py-4">
               <div className="flex items-center gap-2.5">
                 <IconBell
                   size={18}
@@ -402,12 +408,27 @@ async function OverviewData() {
                   Notifications
                 </h2>
               </div>
-              <StatusBadge
-                tone={overview.unread_notifications > 0 ? "primary" : "neutral"}
-                className="tabular-nums"
-              >
-                {overview.unread_notifications} unread
-              </StatusBadge>
+              <div className="flex items-center gap-2">
+                {overview.unread_notifications > 0 && (
+                  <form action={markAllNotificationsReadAction}>
+                    <SubmitButton
+                      variant="ghost"
+                      size="sm"
+                      pendingLabel="Clearing…"
+                      className="min-h-8 px-2.5 text-xs"
+                    >
+                      <IconCheck size={13} stroke={2} aria-hidden="true" />
+                      <span>Mark all read</span>
+                    </SubmitButton>
+                  </form>
+                )}
+                <StatusBadge
+                  tone={overview.unread_notifications > 0 ? "primary" : "neutral"}
+                  className="tabular-nums"
+                >
+                  {overview.unread_notifications} unread
+                </StatusBadge>
+              </div>
             </div>
 
             {notifications.length === 0 ? (
@@ -465,7 +486,21 @@ async function OverviewData() {
                             )}
                           </div>
                           <h3 className="text-sm font-semibold text-foreground break-words">
-                            {item.title}
+                            {item.action_url ? (
+                              <Link
+                                href={item.action_url}
+                                className="inline-flex items-center gap-1 hover:text-secondary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                              >
+                                <span>{item.title}</span>
+                                <IconArrowRight
+                                  size={13}
+                                  stroke={1.75}
+                                  aria-hidden="true"
+                                />
+                              </Link>
+                            ) : (
+                              item.title
+                            )}
                           </h3>
                           <p className="text-xs text-muted-foreground break-words">
                             {item.body}

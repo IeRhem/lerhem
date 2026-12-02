@@ -113,6 +113,8 @@ class SiteSettingsOut(Schema):
     whatsapp_url: str
     location: str
     prefer_whatsapp_on_contact: bool
+    availability_status: str = "AVAILABLE"
+    availability_note: str = ""
 
 
 class SiteSettingsUpdateIn(Schema):
@@ -120,6 +122,8 @@ class SiteSettingsUpdateIn(Schema):
     whatsapp_number: str = Field(default="", max_length=40)
     location: str = Field(default="Taraba, Nigeria", max_length=120)
     prefer_whatsapp_on_contact: bool = True
+    availability_status: str = Field(default="AVAILABLE", max_length=16)
+    availability_note: str = Field(default="", max_length=160)
 
 
 class MediaUploadOut(Schema):

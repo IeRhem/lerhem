@@ -23,7 +23,13 @@ from config.github import (
     rewrite_github_readme_urls,
 )
 from projects.models import Project
-from .models import CaseStudy, ContentStatus, JournalEntry, SiteSettings
+from .models import (
+    AvailabilityStatus,
+    CaseStudy,
+    ContentStatus,
+    JournalEntry,
+    SiteSettings,
+)
 from .schemas import (
     CaseStudyAdminOut,
     CaseStudyGitHubImportIn,
@@ -208,10 +214,17 @@ def admin_update_site_settings(request, payload: SiteSettingsUpdateIn):
     email = payload.contact_email.strip().lower()
     if email and "@" not in email:
         raise HttpError(400, "Please provide a valid contact email address.")
+    if payload.availability_status not in AvailabilityStatus.values:
+        raise HttpError(
+            400,
+            f"Invalid availability status '{payload.availability_status}'.",
+        )
     settings_obj.contact_email = email
     settings_obj.whatsapp_number = payload.whatsapp_number.strip()
     settings_obj.location = payload.location.strip()
     settings_obj.prefer_whatsapp_on_contact = payload.prefer_whatsapp_on_contact
+    settings_obj.availability_status = payload.availability_status
+    settings_obj.availability_note = payload.availability_note.strip()
     settings_obj.save()
     trigger_web_revalidation(["site-settings"])
     return settings_obj
@@ -489,6 +502,61 @@ def admin_sync_case_study_github_readme(request, case_study_id: UUID):
     case_study.save()
     trigger_web_revalidation(["case-studies", f"case-study:{case_study.slug}"])
     return case_study
+
+
+@admin_content_router.post(
+    "/projects/{project_id}/draft-case-study",
+    response={201: CaseStudyAdminOut},
+    operation_id="adminDraftCaseStudyFromProject",
+)
+def admin_draft_case_study_from_project(request, project_id: UUID):
+    project = get_object_or_404(
+        Project.objects.select_related("organization").prefetch_related("milestones"),
+        id=project_id,
+    )
+    slug = _resolve_unique_slug(
+        CaseStudy,
+        "",
+        project.name,
+        "A case study with this slug already exists.",
+    )
+    summary = (project.summary or "").strip()
+    if len(summary) < 10:
+        summary = f"{project.name} built for {project.organization.name}."
+
+    milestones = list(project.milestones.all())
+    milestone_bullets = (
+        "\n".join(f"- {ms.title}" for ms in milestones)
+        if milestones
+        else "- System architecture and production deployment"
+    )
+    body_markdown = (
+        f"## Overview\n\n{summary}\n\n"
+        f"## Key Deliverables\n\n{milestone_bullets}\n"
+    )
+    repo_url = (
+        f"https://github.com/{project.repo_full_name}"
+        if project.repo_full_name and not project.repo_full_name.startswith("http")
+        else project.repo_full_name
+    )
+
+    case_study = CaseStudy.objects.create(
+        slug=slug,
+        title=project.name[:200],
+        category="Client Build",
+        summary=summary,
+        body_markdown=body_markdown,
+        cover_image_url="",
+        cover_image_alt=project.name[:240],
+        live_url=project.production_url.strip(),
+        repo_url=repo_url.strip(),
+        tech_stack=[],
+        featured_order=0,
+        status=ContentStatus.DRAFT,
+        published_at=None,
+        linked_project=project,
+    )
+    return 201, case_study
 
 
 @admin_content_router.get(

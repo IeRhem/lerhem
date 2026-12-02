@@ -5,7 +5,7 @@ import PageBreadcrumbs from "@/components/shared/PageBreadcrumbs";
 import { getPublishedCaseStudies } from "@/lib/content";
 
 export const metadata: Metadata = {
-  title: "Projects — leRhem",
+  title: "Projects",
   description:
     "Selected production systems and case studies built by Rhema Joseph.",
 };

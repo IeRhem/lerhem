@@ -284,6 +284,23 @@ export interface paths {
         patch: operations["adminUpdateProject"];
         trace?: never;
     };
+    "/api/v1/admin/projects/{project_id}/draft-case-study": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Admin Draft Case Study From Project */
+        post: operations["adminDraftCaseStudyFromProject"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/projects/{project_id}/milestones": {
         parameters: {
             query?: never;
@@ -661,6 +678,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/notifications/read-all": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mark All Notifications Read */
+        post: operations["markAllNotificationsRead"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/notifications/{notification_id}/read": {
         parameters: {
             query?: never;
@@ -754,6 +788,16 @@ export interface components {
             active_projects: number;
             /** New Inquiries */
             new_inquiries: number;
+            /**
+             * Outstanding Invoices Count
+             * @default 0
+             */
+            outstanding_invoices_count: number;
+            /**
+             * Paid Invoices Count
+             * @default 0
+             */
+            paid_invoices_count: number;
             /** Published Case Studies */
             published_case_studies: number;
             /** Published Journal Entries */
@@ -1428,6 +1472,11 @@ export interface components {
             /** Token */
             token: string;
         };
+        /** MarkAllReadOut */
+        MarkAllReadOut: {
+            /** Marked Count */
+            marked_count: number;
+        };
         /** MediaUploadOut */
         MediaUploadOut: {
             /** Content Type */
@@ -1739,6 +1788,16 @@ export interface components {
         };
         /** SiteSettingsOut */
         SiteSettingsOut: {
+            /**
+             * Availability Note
+             * @default
+             */
+            availability_note: string;
+            /**
+             * Availability Status
+             * @default AVAILABLE
+             */
+            availability_status: string;
             /** Contact Email */
             contact_email: string;
             /** Location */
@@ -1752,6 +1811,16 @@ export interface components {
         };
         /** SiteSettingsUpdateIn */
         SiteSettingsUpdateIn: {
+            /**
+             * Availability Note
+             * @default
+             */
+            availability_note: string;
+            /**
+             * Availability Status
+             * @default AVAILABLE
+             */
+            availability_status: string;
             /**
              * Contact Email
              * @default
@@ -2448,6 +2517,28 @@ export interface operations {
             };
         };
     };
+    adminDraftCaseStudyFromProject: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CaseStudyAdminOut"];
+                };
+            };
+        };
+    };
     adminCreateMilestone: {
         parameters: {
             query?: never;
@@ -3000,6 +3091,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["NotificationOut"][];
+                };
+            };
+        };
+    };
+    markAllNotificationsRead: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MarkAllReadOut"];
                 };
             };
         };

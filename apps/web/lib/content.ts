@@ -13,6 +13,8 @@ const defaultSiteSettings: SiteSettingsOut = {
   whatsapp_url: "",
   location: "Taraba, Nigeria",
   prefer_whatsapp_on_contact: true,
+  availability_status: "AVAILABLE",
+  availability_note: "",
 };
 
 export async function getPublicSiteSettings(): Promise<SiteSettingsOut> {

@@ -7,15 +7,23 @@ import AboutSection from "@/components/sections/AboutSection";
 import JournalSection from "@/components/sections/JournalSection";
 
 import {
+  getPublicSiteSettings,
   getPublishedCaseStudies,
   getPublishedJournalEntries,
 } from "@/lib/content";
 import ContactFooter from "@/components/shared/ContactFooter";
 
+const availabilityCopy: Record<string, string> = {
+  AVAILABLE: "Available for new projects",
+  LIMITED: "Limited availability",
+  BOOKED: "Currently booked",
+};
+
 export default async function Home() {
-  const [caseStudies, journalList] = await Promise.all([
+  const [caseStudies, journalList, siteSettings] = await Promise.all([
     getPublishedCaseStudies(),
     getPublishedJournalEntries(),
+    getPublicSiteSettings(),
   ]);
 
   const projects = caseStudies.map((cs) => ({
@@ -68,7 +76,24 @@ export default async function Home() {
               aria-hidden="true"
               className="size-2 rounded-full bg-foreground"
             />
-            <span>Taraba, Nigeria 🇳🇬</span>
+            <span>{siteSettings.location || "Taraba, Nigeria"} 🇳🇬</span>
+          </div>
+          <div data-reveal className="flex items-center gap-2">
+            <div
+              aria-hidden="true"
+              className={`size-2 rounded-full ${
+                siteSettings.availability_status === "AVAILABLE"
+                  ? "bg-primary"
+                  : siteSettings.availability_status === "LIMITED"
+                    ? "bg-secondary"
+                    : "bg-muted-foreground"
+              }`}
+            />
+            <span>
+              {siteSettings.availability_note.trim() ||
+                availabilityCopy[siteSettings.availability_status] ||
+                "Available for new projects"}
+            </span>
           </div>
         </div>
         <h1
