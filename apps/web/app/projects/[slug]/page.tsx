@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Image from "next/image";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
@@ -5,6 +6,43 @@ import { Badge } from "@lerhem/ui";
 import MarkdownArticle from "@/components/shared/MarkdownArticle";
 import PageBreadcrumbs from "@/components/shared/PageBreadcrumbs";
 import { getPublishedCaseStudy } from "@/lib/content";
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ slug: string }>;
+}): Promise<Metadata> {
+  const { slug } = await params;
+  const project = await getPublishedCaseStudy(slug);
+  if (!project) {
+    return { title: "Project not found" };
+  }
+  const images = project.cover_image_url
+    ? [
+        {
+          url: project.cover_image_url,
+          alt: project.cover_image_alt || project.title,
+        },
+      ]
+    : undefined;
+
+  return {
+    title: project.title,
+    description: project.summary,
+    openGraph: {
+      title: project.title,
+      description: project.summary,
+      type: "article",
+      images,
+    },
+    twitter: {
+      card: images ? "summary_large_image" : "summary",
+      title: project.title,
+      description: project.summary,
+      images: images?.map((i) => i.url),
+    },
+  };
+}
 
 async function CaseStudyDetails({
   params,

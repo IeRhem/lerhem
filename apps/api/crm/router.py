@@ -1,16 +1,22 @@
 from uuid import UUID
+from django.conf import settings
 from django.shortcuts import get_object_or_404
+from django.utils.text import slugify
 from ninja import Router
 from ninja.errors import HttpError
 
+from accounts.models import MagicLinkInvite
 from config.auth import admin_auth, enforce_rate_limit
-from notifications.dispatcher import notify_admins
+from notifications.dispatcher import notify_admins, send_email_notification
 from notifications.models import NotificationCategory, NotificationSeverity
-from .models import ClientOrganization, Inquiry, InquiryStatus
+from projects.models import Project, ProjectStatus
+from .models import ClientOrganization, CurrencyChoice, Inquiry, InquiryStatus
 from .schemas import (
     ClientOrganizationCreateIn,
     ClientOrganizationOut,
     InquiryAdminOut,
+    InquiryConvertIn,
+    InquiryConvertOut,
     InquiryCreateIn,
     InquiryStatusUpdateIn,
     InquirySubmittedOut,
@@ -58,6 +64,89 @@ def submit_inquiry(request, payload: InquiryCreateIn):
         id=inquiry.id,
         status=inquiry.status,
         message="Thanks for reaching out — I'll get back to you within one business day.",
+    )
+
+
+def _unique_slug(model_cls, seed: str, fallback: str) -> str:
+    base = slugify(seed)[:150] or fallback
+    candidate = base
+    suffix = 2
+    while model_cls.objects.filter(slug=candidate).exists():
+        candidate = f"{base[:140]}-{suffix}"
+        suffix += 1
+    return candidate
+
+
+@admin_crm_router.post(
+    "/inquiries/{inquiry_id}/convert",
+    response={201: InquiryConvertOut},
+    operation_id="adminConvertInquiry",
+)
+def convert_inquiry_to_project(
+    request, inquiry_id: UUID, payload: InquiryConvertIn
+):
+    inquiry = get_object_or_404(Inquiry, id=inquiry_id)
+    org_name = (
+        payload.organization_name.strip()
+        or inquiry.company.strip()
+        or inquiry.name.strip()
+    )[:160]
+    currency = (
+        payload.currency
+        if payload.currency in CurrencyChoice.values
+        else CurrencyChoice.USD
+    )
+
+    org = ClientOrganization.objects.filter(name__iexact=org_name).first()
+    if org is None:
+        org = ClientOrganization.objects.create(
+            name=org_name,
+            slug=_unique_slug(ClientOrganization, org_name, "client"),
+            billing_email=inquiry.email,
+            currency=currency,
+        )
+
+    project_name = (
+        payload.project_name.strip() or f"{org.name} Build"
+    )[:180]
+    project = Project.objects.create(
+        organization=org,
+        name=project_name,
+        slug=_unique_slug(Project, project_name, "project"),
+        summary=inquiry.project_summary,
+        status=ProjectStatus.DISCOVERY,
+    )
+
+    invite_url: str | None = None
+    if payload.send_invite:
+        invite, raw_token = MagicLinkInvite.issue_invite(
+            email=inquiry.email,
+            full_name=inquiry.name,
+            organization=org,
+            created_by=request.auth,
+            ttl_hours=72,
+        )
+        invite_url = f"{settings.DASHBOARD_PUBLIC_URL}/login?magic={raw_token}"
+        send_email_notification(
+            to_email=invite.email,
+            subject="Your leRhem Client Portal Invitation",
+            body=(
+                f"Hi {invite.full_name or invite.email},\n\n"
+                f"Your client workspace for '{project.name}' is ready.\n"
+                f"Sign in to track milestones and deliverables (valid for 72 hours):\n{invite_url}\n"
+            ),
+        )
+
+    inquiry.status = InquiryStatus.CONVERTED
+    inquiry.save(update_fields=["status", "updated_at"])
+
+    return 201, InquiryConvertOut(
+        inquiry=InquiryAdminOut.from_orm(inquiry),
+        organization=ClientOrganizationOut.from_orm(org),
+        project_id=project.id,
+        project_slug=project.slug,
+        project_name=project.name,
+        invite_url=invite_url,
     )
 
 

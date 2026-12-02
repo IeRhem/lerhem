@@ -216,6 +216,17 @@ export function createApiClient(options: ApiClientOptions = {}) {
         method: "PATCH",
         body: JSON.stringify({ status }),
       }),
+    adminConvertInquiry: (
+      inquiryId: string,
+      payload: Schemas["InquiryConvertIn"],
+    ) =>
+      request<Schemas["InquiryConvertOut"]>(
+        `/api/v1/admin/inquiries/${inquiryId}/convert`,
+        {
+          method: "POST",
+          body: JSON.stringify(payload),
+        },
+      ),
     listClients: () => request<ClientOrganizationOut[]>("/api/v1/admin/clients"),
     createClient: (payload: ClientOrganizationCreateIn) =>
       request<ClientOrganizationOut>("/api/v1/admin/clients", {
@@ -254,6 +265,11 @@ export function createApiClient(options: ApiClientOptions = {}) {
       request<void>(`/api/v1/admin/case-studies/${id}`, {
         method: "DELETE",
       }),
+    adminSyncCaseStudyGithubReadme: (id: string) =>
+      request<CaseStudyAdminOut>(
+        `/api/v1/admin/case-studies/${id}/sync-github`,
+        { method: "POST" },
+      ),
     adminListJournalEntries: () =>
       request<JournalEntryAdminOut[]>("/api/v1/admin/journal"),
     adminCreateJournalEntry: (payload: JournalEntryWriteIn) =>
@@ -286,6 +302,18 @@ export function createApiClient(options: ApiClientOptions = {}) {
         method: "POST",
         body: JSON.stringify(payload),
       }),
+    adminUpdateProject: (
+      projectId: string,
+      payload: Schemas["ProjectUpdateIn"],
+    ) =>
+      request<AdminProjectOut>(`/api/v1/admin/projects/${projectId}`, {
+        method: "PATCH",
+        body: JSON.stringify(payload),
+      }),
+    adminDeleteProject: (projectId: string) =>
+      request<void>(`/api/v1/admin/projects/${projectId}`, {
+        method: "DELETE",
+      }),
     adminCreateMilestone: (projectId: string, payload: MilestoneCreateIn) =>
       request<MilestoneOut>(`/api/v1/admin/projects/${projectId}/milestones`, {
         method: "POST",
@@ -299,6 +327,10 @@ export function createApiClient(options: ApiClientOptions = {}) {
         method: "PATCH",
         body: JSON.stringify(payload),
       }),
+    adminDeleteMilestone: (milestoneId: string) =>
+      request<void>(`/api/v1/admin/milestones/${milestoneId}`, {
+        method: "DELETE",
+      }),
     adminCreateTask: (projectId: string, payload: TaskCreateIn) =>
       request<AdminTaskOut>(`/api/v1/admin/projects/${projectId}/tasks`, {
         method: "POST",
@@ -308,6 +340,10 @@ export function createApiClient(options: ApiClientOptions = {}) {
       request<AdminTaskOut>(`/api/v1/admin/tasks/${taskId}`, {
         method: "PATCH",
         body: JSON.stringify(payload),
+      }),
+    adminDeleteTask: (taskId: string) =>
+      request<void>(`/api/v1/admin/tasks/${taskId}`, {
+        method: "DELETE",
       }),
 
     // Client Portal

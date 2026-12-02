@@ -10,6 +10,9 @@ class MilestoneCreateIn(Schema):
     order: int = 0
     status: str = "PENDING"
     due_date: date | None = None
+    invoice_amount: float | None = Field(default=None, ge=0)
+    invoice_status: str = "NONE"
+    payment_url: str = ""
 
 
 class MilestoneUpdateIn(Schema):
@@ -18,6 +21,9 @@ class MilestoneUpdateIn(Schema):
     order: int | None = None
     status: str | None = None
     due_date: date | None = None
+    invoice_amount: float | None = Field(default=None, ge=0)
+    invoice_status: str | None = None
+    payment_url: str | None = None
 
 
 class MilestoneOut(Schema):
@@ -28,6 +34,9 @@ class MilestoneOut(Schema):
     status: str
     due_date: date | None
     completed_at: datetime | None
+    invoice_amount: float | None
+    invoice_status: str
+    payment_url: str
 
 
 class TaskCommentCreateIn(Schema):
@@ -116,6 +125,7 @@ class AdminProjectOut(Schema):
     id: UUID
     organization_id: UUID
     organization_name: str
+    organization_currency: str = "USD"
     name: str
     slug: str
     summary: str
@@ -133,6 +143,7 @@ class AdminProjectOut(Schema):
 class PortalProjectOut(Schema):
     id: UUID
     organization_name: str
+    organization_currency: str = "USD"
     name: str
     slug: str
     summary: str

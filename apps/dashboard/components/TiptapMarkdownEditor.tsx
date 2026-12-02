@@ -1,8 +1,9 @@
 "use client";
 
-import { useId, useMemo, useState, type ReactNode } from "react";
+import { useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { EditorContent, useEditor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
+import Image from "@tiptap/extension-image";
 import Placeholder from "@tiptap/extension-placeholder";
 import { Markdown } from "@tiptap/markdown";
 import {
@@ -19,6 +20,7 @@ import {
   IconListNumbers,
   IconMarkdown,
   IconPencil,
+  IconPhoto,
   IconSeparatorHorizontal,
   IconSourceCode,
   IconStrikethrough,
@@ -26,6 +28,13 @@ import {
 } from "@tabler/icons-react";
 
 type EditorMode = "rich" | "markdown";
+const ALLOWED_IMAGE_MIME = new Set([
+  "image/png",
+  "image/jpeg",
+  "image/webp",
+  "image/gif",
+]);
+const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
 
 function isAllowedLinkHref(raw: string): boolean {
   const trimmed = raw.trim();
@@ -86,7 +95,8 @@ export interface TiptapMarkdownEditorProps {
 
 /**
  * Accessible Tiptap v3 Markdown editor that parses and serializes Markdown
- * cleanly via `@tiptap/markdown` and exposes a hidden `<input>` for Next.js Server Actions.
+ * cleanly via `@tiptap/markdown`, supports inline R2 image uploads, and exposes
+ * a hidden `<input>` for Next.js Server Actions.
  */
 export default function TiptapMarkdownEditor({
   name,
@@ -102,12 +112,15 @@ export default function TiptapMarkdownEditor({
   const rawId = `${baseId}-raw`;
   const linkInputId = `${baseId}-link-url`;
   const hintId = `${baseId}-hint`;
+  const imageInputRef = useRef<HTMLInputElement>(null);
 
   const [markdown, setMarkdown] = useState(initialMarkdown);
   const [mode, setMode] = useState<EditorMode>("rich");
   const [linkBarOpen, setLinkBarOpen] = useState(false);
   const [linkUrl, setLinkUrl] = useState("");
   const [linkError, setLinkError] = useState("");
+  const [imageUploading, setImageUploading] = useState(false);
+  const [imageError, setImageError] = useState("");
   const [, setSelectionTick] = useState(0);
 
   const editor = useEditor({
@@ -118,6 +131,9 @@ export default function TiptapMarkdownEditor({
           openOnClick: false,
           autolink: true,
         },
+      }),
+      Image.configure({
+        inline: false,
       }),
       Markdown,
       Placeholder.configure({
@@ -202,6 +218,48 @@ export default function TiptapMarkdownEditor({
     setLinkError("");
   }
 
+  async function uploadInlineImage(file: File) {
+    setImageError("");
+    if (file.type && !ALLOWED_IMAGE_MIME.has(file.type)) {
+      setImageError("Upload a valid PNG, JPG, WEBP, or GIF image.");
+      return;
+    }
+    if (file.size > MAX_UPLOAD_BYTES) {
+      setImageError("Inline image must be 5 MB or smaller.");
+      return;
+    }
+
+    setImageUploading(true);
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+      const res = await fetch("/api/media/upload", {
+        method: "POST",
+        body: formData,
+      });
+      const data = (await res.json().catch(() => ({}))) as {
+        url?: string;
+        detail?: string;
+      };
+      if (!res.ok || !data.url) {
+        setImageError(data.detail || "Failed to upload inline image.");
+        return;
+      }
+
+      const alt = file.name.replace(/\.[^/.]+$/, "").replace(/[-_]+/g, " ");
+      if (mode === "rich" && editor) {
+        editor.chain().focus().setImage({ src: data.url, alt }).run();
+        setMarkdown(editor.getMarkdown());
+      } else {
+        setMarkdown((prev) => `${prev.trimEnd()}\n\n![${alt}](${data.url})\n`);
+      }
+    } catch {
+      setImageError("Network error while uploading inline image.");
+    } finally {
+      setImageUploading(false);
+    }
+  }
+
   const richDisabled = mode !== "rich" || !editor;
 
   return (
@@ -251,6 +309,18 @@ export default function TiptapMarkdownEditor({
       </div>
 
       <input type="hidden" name={name} value={markdown} />
+      <input
+        ref={imageInputRef}
+        type="file"
+        accept="image/png,image/jpeg,image/webp,image/gif"
+        onChange={(e) => {
+          const file = e.currentTarget.files?.[0];
+          e.currentTarget.value = "";
+          if (file) void uploadInlineImage(file);
+        }}
+        className="visually-hidden"
+        aria-label="Insert image from computer"
+      />
 
       <div className="overflow-hidden rounded-xl border border-input bg-background focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ring">
         {/* Toolbar */}
@@ -378,6 +448,17 @@ export default function TiptapMarkdownEditor({
           >
             <IconUnlink size={16} stroke={1.75} aria-hidden="true" />
           </ToolbarButton>
+          <ToolbarButton
+            label={
+              imageUploading
+                ? "Uploading inline image…"
+                : "Insert image from PC (R2)"
+            }
+            disabled={imageUploading}
+            onClick={() => imageInputRef.current?.click()}
+          >
+            <IconPhoto size={16} stroke={1.75} aria-hidden="true" />
+          </ToolbarButton>
 
           <ToolbarDivider />
 
@@ -454,6 +535,15 @@ export default function TiptapMarkdownEditor({
           </div>
         )}
 
+        {imageError && (
+          <p
+            role="alert"
+            className="border-b border-destructive/25 bg-destructive/10 px-3 py-2 text-xs font-medium text-destructive"
+          >
+            {imageError}
+          </p>
+        )}
+
         {/* Editor Surface */}
         {mode === "rich" ? (
           <div className="tiptap-editor max-h-[26rem] overflow-y-auto">
@@ -487,9 +577,11 @@ export default function TiptapMarkdownEditor({
         {/* Footer stats */}
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border bg-muted/20 px-3 py-1.5 text-[11px] text-muted-foreground">
           <span>
-            {mode === "rich"
-              ? "Rich text synced to Markdown"
-              : "Editing raw Markdown source"}
+            {imageUploading
+              ? "Uploading inline image to R2…"
+              : mode === "rich"
+                ? "Rich text synced to Markdown"
+                : "Editing raw Markdown source"}
           </span>
           <span className="tabular-nums">
             {stats.words} {stats.words === 1 ? "word" : "words"} · ~

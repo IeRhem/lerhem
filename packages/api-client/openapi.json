@@ -83,6 +83,11 @@
             "title": "Name",
             "type": "string"
           },
+          "organization_currency": {
+            "default": "USD",
+            "title": "Organization Currency",
+            "type": "string"
+          },
           "organization_id": {
             "format": "uuid",
             "title": "Organization Id",
@@ -1001,6 +1006,77 @@
         "title": "InquiryAdminOut",
         "type": "object"
       },
+      "InquiryConvertIn": {
+        "properties": {
+          "currency": {
+            "default": "USD",
+            "title": "Currency",
+            "type": "string"
+          },
+          "organization_name": {
+            "default": "",
+            "maxLength": 160,
+            "title": "Organization Name",
+            "type": "string"
+          },
+          "project_name": {
+            "default": "",
+            "maxLength": 180,
+            "title": "Project Name",
+            "type": "string"
+          },
+          "send_invite": {
+            "default": true,
+            "title": "Send Invite",
+            "type": "boolean"
+          }
+        },
+        "title": "InquiryConvertIn",
+        "type": "object"
+      },
+      "InquiryConvertOut": {
+        "properties": {
+          "inquiry": {
+            "$ref": "#/components/schemas/InquiryAdminOut"
+          },
+          "invite_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Invite Url"
+          },
+          "organization": {
+            "$ref": "#/components/schemas/ClientOrganizationOut"
+          },
+          "project_id": {
+            "format": "uuid",
+            "title": "Project Id",
+            "type": "string"
+          },
+          "project_name": {
+            "title": "Project Name",
+            "type": "string"
+          },
+          "project_slug": {
+            "title": "Project Slug",
+            "type": "string"
+          }
+        },
+        "required": [
+          "inquiry",
+          "organization",
+          "project_id",
+          "project_slug",
+          "project_name"
+        ],
+        "title": "InquiryConvertOut",
+        "type": "object"
+      },
       "InquiryCreateIn": {
         "properties": {
           "budget_range": {
@@ -1651,10 +1727,32 @@
             ],
             "title": "Due Date"
           },
+          "invoice_amount": {
+            "anyOf": [
+              {
+                "minimum": 0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Invoice Amount"
+          },
+          "invoice_status": {
+            "default": "NONE",
+            "title": "Invoice Status",
+            "type": "string"
+          },
           "order": {
             "default": 0,
             "title": "Order",
             "type": "integer"
+          },
+          "payment_url": {
+            "default": "",
+            "title": "Payment Url",
+            "type": "string"
           },
           "status": {
             "default": "PENDING",
@@ -1709,9 +1807,28 @@
             "title": "Id",
             "type": "string"
           },
+          "invoice_amount": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Invoice Amount"
+          },
+          "invoice_status": {
+            "title": "Invoice Status",
+            "type": "string"
+          },
           "order": {
             "title": "Order",
             "type": "integer"
+          },
+          "payment_url": {
+            "title": "Payment Url",
+            "type": "string"
           },
           "status": {
             "title": "Status",
@@ -1729,7 +1846,10 @@
           "order",
           "status",
           "due_date",
-          "completed_at"
+          "completed_at",
+          "invoice_amount",
+          "invoice_status",
+          "payment_url"
         ],
         "title": "MilestoneOut",
         "type": "object"
@@ -1759,6 +1879,29 @@
             ],
             "title": "Due Date"
           },
+          "invoice_amount": {
+            "anyOf": [
+              {
+                "minimum": 0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Invoice Amount"
+          },
+          "invoice_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Invoice Status"
+          },
           "order": {
             "anyOf": [
               {
@@ -1769,6 +1912,17 @@
               }
             ],
             "title": "Order"
+          },
+          "payment_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Payment Url"
           },
           "status": {
             "anyOf": [
@@ -1890,6 +2044,11 @@
           },
           "name": {
             "title": "Name",
+            "type": "string"
+          },
+          "organization_currency": {
+            "default": "USD",
+            "title": "Organization Currency",
             "type": "string"
           },
           "organization_name": {
@@ -2836,6 +2995,44 @@
         ]
       }
     },
+    "/api/v1/admin/case-studies/{case_study_id}/sync-github": {
+      "post": {
+        "operationId": "adminSyncCaseStudyGithubReadme",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "case_study_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Case Study Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CaseStudyAdminOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "AdminJWTAuth": []
+          }
+        ],
+        "summary": "Admin Sync Case Study Github Readme",
+        "tags": [
+          "Admin Content"
+        ]
+      }
+    },
     "/api/v1/admin/clients": {
       "get": {
         "operationId": "adminListClients",
@@ -3014,6 +3211,54 @@
           }
         ],
         "summary": "Update Inquiry Status",
+        "tags": [
+          "Admin CRM"
+        ]
+      }
+    },
+    "/api/v1/admin/inquiries/{inquiry_id}/convert": {
+      "post": {
+        "operationId": "adminConvertInquiry",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "inquiry_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Inquiry Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InquiryConvertIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InquiryConvertOut"
+                }
+              }
+            },
+            "description": "Created"
+          }
+        },
+        "security": [
+          {
+            "AdminJWTAuth": []
+          }
+        ],
+        "summary": "Convert Inquiry To Project",
         "tags": [
           "Admin CRM"
         ]
@@ -3211,6 +3456,35 @@
       }
     },
     "/api/v1/admin/milestones/{milestone_id}": {
+      "delete": {
+        "operationId": "adminDeleteMilestone",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "milestone_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Milestone Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "security": [
+          {
+            "AdminJWTAuth": []
+          }
+        ],
+        "summary": "Admin Delete Milestone",
+        "tags": [
+          "Admin Projects"
+        ]
+      },
       "patch": {
         "operationId": "adminUpdateMilestone",
         "parameters": [
@@ -3352,6 +3626,35 @@
       }
     },
     "/api/v1/admin/projects/{project_id}": {
+      "delete": {
+        "operationId": "adminDeleteProject",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "security": [
+          {
+            "AdminJWTAuth": []
+          }
+        ],
+        "summary": "Admin Delete Project",
+        "tags": [
+          "Admin Projects"
+        ]
+      },
       "patch": {
         "operationId": "adminUpdateProject",
         "parameters": [
@@ -3558,6 +3861,35 @@
       }
     },
     "/api/v1/admin/tasks/{task_id}": {
+      "delete": {
+        "operationId": "adminDeleteTask",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "task_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Task Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "security": [
+          {
+            "AdminJWTAuth": []
+          }
+        ],
+        "summary": "Admin Delete Task",
+        "tags": [
+          "Admin Projects"
+        ]
+      },
       "patch": {
         "operationId": "adminUpdateTask",
         "parameters": [

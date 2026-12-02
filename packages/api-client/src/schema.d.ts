@@ -57,6 +57,23 @@ export interface paths {
         patch: operations["adminUpdateCaseStudy"];
         trace?: never;
     };
+    "/api/v1/admin/case-studies/{case_study_id}/sync-github": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Admin Sync Case Study Github Readme */
+        post: operations["adminSyncCaseStudyGithubReadme"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/clients": {
         parameters: {
             query?: never;
@@ -126,6 +143,23 @@ export interface paths {
         patch: operations["adminUpdateInquiryStatus"];
         trace?: never;
     };
+    "/api/v1/admin/inquiries/{inquiry_id}/convert": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Convert Inquiry To Project */
+        post: operations["adminConvertInquiry"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/journal": {
         parameters: {
             query?: never;
@@ -189,7 +223,8 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        delete?: never;
+        /** Admin Delete Milestone */
+        delete: operations["adminDeleteMilestone"];
         options?: never;
         head?: never;
         /** Admin Update Milestone */
@@ -241,7 +276,8 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        delete?: never;
+        /** Admin Delete Project */
+        delete: operations["adminDeleteProject"];
         options?: never;
         head?: never;
         /** Admin Update Project */
@@ -310,7 +346,8 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        delete?: never;
+        /** Admin Delete Task */
+        delete: operations["adminDeleteTask"];
         options?: never;
         head?: never;
         /** Admin Update Task */
@@ -738,6 +775,11 @@ export interface components {
             /** Name */
             name: string;
             /**
+             * Organization Currency
+             * @default USD
+             */
+            organization_currency: string;
+            /**
              * Organization Id
              * Format: uuid
              */
@@ -1102,6 +1144,45 @@ export interface components {
             /** Timeline */
             timeline: string;
         };
+        /** InquiryConvertIn */
+        InquiryConvertIn: {
+            /**
+             * Currency
+             * @default USD
+             */
+            currency: string;
+            /**
+             * Organization Name
+             * @default
+             */
+            organization_name: string;
+            /**
+             * Project Name
+             * @default
+             */
+            project_name: string;
+            /**
+             * Send Invite
+             * @default true
+             */
+            send_invite: boolean;
+        };
+        /** InquiryConvertOut */
+        InquiryConvertOut: {
+            inquiry: components["schemas"]["InquiryAdminOut"];
+            /** Invite Url */
+            invite_url?: string | null;
+            organization: components["schemas"]["ClientOrganizationOut"];
+            /**
+             * Project Id
+             * Format: uuid
+             */
+            project_id: string;
+            /** Project Name */
+            project_name: string;
+            /** Project Slug */
+            project_slug: string;
+        };
         /** InquiryCreateIn */
         InquiryCreateIn: {
             /**
@@ -1374,11 +1455,23 @@ export interface components {
             description: string;
             /** Due Date */
             due_date?: string | null;
+            /** Invoice Amount */
+            invoice_amount?: number | null;
+            /**
+             * Invoice Status
+             * @default NONE
+             */
+            invoice_status: string;
             /**
              * Order
              * @default 0
              */
             order: number;
+            /**
+             * Payment Url
+             * @default
+             */
+            payment_url: string;
             /**
              * Status
              * @default PENDING
@@ -1400,8 +1493,14 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /** Invoice Amount */
+            invoice_amount: number | null;
+            /** Invoice Status */
+            invoice_status: string;
             /** Order */
             order: number;
+            /** Payment Url */
+            payment_url: string;
             /** Status */
             status: string;
             /** Title */
@@ -1413,8 +1512,14 @@ export interface components {
             description?: string | null;
             /** Due Date */
             due_date?: string | null;
+            /** Invoice Amount */
+            invoice_amount?: number | null;
+            /** Invoice Status */
+            invoice_status?: string | null;
             /** Order */
             order?: number | null;
+            /** Payment Url */
+            payment_url?: string | null;
             /** Status */
             status?: string | null;
             /** Title */
@@ -1468,6 +1573,11 @@ export interface components {
             milestones: components["schemas"]["MilestoneOut"][];
             /** Name */
             name: string;
+            /**
+             * Organization Currency
+             * @default USD
+             */
+            organization_currency: string;
             /** Organization Name */
             organization_name: string;
             /** Production Url */
@@ -1902,6 +2012,28 @@ export interface operations {
             };
         };
     };
+    adminSyncCaseStudyGithubReadme: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                case_study_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CaseStudyAdminOut"];
+                };
+            };
+        };
+    };
     adminListClients: {
         parameters: {
             query?: never;
@@ -2010,6 +2142,32 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["InquiryAdminOut"];
+                };
+            };
+        };
+    };
+    adminConvertInquiry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                inquiry_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InquiryConvertIn"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InquiryConvertOut"];
                 };
             };
         };
@@ -2134,6 +2292,26 @@ export interface operations {
             };
         };
     };
+    adminDeleteMilestone: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                milestone_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     adminUpdateMilestone: {
         parameters: {
             query?: never;
@@ -2221,6 +2399,26 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["AdminProjectOut"];
                 };
+            };
+        };
+    };
+    adminDeleteProject: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -2343,6 +2541,26 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["SiteSettingsOut"];
                 };
+            };
+        };
+    };
+    adminDeleteTask: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

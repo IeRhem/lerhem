@@ -1,6 +1,7 @@
 "use client";
 
-import { useId, useMemo, useState } from "react";
+import { useActionState, useId, useMemo, useState } from "react";
+import Link from "next/link";
 import {
   IconArrowUpRight,
   IconBrandWhatsapp,
@@ -8,6 +9,7 @@ import {
   IconCheck,
   IconCircleCheck,
   IconClock,
+  IconCopy,
   IconFilterOff,
   IconInbox,
   IconMail,
@@ -17,8 +19,12 @@ import {
   IconX,
 } from "@tabler/icons-react";
 import type { InquiryAdminOut } from "@lerhem/api-client";
-import { ResponsiveTable } from "@lerhem/ui";
-import { updateInquiryStatusAction } from "@/app/actions/admin";
+import { Button, Input, ModalDialog, ResponsiveTable } from "@lerhem/ui";
+import {
+  convertInquiryAction,
+  updateInquiryStatusAction,
+  type ConvertInquiryActionResult,
+} from "@/app/actions/admin";
 import { StatusBadge } from "@/components/StatusBadge";
 import SubmitButton from "@/components/SubmitButton";
 import { formatStatusLabel } from "@/lib/formatters";
@@ -32,6 +38,168 @@ const statuses = [
 ] as const;
 
 type StatusFilter = "ALL" | (typeof statuses)[number];
+const currencies = ["USD", "NGN", "EUR", "GBP", "USDC"] as const;
+const initialConvertState: ConvertInquiryActionResult = { ok: false };
+
+function ConvertInquiryForm({
+  inquiry,
+  onClose,
+}: {
+  inquiry: InquiryAdminOut;
+  onClose: () => void;
+}) {
+  const defaultOrg = inquiry.company.trim() || inquiry.name.trim();
+  const [orgName, setOrgName] = useState(defaultOrg);
+  const [projectName, setProjectName] = useState(`${defaultOrg} Portal`);
+  const [currency, setCurrency] = useState("USD");
+  const [sendInvite, setSendInvite] = useState(true);
+  const [copied, setCopied] = useState(false);
+
+  const [state, action, pending] = useActionState(
+    convertInquiryAction,
+    initialConvertState,
+  );
+
+  async function copyInvite(url: string) {
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      setCopied(false);
+    }
+  }
+
+  return (
+    <form action={action} className="space-y-4">
+      <input type="hidden" name="inquiry_id" value={inquiry.id} />
+
+      {state.message && (
+        <div
+          role={state.ok ? "status" : "alert"}
+          aria-live="polite"
+          className={`space-y-2 rounded-xl border p-3.5 text-sm ${
+            state.ok
+              ? "border-secondary/30 bg-secondary/10 text-foreground"
+              : "border-destructive/30 bg-destructive/10 text-destructive"
+          }`}
+        >
+          <p className="font-medium">{state.message}</p>
+          {state.inviteUrl && (
+            <div className="space-y-2">
+              <p className="break-all font-mono text-xs text-secondary">
+                {state.inviteUrl}
+              </p>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => void copyInvite(state.inviteUrl!)}
+              >
+                {copied ? (
+                  <>
+                    <IconCheck size={14} stroke={2} aria-hidden="true" />
+                    <span>Copied!</span>
+                  </>
+                ) : (
+                  <>
+                    <IconCopy size={14} stroke={1.75} aria-hidden="true" />
+                    <span>Copy Magic Link</span>
+                  </>
+                )}
+              </Button>
+            </div>
+          )}
+          {state.ok && (
+            <div>
+              <Link
+                href="/projects"
+                className="inline-flex items-center gap-1 text-xs font-semibold text-secondary hover:underline"
+              >
+                <span>Open Projects Manager</span>
+                <IconArrowUpRight size={13} stroke={2} aria-hidden="true" />
+              </Link>
+            </div>
+          )}
+        </div>
+      )}
+
+      <Input
+        name="organization_name"
+        label="Client organization name"
+        required
+        value={orgName}
+        onChange={(e) => setOrgName(e.currentTarget.value)}
+      />
+
+      <Input
+        name="project_name"
+        label="Initial project name"
+        required
+        value={projectName}
+        onChange={(e) => setProjectName(e.currentTarget.value)}
+      />
+
+      <fieldset className="space-y-2">
+        <legend className="text-sm font-medium text-foreground">
+          Billing currency
+        </legend>
+        <div className="flex flex-wrap gap-3">
+          {currencies.map((cur) => (
+            <label
+              key={cur}
+              className="inline-flex cursor-pointer items-center gap-1.5 text-sm"
+            >
+              <input
+                type="radio"
+                name="currency"
+                value={cur}
+                checked={currency === cur}
+                onChange={() => setCurrency(cur)}
+                className="size-4 accent-secondary"
+              />
+              <span>{cur}</span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
+
+      <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-border bg-muted/30 p-3 text-sm">
+        <input
+          type="checkbox"
+          name="send_invite"
+          checked={sendInvite}
+          onChange={(e) => setSendInvite(e.currentTarget.checked)}
+          className="mt-0.5 size-4 accent-secondary"
+        />
+        <span>
+          <strong className="block font-medium text-foreground">
+            Generate &amp; email Client Portal Magic Link
+          </strong>
+          <span className="text-xs text-muted-foreground">
+            Sends a 72-hour portal invitation to {inquiry.email}.
+          </span>
+        </span>
+      </label>
+
+      <div className="flex justify-end gap-3 pt-2">
+        <Button type="button" variant="ghost" onClick={onClose}>
+          Close
+        </Button>
+        <Button type="submit" variant="primary" disabled={pending || state.ok}>
+          <IconSparkles size={15} stroke={1.75} aria-hidden="true" />
+          <span>
+            {pending
+              ? "Converting…"
+              : state.ok
+                ? "Converted"
+                : "Create Client & Project"}
+          </span>
+        </Button>
+      </div>
+    </form>
+  );
+}
 
 export default function InquiriesClient({
   inquiries,
@@ -41,6 +209,9 @@ export default function InquiriesClient({
   const searchId = useId();
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("ALL");
   const [query, setQuery] = useState("");
+  const [convertTarget, setConvertTarget] = useState<InquiryAdminOut | null>(
+    null,
+  );
 
   const counts = useMemo(() => {
     const map: Record<StatusFilter, number> = {
@@ -327,44 +498,79 @@ export default function InquiriesClient({
                 <StatusBadge status={lead.status} />
               </td>
               <td data-label="Update" className="px-4 py-4">
-                <form
-                  action={updateInquiryStatusAction}
-                  className="flex flex-wrap items-center gap-2"
-                >
-                  <input type="hidden" name="inquiry_id" value={lead.id} />
-                  <label
-                    htmlFor={`status-${lead.id}`}
-                    className="visually-hidden"
+                <div className="flex flex-wrap items-center gap-2">
+                  <form
+                    action={updateInquiryStatusAction}
+                    className="flex flex-wrap items-center gap-2"
                   >
-                    Status for {lead.name}
-                  </label>
-                  <select
-                    id={`status-${lead.id}`}
-                    name="status"
-                    defaultValue={lead.status}
-                    className="min-h-10 rounded-lg border border-input bg-background px-2.5 py-1.5 text-xs text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-                  >
-                    {statuses.map((st) => (
-                      <option key={st} value={st}>
-                        {formatStatusLabel(st)}
-                      </option>
-                    ))}
-                  </select>
-                  <SubmitButton
-                    variant="outline"
-                    size="sm"
-                    pendingLabel="Saving…"
-                    aria-label={`Save status for ${lead.name}`}
-                  >
-                    <IconCheck size={14} stroke={2} aria-hidden="true" />
-                    <span>Save</span>
-                  </SubmitButton>
-                </form>
+                    <input type="hidden" name="inquiry_id" value={lead.id} />
+                    <label
+                      htmlFor={`status-${lead.id}`}
+                      className="visually-hidden"
+                    >
+                      Status for {lead.name}
+                    </label>
+                    <select
+                      id={`status-${lead.id}`}
+                      name="status"
+                      defaultValue={lead.status}
+                      className="min-h-10 rounded-lg border border-input bg-background px-2.5 py-1.5 text-xs text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                    >
+                      {statuses.map((st) => (
+                        <option key={st} value={st}>
+                          {formatStatusLabel(st)}
+                        </option>
+                      ))}
+                    </select>
+                    <SubmitButton
+                      variant="outline"
+                      size="sm"
+                      pendingLabel="Saving…"
+                      aria-label={`Save status for ${lead.name}`}
+                    >
+                      <IconCheck size={14} stroke={2} aria-hidden="true" />
+                      <span>Save</span>
+                    </SubmitButton>
+                  </form>
+
+                  {lead.status !== "CONVERTED" && (
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => setConvertTarget(lead)}
+                      aria-label={`Convert ${lead.name}'s inquiry to client project`}
+                    >
+                      <IconSparkles size={14} stroke={1.75} aria-hidden="true" />
+                      <span>Convert</span>
+                    </Button>
+                  )}
+                </div>
               </td>
             </tr>
           ))}
         </ResponsiveTable>
       )}
+
+      <ModalDialog
+        open={convertTarget !== null}
+        onClose={() => setConvertTarget(null)}
+        lightDismiss={false}
+        title={
+          convertTarget
+            ? `Convert ${convertTarget.name} to Client`
+            : "Convert Inquiry"
+        }
+        description="Creates the client organization, seeds the project in Discovery, and optionally issues a Magic Link."
+      >
+        {convertTarget && (
+          <ConvertInquiryForm
+            key={convertTarget.id}
+            inquiry={convertTarget}
+            onClose={() => setConvertTarget(null)}
+          />
+        )}
+      </ModalDialog>
     </div>
   );
 }

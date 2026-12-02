@@ -1,11 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import {
   IconArrowRight,
   IconBrandGithub,
   IconBriefcase,
   IconBuilding,
+  IconCalendar,
   IconCheck,
   IconCircleCheck,
   IconCircleDashed,
@@ -13,22 +14,40 @@ import {
   IconEye,
   IconEyeOff,
   IconLock,
+  IconMessage,
+  IconPencil,
   IconPlus,
   IconProgress,
+  IconReceipt,
   IconRefresh,
+  IconSend,
+  IconTrash,
+  IconWorld,
   IconX,
 } from "@tabler/icons-react";
-import type { AdminProjectOut } from "@lerhem/api-client";
+import type {
+  AdminProjectOut,
+  AdminTaskOut,
+  MilestoneOut,
+} from "@lerhem/api-client";
 import { Input } from "@lerhem/ui";
 import {
+  createAdminTaskCommentAction,
   createMilestoneAction,
   createTaskAction,
   cycleMilestoneStatusAction,
+  deleteMilestoneAction,
+  deleteTaskAction,
   updateTaskQuickAction,
 } from "@/app/actions/admin";
-import { StatusBadge } from "@/components/StatusBadge";
+import { StatusBadge, type StatusTone } from "@/components/StatusBadge";
 import SubmitButton from "@/components/SubmitButton";
 import { formatStatusLabel } from "@/lib/formatters";
+import {
+  MilestoneEditDialog,
+  ProjectEditDialog,
+  TaskEditDialog,
+} from "./ProjectEditModals";
 
 const nextMilestoneStatus: Record<string, string> = {
   PENDING: "IN_PROGRESS",
@@ -68,9 +87,59 @@ function renderMilestoneIcon(status: string) {
   }
 }
 
+function invoiceTone(status: string): StatusTone {
+  switch (status) {
+    case "PAID":
+      return "primary";
+    case "SENT":
+      return "secondary";
+    default:
+      return "neutral";
+  }
+}
+
+function priorityTone(priority: string): StatusTone {
+  switch (priority) {
+    case "URGENT":
+      return "destructive";
+    case "HIGH":
+      return "secondary";
+    default:
+      return "neutral";
+  }
+}
+
+function formatMoney(amount: number | null | undefined, currency: string) {
+  if (amount === null || amount === undefined) return "";
+  try {
+    return new Intl.NumberFormat("en-US", {
+      style: "currency",
+      currency,
+      maximumFractionDigits: 2,
+    }).format(amount);
+  } catch {
+    return `${currency} ${amount.toFixed(2)}`;
+  }
+}
+
 export default function ProjectCard({ project }: { project: AdminProjectOut }) {
   const [showTaskForm, setShowTaskForm] = useState(project.tasks.length === 0);
+  const [projectEditOpen, setProjectEditOpen] = useState(false);
+  const [editingMilestone, setEditingMilestone] =
+    useState<MilestoneOut | null>(null);
+  const [editingTask, setEditingTask] = useState<AdminTaskOut | null>(null);
+  const [openComments, setOpenComments] = useState<Record<string, boolean>>({});
+
   const progress = Math.max(0, Math.min(100, project.progress_percent));
+  const currency = project.organization_currency || "USD";
+
+  const milestoneTitleById = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const ms of project.milestones) {
+      map.set(ms.id, ms.title);
+    }
+    return map;
+  }, [project.milestones]);
 
   return (
     <section
@@ -78,7 +147,7 @@ export default function ProjectCard({ project }: { project: AdminProjectOut }) {
       className="overflow-hidden rounded-2xl border border-border bg-card shadow-xs"
     >
       {/* Project Header Band */}
-      <div className="flex flex-col gap-4 border-b border-border bg-muted/25 px-6 py-5 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-4 border-b border-border bg-muted/25 px-6 py-5 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
             <StatusBadge
@@ -88,6 +157,14 @@ export default function ProjectCard({ project }: { project: AdminProjectOut }) {
               {project.organization_name}
             </StatusBadge>
             <StatusBadge status={project.status} />
+            {project.target_launch_date && (
+              <StatusBadge
+                tone="outline"
+                icon={<IconCalendar size={13} stroke={1.75} aria-hidden="true" />}
+              >
+                Target: {project.target_launch_date}
+              </StatusBadge>
+            )}
             {project.repo_full_name && (
               <a
                 href={`https://github.com/${project.repo_full_name}`}
@@ -110,10 +187,45 @@ export default function ProjectCard({ project }: { project: AdminProjectOut }) {
                 />
               </a>
             )}
+            {project.staging_url && (
+              <a
+                href={project.staging_url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 rounded-md border border-border bg-background px-2.5 py-1 text-xs font-medium text-secondary hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              >
+                <IconWorld size={13} stroke={1.75} aria-hidden="true" />
+                <span>Staging</span>
+              </a>
+            )}
+            {project.production_url && (
+              <a
+                href={project.production_url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 rounded-md border border-border bg-background px-2.5 py-1 text-xs font-medium text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              >
+                <IconExternalLink size={13} stroke={1.75} aria-hidden="true" />
+                <span>Production</span>
+              </a>
+            )}
           </div>
-          <h2 className="mt-2.5 font-heading text-2xl font-bold text-foreground break-words">
-            {project.name}
-          </h2>
+
+          <div className="mt-2.5 flex flex-wrap items-center gap-3">
+            <h2 className="font-heading text-2xl font-bold text-foreground break-words">
+              {project.name}
+            </h2>
+            <button
+              type="button"
+              onClick={() => setProjectEditOpen(true)}
+              aria-label={`Edit project "${project.name}"`}
+              className="inline-flex items-center gap-1 rounded-lg border border-border bg-background px-2.5 py-1 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            >
+              <IconPencil size={13} stroke={1.75} aria-hidden="true" />
+              <span>Edit</span>
+            </button>
+          </div>
+
           {project.summary && (
             <p className="mt-1 max-w-prose text-sm text-muted-foreground break-words">
               {project.summary}
@@ -148,7 +260,7 @@ export default function ProjectCard({ project }: { project: AdminProjectOut }) {
 
       {/* Split Workspace Body: Milestones | Tasks */}
       <div className="grid grid-cols-1 divide-y divide-border xl:grid-cols-2 xl:divide-x xl:divide-y-0">
-        {/* Start Pane: Milestones */}
+        {/* Start Pane: Milestones & Billing */}
         <div className="min-w-0 space-y-4 p-6">
           <div className="flex items-center gap-2">
             <IconBriefcase
@@ -171,45 +283,136 @@ export default function ProjectCard({ project }: { project: AdminProjectOut }) {
               {project.milestones.map((ms) => {
                 const nextStatus =
                   nextMilestoneStatus[ms.status] ?? "IN_PROGRESS";
+                const formattedAmount = formatMoney(
+                  ms.invoice_amount,
+                  currency,
+                );
+                const showInvoice =
+                  ms.invoice_status !== "NONE" || Boolean(formattedAmount);
+
                 return (
                   <li
                     key={ms.id}
-                    className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-1 last:pb-1"
+                    className="flex flex-wrap items-start justify-between gap-3 py-3.5 first:pt-1 last:pb-1"
                   >
                     <div className="flex min-w-0 flex-1 items-start gap-2.5">
                       <span className="mt-0.5">
                         {renderMilestoneIcon(ms.status)}
                       </span>
-                      <div className="min-w-0 flex-1">
+                      <div className="min-w-0 flex-1 space-y-1">
                         <p className="text-sm font-medium text-foreground break-words">
                           {ms.title}
                         </p>
-                        <p className="text-xs text-muted-foreground">
-                          {formatStatusLabel(ms.status)}
-                        </p>
+                        <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                          <span>{formatStatusLabel(ms.status)}</span>
+                          {ms.due_date && (
+                            <span className="inline-flex items-center gap-1 tabular-nums">
+                              <IconCalendar
+                                size={12}
+                                stroke={1.75}
+                                aria-hidden="true"
+                              />
+                              <span>Due {ms.due_date}</span>
+                            </span>
+                          )}
+                        </div>
+                        {showInvoice && (
+                          <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                            <StatusBadge
+                              tone={invoiceTone(ms.invoice_status)}
+                              icon={
+                                <IconReceipt
+                                  size={12}
+                                  stroke={1.75}
+                                  aria-hidden="true"
+                                />
+                              }
+                            >
+                              {formattedAmount ? `${formattedAmount} · ` : ""}
+                              {formatStatusLabel(ms.invoice_status)}
+                            </StatusBadge>
+                            {ms.payment_url && (
+                              <a
+                                href={ms.payment_url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1 text-xs font-medium text-secondary hover:underline"
+                              >
+                                <span>Payment link</span>
+                                <IconExternalLink
+                                  size={11}
+                                  stroke={2}
+                                  aria-hidden="true"
+                                />
+                              </a>
+                            )}
+                          </div>
+                        )}
                       </div>
                     </div>
-                    <form action={cycleMilestoneStatusAction}>
-                      <input type="hidden" name="milestone_id" value={ms.id} />
-                      <input
-                        type="hidden"
-                        name="next_status"
-                        value={nextStatus}
-                      />
-                      <SubmitButton
-                        variant="outline"
-                        size="sm"
-                        pendingLabel="Updating…"
-                        aria-label={`Mark milestone "${ms.title}" as ${formatStatusLabel(nextStatus)}`}
+
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => setEditingMilestone(ms)}
+                        aria-label={`Edit milestone "${ms.title}"`}
+                        className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-border bg-background px-2.5 py-1 text-xs font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                       >
-                        <IconArrowRight
-                          size={14}
-                          stroke={2}
+                        <IconPencil
+                          size={13}
+                          stroke={1.75}
                           aria-hidden="true"
                         />
-                        <span>Mark {formatStatusLabel(nextStatus)}</span>
-                      </SubmitButton>
-                    </form>
+                        <span>Edit</span>
+                      </button>
+
+                      <form action={cycleMilestoneStatusAction}>
+                        <input
+                          type="hidden"
+                          name="milestone_id"
+                          value={ms.id}
+                        />
+                        <input
+                          type="hidden"
+                          name="next_status"
+                          value={nextStatus}
+                        />
+                        <SubmitButton
+                          variant="outline"
+                          size="sm"
+                          pendingLabel="Updating…"
+                          aria-label={`Mark milestone "${ms.title}" as ${formatStatusLabel(nextStatus)}`}
+                        >
+                          <IconArrowRight
+                            size={14}
+                            stroke={2}
+                            aria-hidden="true"
+                          />
+                          <span>Mark {formatStatusLabel(nextStatus)}</span>
+                        </SubmitButton>
+                      </form>
+
+                      <form action={deleteMilestoneAction}>
+                        <input
+                          type="hidden"
+                          name="milestone_id"
+                          value={ms.id}
+                        />
+                        <SubmitButton
+                          variant="ghost"
+                          size="sm"
+                          pendingLabel="…"
+                          className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+                          aria-label={`Delete milestone "${ms.title}"`}
+                        >
+                          <IconTrash
+                            size={14}
+                            stroke={1.75}
+                            aria-hidden="true"
+                          />
+                        </SubmitButton>
+                      </form>
+                    </div>
                   </li>
                 );
               })}
@@ -236,7 +439,7 @@ export default function ProjectCard({ project }: { project: AdminProjectOut }) {
           </form>
         </div>
 
-        {/* End Pane: Tasks with Client Visibility */}
+        {/* End Pane: Tasks with Client Visibility & Comment Replies */}
         <div className="min-w-0 space-y-4 p-6">
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-2">
@@ -276,7 +479,32 @@ export default function ProjectCard({ project }: { project: AdminProjectOut }) {
               className="space-y-3 rounded-xl border border-border bg-muted/25 p-4"
             >
               <input type="hidden" name="project_id" value={project.id} />
-              <Input name="title" label="New task title" required />
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <Input name="title" label="New task title" required />
+                {project.milestones.length > 0 && (
+                  <div className="flex flex-col gap-1.5">
+                    <label
+                      htmlFor={`task-ms-${project.id}`}
+                      className="text-sm font-medium text-foreground"
+                    >
+                      Milestone (optional)
+                    </label>
+                    <select
+                      id={`task-ms-${project.id}`}
+                      name="milestone_id"
+                      defaultValue=""
+                      className="form-control rounded-xl border border-input bg-background px-3 py-3 text-sm text-foreground"
+                    >
+                      <option value="">Unassigned</option>
+                      {project.milestones.map((ms) => (
+                        <option key={ms.id} value={ms.id}>
+                          {ms.title}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+              </div>
               <Input
                 name="internal_notes"
                 label="Private engineering note (never sent to client API)"
@@ -316,150 +544,289 @@ export default function ProjectCard({ project }: { project: AdminProjectOut }) {
             </p>
           ) : (
             <ul className="divide-y divide-border/70">
-              {project.tasks.map((task) => (
-                <li key={task.id} className="space-y-2.5 py-3.5 first:pt-1 last:pb-1">
-                  <div className="flex flex-wrap items-start justify-between gap-2">
-                    <div className="min-w-0 flex-1 space-y-1">
-                      <p className="text-sm font-medium text-foreground break-words">
-                        {task.title}
-                      </p>
-                      {task.internal_notes && (
-                        <p className="inline-flex items-start gap-1.5 text-xs text-muted-foreground break-words">
-                          <IconLock
-                            size={13}
+              {project.tasks.map((task) => {
+                const assignedMilestone = task.milestone_id
+                  ? milestoneTitleById.get(task.milestone_id)
+                  : undefined;
+                const commentsExpanded =
+                  openComments[task.id] ?? task.comments.length > 0;
+
+                return (
+                  <li
+                    key={task.id}
+                    className="space-y-2.5 py-3.5 first:pt-1 last:pb-1"
+                  >
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <div className="min-w-0 flex-1 space-y-1">
+                        <p className="text-sm font-medium text-foreground break-words">
+                          {task.title}
+                        </p>
+                        {task.description && (
+                          <p className="text-xs text-muted-foreground break-words">
+                            {task.description}
+                          </p>
+                        )}
+                        {assignedMilestone && (
+                          <p className="text-xs font-medium text-secondary">
+                            Milestone: {assignedMilestone}
+                          </p>
+                        )}
+                        {task.internal_notes && (
+                          <p className="inline-flex items-start gap-1.5 text-xs text-muted-foreground break-words">
+                            <IconLock
+                              size={13}
+                              stroke={1.75}
+                              className="mt-0.5 shrink-0"
+                              aria-hidden="true"
+                            />
+                            <span>Internal note: {task.internal_notes}</span>
+                          </p>
+                        )}
+                      </div>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {task.priority !== "MEDIUM" && (
+                          <StatusBadge tone={priorityTone(task.priority)}>
+                            {formatStatusLabel(task.priority)}
+                          </StatusBadge>
+                        )}
+                        <StatusBadge
+                          tone={task.is_client_visible ? "primary" : "neutral"}
+                          icon={
+                            task.is_client_visible ? (
+                              <IconEye
+                                size={13}
+                                stroke={2}
+                                aria-hidden="true"
+                              />
+                            ) : (
+                              <IconEyeOff
+                                size={13}
+                                stroke={2}
+                                aria-hidden="true"
+                              />
+                            )
+                          }
+                        >
+                          {task.is_client_visible
+                            ? "Client visible"
+                            : "Private"}
+                        </StatusBadge>
+                        <StatusBadge status={task.status} />
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => setEditingTask(task)}
+                        aria-label={`Edit task "${task.title}"`}
+                        className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-border bg-background px-2.5 py-1 text-xs font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                      >
+                        <IconPencil
+                          size={13}
+                          stroke={1.75}
+                          aria-hidden="true"
+                        />
+                        <span>Edit</span>
+                      </button>
+
+                      <form action={updateTaskQuickAction}>
+                        <input type="hidden" name="task_id" value={task.id} />
+                        <input
+                          type="hidden"
+                          name="is_client_visible"
+                          value={String(!task.is_client_visible)}
+                        />
+                        <SubmitButton
+                          variant="ghost"
+                          size="sm"
+                          pendingLabel="Updating…"
+                          aria-label={
+                            task.is_client_visible
+                              ? `Hide "${task.title}" from client portal`
+                              : `Show "${task.title}" on client portal`
+                          }
+                        >
+                          {task.is_client_visible ? (
+                            <>
+                              <IconEyeOff
+                                size={14}
+                                stroke={1.75}
+                                aria-hidden="true"
+                              />
+                              <span>Hide from client</span>
+                            </>
+                          ) : (
+                            <>
+                              <IconEye
+                                size={14}
+                                stroke={1.75}
+                                aria-hidden="true"
+                              />
+                              <span>Show on client portal</span>
+                            </>
+                          )}
+                        </SubmitButton>
+                      </form>
+
+                      <form action={updateTaskQuickAction}>
+                        <input type="hidden" name="task_id" value={task.id} />
+                        <input
+                          type="hidden"
+                          name="status"
+                          value={task.status === "DONE" ? "IN_PROGRESS" : "DONE"}
+                        />
+                        <SubmitButton
+                          variant="outline"
+                          size="sm"
+                          pendingLabel="Updating…"
+                          aria-label={
+                            task.status === "DONE"
+                              ? `Reopen task "${task.title}"`
+                              : `Mark task "${task.title}" as done`
+                          }
+                        >
+                          {task.status === "DONE" ? (
+                            <>
+                              <IconRefresh
+                                size={14}
+                                stroke={1.75}
+                                aria-hidden="true"
+                              />
+                              <span>Reopen</span>
+                            </>
+                          ) : (
+                            <>
+                              <IconCheck
+                                size={14}
+                                stroke={2}
+                                aria-hidden="true"
+                              />
+                              <span>Mark Done</span>
+                            </>
+                          )}
+                        </SubmitButton>
+                      </form>
+
+                      <button
+                        type="button"
+                        aria-expanded={commentsExpanded}
+                        onClick={() =>
+                          setOpenComments((prev) => ({
+                            ...prev,
+                            [task.id]: !commentsExpanded,
+                          }))
+                        }
+                        className="inline-flex min-h-8 items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                      >
+                        <IconMessage
+                          size={13}
+                          stroke={1.75}
+                          aria-hidden="true"
+                        />
+                        <span className="tabular-nums">
+                          {task.comments.length}
+                        </span>
+                      </button>
+
+                      <form action={deleteTaskAction}>
+                        <input type="hidden" name="task_id" value={task.id} />
+                        <SubmitButton
+                          variant="ghost"
+                          size="sm"
+                          pendingLabel="…"
+                          className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+                          aria-label={`Delete task "${task.title}"`}
+                        >
+                          <IconTrash
+                            size={14}
                             stroke={1.75}
-                            className="mt-0.5 shrink-0"
                             aria-hidden="true"
                           />
-                          <span>Internal note: {task.internal_notes}</span>
-                        </p>
-                      )}
+                        </SubmitButton>
+                      </form>
                     </div>
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <StatusBadge
-                        tone={task.is_client_visible ? "primary" : "neutral"}
-                        icon={
-                          task.is_client_visible ? (
-                            <IconEye
-                              size={13}
-                              stroke={2}
-                              aria-hidden="true"
-                            />
-                          ) : (
-                            <IconEyeOff
-                              size={13}
-                              stroke={2}
-                              aria-hidden="true"
-                            />
-                          )
-                        }
-                      >
-                        {task.is_client_visible
-                          ? "Client visible"
-                          : "Private"}
-                      </StatusBadge>
-                      <StatusBadge status={task.status} />
-                    </div>
-                  </div>
 
-                  <div className="flex flex-wrap items-center gap-2">
-                    <form action={updateTaskQuickAction}>
-                      <input type="hidden" name="task_id" value={task.id} />
-                      <input
-                        type="hidden"
-                        name="is_client_visible"
-                        value={String(!task.is_client_visible)}
-                      />
-                      <SubmitButton
-                        variant="ghost"
-                        size="sm"
-                        pendingLabel="Updating…"
-                        aria-label={
-                          task.is_client_visible
-                            ? `Hide "${task.title}" from client portal`
-                            : `Show "${task.title}" on client portal`
-                        }
-                      >
-                        {task.is_client_visible ? (
-                          <>
-                            <IconEyeOff
-                              size={14}
-                              stroke={1.75}
-                              aria-hidden="true"
-                            />
-                            <span>Hide from client</span>
-                          </>
+                    {commentsExpanded && (
+                      <div className="space-y-2 rounded-xl border border-border/70 bg-muted/20 p-3 text-xs">
+                        {task.comments.length === 0 ? (
+                          <p className="text-muted-foreground">
+                            No comments yet. Post a reply below.
+                          </p>
                         ) : (
-                          <>
-                            <IconEye
-                              size={14}
+                          <div className="space-y-1.5">
+                            {task.comments.map((c) => (
+                              <p
+                                key={c.id}
+                                className="text-muted-foreground break-words"
+                              >
+                                <strong className="text-foreground">
+                                  {c.author_name}
+                                  {c.author_role === "ADMIN" ? " (You)" : ""}:
+                                </strong>{" "}
+                                {c.body}
+                              </p>
+                            ))}
+                          </div>
+                        )}
+                        <form
+                          action={createAdminTaskCommentAction}
+                          className="flex flex-col gap-2 pt-1 sm:flex-row sm:items-end"
+                        >
+                          <input
+                            type="hidden"
+                            name="task_id"
+                            value={task.id}
+                          />
+                          <div className="min-w-0 flex-1">
+                            <Input
+                              name="body"
+                              label={`Reply on "${task.title}"`}
+                              placeholder="Post an update or answer client feedback…"
+                              required
+                            />
+                          </div>
+                          <SubmitButton
+                            variant="outline"
+                            size="sm"
+                            pendingLabel="Sending…"
+                            aria-label={`Send reply on task "${task.title}"`}
+                          >
+                            <IconSend
+                              size={13}
                               stroke={1.75}
                               aria-hidden="true"
                             />
-                            <span>Show on client portal</span>
-                          </>
-                        )}
-                      </SubmitButton>
-                    </form>
-
-                    <form action={updateTaskQuickAction}>
-                      <input type="hidden" name="task_id" value={task.id} />
-                      <input
-                        type="hidden"
-                        name="status"
-                        value={task.status === "DONE" ? "IN_PROGRESS" : "DONE"}
-                      />
-                      <SubmitButton
-                        variant="outline"
-                        size="sm"
-                        pendingLabel="Updating…"
-                        aria-label={
-                          task.status === "DONE"
-                            ? `Reopen task "${task.title}"`
-                            : `Mark task "${task.title}" as done`
-                        }
-                      >
-                        {task.status === "DONE" ? (
-                          <>
-                            <IconRefresh
-                              size={14}
-                              stroke={1.75}
-                              aria-hidden="true"
-                            />
-                            <span>Reopen</span>
-                          </>
-                        ) : (
-                          <>
-                            <IconCheck
-                              size={14}
-                              stroke={2}
-                              aria-hidden="true"
-                            />
-                            <span>Mark Done</span>
-                          </>
-                        )}
-                      </SubmitButton>
-                    </form>
-                  </div>
-
-                  {task.comments.length > 0 && (
-                    <div className="space-y-1 border-t border-border/60 pt-2 text-xs text-muted-foreground">
-                      {task.comments.map((c) => (
-                        <p key={c.id} className="break-words">
-                          <strong className="text-foreground">
-                            {c.author_name}:
-                          </strong>{" "}
-                          {c.body}
-                        </p>
-                      ))}
-                    </div>
-                  )}
-                </li>
-              ))}
+                            <span>Reply</span>
+                          </SubmitButton>
+                        </form>
+                      </div>
+                    )}
+                  </li>
+                );
+              })}
             </ul>
           )}
         </div>
       </div>
+
+      <ProjectEditDialog
+        project={project}
+        open={projectEditOpen}
+        onClose={() => setProjectEditOpen(false)}
+      />
+      <MilestoneEditDialog
+        milestone={editingMilestone}
+        currency={currency}
+        open={editingMilestone !== null}
+        onClose={() => setEditingMilestone(null)}
+      />
+      <TaskEditDialog
+        task={editingTask}
+        milestones={project.milestones}
+        open={editingTask !== null}
+        onClose={() => setEditingTask(null)}
+      />
     </section>
   );
 }

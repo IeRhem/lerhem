@@ -242,6 +242,14 @@ h2 {
   margin-block: 1rem;
 }
 
+.tiptap-editor .tiptap img {
+  max-inline-size: 100%;
+  height: auto;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border);
+  margin-block: 0.75rem;
+}
+
 .tiptap-editor .tiptap p.is-editor-empty:first-child::before {
   content: attr(data-placeholder);
   color: var(--muted-foreground);

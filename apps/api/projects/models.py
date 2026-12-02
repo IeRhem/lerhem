@@ -17,6 +17,13 @@ class MilestoneStatus(models.TextChoices):
     COMPLETED = "COMPLETED", "Completed"
 
 
+class InvoiceStatus(models.TextChoices):
+    NONE = "NONE", "No Invoice"
+    DRAFT = "DRAFT", "Draft"
+    SENT = "SENT", "Invoice Sent"
+    PAID = "PAID", "Paid"
+
+
 class TaskStatus(models.TextChoices):
     BACKLOG = "BACKLOG", "Backlog"
     IN_PROGRESS = "IN_PROGRESS", "In Progress"
@@ -77,6 +84,15 @@ class Milestone(models.Model):
     )
     due_date = models.DateField(null=True, blank=True)
     completed_at = models.DateTimeField(null=True, blank=True)
+    invoice_amount = models.DecimalField(
+        max_digits=12, decimal_places=2, null=True, blank=True
+    )
+    invoice_status = models.CharField(
+        max_length=16,
+        choices=InvoiceStatus.choices,
+        default=InvoiceStatus.NONE,
+    )
+    payment_url = models.URLField(blank=True, default="")
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

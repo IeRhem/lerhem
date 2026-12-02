@@ -34,10 +34,37 @@ const bitcountGridDouble = Bitcount_Grid_Double({
   adjustFontFallback: false,
 })
 
+const siteUrl = (
+  process.env.NEXT_PUBLIC_SITE_URL || "https://lerhem.dev"
+).replace(/\/$/, "");
+
 export const metadata: Metadata = {
-  title: "leRhem",
+  metadataBase: new URL(siteUrl),
+  title: {
+    default: "leRhem — Full-Stack Engineer",
+    template: "%s | leRhem",
+  },
   description:
-    "A personal website and blog by leRhem, showcasing projects, articles, and insights on technology, programming, and more.",
+    "Rhema Joseph (leRhem) — full-stack software engineer building reliable fintech APIs, client platforms, and modern web systems.",
+  openGraph: {
+    type: "website",
+    siteName: "leRhem",
+    title: "leRhem — Full-Stack Engineer",
+    description:
+      "Production software engineering case studies, technical journal, and freelance systems architecture.",
+    url: siteUrl,
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "leRhem — Full-Stack Engineer",
+    description:
+      "Production software engineering case studies, technical journal, and freelance systems architecture.",
+  },
+  alternates: {
+    types: {
+      "application/rss+xml": `${siteUrl}/feed.xml`,
+    },
+  },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

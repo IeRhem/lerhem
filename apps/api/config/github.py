@@ -161,3 +161,61 @@ def format_repo_title(name: str) -> str:
         c.islower() for c in spaced
     )
     return spaced if has_mixed_case else spaced.title()
+
+
+def extract_github_repo_full_name(url_or_name: str) -> str:
+    raw = url_or_name.strip()
+    if not raw:
+        return ""
+    if REPO_NAME_PATTERN.fullmatch(raw):
+        return raw
+    match = re.match(
+        r"^https?://(?:www\.)?github\.com/([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+?)(?:\.git|/.*)?$",
+        raw,
+    )
+    return match.group(1) if match else ""
+
+
+_MD_TARGET_RE = re.compile(r"(!?)\[([^\]]*)\]\(([^)\s]+(?:\s+\"[^\"]*\")?)\)")
+
+
+def _should_skip_url(url: str) -> bool:
+    lower = url.lower()
+    return (
+        not url
+        or lower.startswith(
+            ("http://", "https://", "mailto:", "tel:", "data:", "#")
+        )
+    )
+
+
+def rewrite_github_readme_urls(
+    markdown: str,
+    full_name: str,
+    default_branch: str,
+    *,
+    is_private: bool = False,
+) -> str:
+    if not markdown or is_private or not full_name:
+        return markdown
+    branch = default_branch.strip() or "main"
+
+    def replace(match: re.Match[str]) -> str:
+        bang, label, inner = match.group(1), match.group(2), match.group(3)
+        parts = inner.split(None, 1)
+        raw_url = parts[0].strip("<>")
+        title_suffix = f" {parts[1]}" if len(parts) > 1 else ""
+        if _should_skip_url(raw_url):
+            return match.group(0)
+        rel_path = raw_url.lstrip("./").lstrip("/")
+        if not rel_path:
+            return match.group(0)
+        if bang:
+            rewritten = (
+                f"https://raw.githubusercontent.com/{full_name}/{branch}/{rel_path}"
+            )
+        else:
+            rewritten = f"https://github.com/{full_name}/blob/{branch}/{rel_path}"
+        return f"{bang}[{label}]({rewritten}{title_suffix})"
+
+    return _MD_TARGET_RE.sub(replace, markdown)

@@ -1,4 +1,6 @@
+from decimal import Decimal
 from uuid import UUID
+from django.conf import settings
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from django.utils.text import slugify
@@ -10,9 +12,10 @@ from config.auth import admin_auth, jwt_auth
 from config.github import list_github_repositories
 from content.models import CaseStudy, ContentStatus, JournalEntry
 from crm.models import ClientMembership, ClientOrganization, Inquiry, InquiryStatus
-from notifications.dispatcher import notify_admins
+from notifications.dispatcher import notify_admins, send_email_notification
 from notifications.models import Notification, NotificationCategory, NotificationSeverity
 from .models import (
+    InvoiceStatus,
     Milestone,
     MilestoneStatus,
     Project,
@@ -95,6 +98,25 @@ def _serialize_portal_task(task: Task) -> PortalTaskOut:
     )
 
 
+def _serialize_milestone(milestone: Milestone) -> MilestoneOut:
+    return MilestoneOut(
+        id=milestone.id,
+        title=milestone.title,
+        description=milestone.description,
+        order=milestone.order,
+        status=milestone.status,
+        due_date=milestone.due_date,
+        completed_at=milestone.completed_at,
+        invoice_amount=(
+            float(milestone.invoice_amount)
+            if milestone.invoice_amount is not None
+            else None
+        ),
+        invoice_status=milestone.invoice_status,
+        payment_url=milestone.payment_url,
+    )
+
+
 def _serialize_admin_project(project: Project) -> AdminProjectOut:
     milestones = list(project.milestones.all())
     tasks = list(project.tasks.all())
@@ -102,6 +124,7 @@ def _serialize_admin_project(project: Project) -> AdminProjectOut:
         id=project.id,
         organization_id=project.organization_id,
         organization_name=project.organization.name,
+        organization_currency=project.organization.currency,
         name=project.name,
         slug=project.slug,
         summary=project.summary,
@@ -111,7 +134,7 @@ def _serialize_admin_project(project: Project) -> AdminProjectOut:
         production_url=project.production_url,
         target_launch_date=project.target_launch_date,
         progress_percent=_compute_progress(milestones, tasks),
-        milestones=[MilestoneOut.from_orm(m) for m in milestones],
+        milestones=[_serialize_milestone(m) for m in milestones],
         tasks=[_serialize_admin_task(t) for t in tasks],
         updated_at=project.updated_at,
     )
@@ -124,6 +147,7 @@ def _serialize_portal_project(project: Project) -> PortalProjectOut:
     return PortalProjectOut(
         id=project.id,
         organization_name=project.organization.name,
+        organization_currency=project.organization.currency,
         name=project.name,
         slug=project.slug,
         summary=project.summary,
@@ -132,7 +156,7 @@ def _serialize_portal_project(project: Project) -> PortalProjectOut:
         production_url=project.production_url,
         target_launch_date=project.target_launch_date,
         progress_percent=_compute_progress(milestones, visible_tasks or all_tasks),
-        milestones=[MilestoneOut.from_orm(m) for m in milestones],
+        milestones=[_serialize_milestone(m) for m in milestones],
         visible_tasks=[_serialize_portal_task(t) for t in visible_tasks],
         updated_at=project.updated_at,
     )
@@ -268,10 +292,24 @@ def admin_update_project(request, project_id: UUID, payload: ProjectUpdateIn):
     updates = payload.dict(exclude_unset=True)
     if "status" in updates and updates["status"] not in ProjectStatus.values:
         raise HttpError(400, f"Invalid project status '{updates['status']}'.")
+    for str_field in ("name", "repo_full_name", "staging_url", "production_url"):
+        if str_field in updates and isinstance(updates[str_field], str):
+            updates[str_field] = updates[str_field].strip()
     for field, value in updates.items():
         setattr(project, field, value)
     project.save()
     return _serialize_admin_project(_project_queryset().get(id=project.id))
+
+
+@admin_projects_router.delete(
+    "/projects/{project_id}",
+    response={204: None},
+    operation_id="adminDeleteProject",
+)
+def admin_delete_project(request, project_id: UUID):
+    project = get_object_or_404(Project, id=project_id)
+    project.delete()
+    return 204, None
 
 
 @admin_projects_router.post(
@@ -283,6 +321,8 @@ def admin_create_milestone(request, project_id: UUID, payload: MilestoneCreateIn
     project = get_object_or_404(Project, id=project_id)
     if payload.status not in MilestoneStatus.values:
         raise HttpError(400, f"Invalid milestone status '{payload.status}'.")
+    if payload.invoice_status not in InvoiceStatus.values:
+        raise HttpError(400, f"Invalid invoice status '{payload.invoice_status}'.")
     milestone = Milestone.objects.create(
         project=project,
         title=payload.title.strip(),
@@ -291,8 +331,15 @@ def admin_create_milestone(request, project_id: UUID, payload: MilestoneCreateIn
         status=payload.status,
         due_date=payload.due_date,
         completed_at=timezone.now() if payload.status == MilestoneStatus.COMPLETED else None,
+        invoice_amount=(
+            Decimal(str(payload.invoice_amount))
+            if payload.invoice_amount is not None
+            else None
+        ),
+        invoice_status=payload.invoice_status,
+        payment_url=payload.payment_url.strip(),
     )
-    return 201, milestone
+    return 201, _serialize_milestone(milestone)
 
 
 @admin_projects_router.patch(
@@ -301,7 +348,11 @@ def admin_create_milestone(request, project_id: UUID, payload: MilestoneCreateIn
     operation_id="adminUpdateMilestone",
 )
 def admin_update_milestone(request, milestone_id: UUID, payload: MilestoneUpdateIn):
-    milestone = get_object_or_404(Milestone, id=milestone_id)
+    milestone = get_object_or_404(
+        Milestone.objects.select_related("project__organization"),
+        id=milestone_id,
+    )
+    was_completed = milestone.status == MilestoneStatus.COMPLETED
     updates = payload.dict(exclude_unset=True)
     if "status" in updates:
         if updates["status"] not in MilestoneStatus.values:
@@ -310,10 +361,51 @@ def admin_update_milestone(request, milestone_id: UUID, payload: MilestoneUpdate
             milestone.completed_at = timezone.now()
         elif updates["status"] != MilestoneStatus.COMPLETED:
             milestone.completed_at = None
+    if "invoice_status" in updates:
+        if updates["invoice_status"] not in InvoiceStatus.values:
+            raise HttpError(
+                400, f"Invalid invoice status '{updates['invoice_status']}'."
+            )
+    if "invoice_amount" in updates:
+        raw_amt = updates["invoice_amount"]
+        updates["invoice_amount"] = (
+            Decimal(str(raw_amt)) if raw_amt is not None else None
+        )
+    if "title" in updates and isinstance(updates["title"], str):
+        updates["title"] = updates["title"].strip()
+    if "payment_url" in updates and isinstance(updates["payment_url"], str):
+        updates["payment_url"] = updates["payment_url"].strip()
     for field, value in updates.items():
         setattr(milestone, field, value)
     milestone.save()
-    return milestone
+
+    if (
+        not was_completed
+        and milestone.status == MilestoneStatus.COMPLETED
+        and milestone.project.organization.billing_email
+    ):
+        send_email_notification(
+            to_email=milestone.project.organization.billing_email,
+            subject=f"[{milestone.project.name}] Milestone completed: {milestone.title}",
+            body=(
+                f"Hello {milestone.project.organization.name},\n\n"
+                f"The milestone '{milestone.title}' for {milestone.project.name} "
+                f"has been marked completed.\n"
+                f"Review progress in your Client Portal: {settings.DASHBOARD_PUBLIC_URL}/portal\n"
+            ),
+        )
+    return _serialize_milestone(milestone)
+
+
+@admin_projects_router.delete(
+    "/milestones/{milestone_id}",
+    response={204: None},
+    operation_id="adminDeleteMilestone",
+)
+def admin_delete_milestone(request, milestone_id: UUID):
+    milestone = get_object_or_404(Milestone, id=milestone_id)
+    milestone.delete()
+    return 204, None
 
 
 @admin_projects_router.post(
@@ -369,6 +461,17 @@ def admin_update_task(request, task_id: UUID, payload: TaskUpdateIn):
     task.save()
     task = Task.objects.prefetch_related("comments__author").get(id=task.id)
     return _serialize_admin_task(task)
+
+
+@admin_projects_router.delete(
+    "/tasks/{task_id}",
+    response={204: None},
+    operation_id="adminDeleteTask",
+)
+def admin_delete_task(request, task_id: UUID):
+    task = get_object_or_404(Task, id=task_id)
+    task.delete()
+    return 204, None
 
 
 def _portal_projects_for_user(user):
@@ -436,6 +539,19 @@ def portal_create_task_comment(
             severity=NotificationSeverity.INFO,
             title=f"Client comment on '{task.title}'",
             body=f"{user.full_name or user.email}: {comment.body[:180]}",
-            action_url=f"/projects",
+            action_url="/projects",
+        )
+    elif (
+        task.is_client_visible
+        and task.project.organization.billing_email
+    ):
+        send_email_notification(
+            to_email=task.project.organization.billing_email,
+            subject=f"[{task.project.name}] New comment on '{task.title}'",
+            body=(
+                f"{user.full_name or user.email} replied on deliverable '{task.title}':\n\n"
+                f"{comment.body}\n\n"
+                f"View in Client Portal: {settings.DASHBOARD_PUBLIC_URL}/portal\n"
+            ),
         )
     return 201, _serialize_comment(comment)

@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Image from "next/image";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
@@ -5,6 +6,45 @@ import { Badge } from "@lerhem/ui";
 import MarkdownArticle from "@/components/shared/MarkdownArticle";
 import PageBreadcrumbs from "@/components/shared/PageBreadcrumbs";
 import { getPublishedJournalEntry } from "@/lib/content";
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ slug: string }>;
+}): Promise<Metadata> {
+  const { slug } = await params;
+  const entry = await getPublishedJournalEntry(slug);
+  if (!entry) {
+    return { title: "Article not found" };
+  }
+  const images = entry.cover_image_url
+    ? [
+        {
+          url: entry.cover_image_url,
+          alt: entry.cover_image_alt || entry.title,
+        },
+      ]
+    : undefined;
+
+  return {
+    title: entry.title,
+    description: entry.excerpt,
+    openGraph: {
+      title: entry.title,
+      description: entry.excerpt,
+      type: "article",
+      publishedTime: entry.published_at ?? undefined,
+      tags: entry.tags,
+      images,
+    },
+    twitter: {
+      card: images ? "summary_large_image" : "summary",
+      title: entry.title,
+      description: entry.excerpt,
+      images: images?.map((i) => i.url),
+    },
+  };
+}
 
 async function JournalEntryContent({
   params,

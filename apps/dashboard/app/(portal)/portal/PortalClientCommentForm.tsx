@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
+import { IconSend } from "@tabler/icons-react";
 import { Button, Input } from "@lerhem/ui";
 import {
   submitPortalCommentAction,
@@ -33,11 +34,12 @@ export default function PortalClientCommentForm({
           />
         </div>
         <Button type="submit" variant="outline" size="md" disabled={pending}>
-          {pending ? "Posting…" : "Comment"}
+          <IconSend size={14} stroke={1.75} aria-hidden="true" />
+          <span>{pending ? "Posting…" : "Comment"}</span>
         </Button>
       </div>
       {state.error && (
-        <p role="status" aria-live="polite" className="text-xs text-destructive">
+        <p role="alert" aria-live="polite" className="text-xs text-destructive">
           {state.error}
         </p>
       )}

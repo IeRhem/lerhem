@@ -55,6 +55,89 @@ export async function updateInquiryStatusAction(formData: FormData) {
   revalidatePath("/overview");
 }
 
+export interface ConvertInquiryActionResult extends ActionResult {
+  projectName?: string;
+}
+
+export async function convertInquiryAction(
+  _prev: ConvertInquiryActionResult,
+  formData: FormData,
+): Promise<ConvertInquiryActionResult> {
+  void _prev;
+  const { accessToken } = await requireAdminSession();
+  const inquiryId = String(formData.get("inquiry_id") ?? "").trim();
+  const organization_name = String(
+    formData.get("organization_name") ?? "",
+  ).trim();
+  const project_name = String(formData.get("project_name") ?? "").trim();
+  const currency = String(formData.get("currency") ?? "USD").trim();
+  const send_invite = formData.get("send_invite") === "on";
+
+  if (!inquiryId) {
+    return { ok: false, message: "Missing inquiry identifier." };
+  }
+
+  try {
+    const result = await createApiClient({ accessToken }).adminConvertInquiry(
+      inquiryId,
+      {
+        organization_name,
+        project_name,
+        currency,
+        send_invite,
+      },
+    );
+    revalidatePath("/inquiries");
+    revalidatePath("/projects");
+    revalidatePath("/overview");
+    return {
+      ok: true,
+      message: send_invite
+        ? `Created "${result.project_name}" under ${result.organization.name} and emailed the client portal magic link.`
+        : `Created "${result.project_name}" under ${result.organization.name}.`,
+      projectName: result.project_name,
+      inviteUrl: result.invite_url ?? undefined,
+    };
+  } catch (error) {
+    return {
+      ok: false,
+      message:
+        error instanceof ApiError
+          ? error.detail
+          : "Failed to convert inquiry to client project.",
+    };
+  }
+}
+
+export async function syncCaseStudyGithubAction(
+  id: string,
+): Promise<{ ok: boolean; bodyMarkdown?: string; techStack?: string[]; message?: string }> {
+  const { accessToken } = await requireAdminSession();
+  if (!id) {
+    return { ok: false, message: "Missing case study identifier." };
+  }
+  try {
+    const updated = await createApiClient({
+      accessToken,
+    }).adminSyncCaseStudyGithubReadme(id);
+    revalidatePath("/content");
+    return {
+      ok: true,
+      bodyMarkdown: updated.body_markdown,
+      techStack: updated.tech_stack,
+      message: "Synced latest README from GitHub.",
+    };
+  } catch (error) {
+    return {
+      ok: false,
+      message:
+        error instanceof ApiError
+          ? error.detail
+          : "Failed to sync README from GitHub.",
+    };
+  }
+}
+
 export async function markNotificationReadAction(formData: FormData) {
   const { accessToken } = await requireAdminSession();
   const id = String(formData.get("notification_id") ?? "");
@@ -538,6 +621,73 @@ export async function createProjectAction(
   }
 }
 
+export async function updateProjectAction(
+  _prev: ActionResult,
+  formData: FormData,
+): Promise<ActionResult> {
+  void _prev;
+  const { accessToken } = await requireAdminSession();
+  const projectId = String(formData.get("project_id") ?? "").trim();
+  const name = String(formData.get("name") ?? "").trim();
+  const status = String(formData.get("status") ?? "ACTIVE").trim();
+  const repo_full_name = String(formData.get("repo_full_name") ?? "").trim();
+  const staging_url = String(formData.get("staging_url") ?? "").trim();
+  const production_url = String(formData.get("production_url") ?? "").trim();
+  const summary = String(formData.get("summary") ?? "").trim();
+  const targetRaw = String(formData.get("target_launch_date") ?? "").trim();
+
+  if (!projectId || name.length < 2) {
+    return { ok: false, message: "Project name is required." };
+  }
+
+  try {
+    await createApiClient({ accessToken }).adminUpdateProject(projectId, {
+      name,
+      status,
+      repo_full_name,
+      staging_url,
+      production_url,
+      summary,
+      target_launch_date: targetRaw || null,
+    });
+    revalidatePath("/projects");
+    revalidatePath("/overview");
+    revalidatePath("/portal");
+    return { ok: true, message: `Updated project "${name}".` };
+  } catch (error) {
+    return {
+      ok: false,
+      message:
+        error instanceof ApiError ? error.detail : "Failed to update project.",
+    };
+  }
+}
+
+export async function deleteProjectAction(
+  _prev: ActionResult,
+  formData: FormData,
+): Promise<ActionResult> {
+  void _prev;
+  const { accessToken } = await requireAdminSession();
+  const projectId = String(formData.get("project_id") ?? "").trim();
+  if (!projectId) {
+    return { ok: false, message: "Missing project identifier." };
+  }
+  try {
+    await createApiClient({ accessToken }).adminDeleteProject(projectId);
+    revalidatePath("/projects");
+    revalidatePath("/overview");
+    revalidatePath("/portal");
+    return { ok: true, message: "Project deleted." };
+  } catch (error) {
+    return {
+      ok: false,
+      message:
+        error instanceof ApiError ? error.detail : "Failed to delete project.",
+    };
+  }
+}
+
 export async function createMilestoneAction(formData: FormData) {
   const { accessToken } = await requireAdminSession();
   const projectId = String(formData.get("project_id") ?? "");
@@ -549,8 +699,12 @@ export async function createMilestoneAction(formData: FormData) {
     order: 0,
     status: "PENDING",
     due_date: null,
+    invoice_amount: null,
+    invoice_status: "NONE",
+    payment_url: "",
   });
   revalidatePath("/projects");
+  revalidatePath("/portal");
 }
 
 export async function cycleMilestoneStatusAction(formData: FormData) {
@@ -562,6 +716,68 @@ export async function cycleMilestoneStatusAction(formData: FormData) {
     status: nextStatus,
   });
   revalidatePath("/projects");
+  revalidatePath("/portal");
+}
+
+export async function updateMilestoneAction(
+  _prev: ActionResult,
+  formData: FormData,
+): Promise<ActionResult> {
+  void _prev;
+  const { accessToken } = await requireAdminSession();
+  const milestoneId = String(formData.get("milestone_id") ?? "").trim();
+  const title = String(formData.get("title") ?? "").trim();
+  const description = String(formData.get("description") ?? "").trim();
+  const status = String(formData.get("status") ?? "PENDING").trim();
+  const dueDateRaw = String(formData.get("due_date") ?? "").trim();
+  const amountRaw = String(formData.get("invoice_amount") ?? "").trim();
+  const invoice_status = String(formData.get("invoice_status") ?? "NONE").trim();
+  const payment_url = String(formData.get("payment_url") ?? "").trim();
+
+  if (!milestoneId || title.length < 2) {
+    return { ok: false, message: "Milestone title is required." };
+  }
+
+  let invoice_amount: number | null = null;
+  if (amountRaw) {
+    const parsed = Number.parseFloat(amountRaw);
+    if (!Number.isFinite(parsed) || parsed < 0) {
+      return { ok: false, message: "Enter a valid non-negative invoice amount." };
+    }
+    invoice_amount = parsed;
+  }
+
+  try {
+    await createApiClient({ accessToken }).adminUpdateMilestone(milestoneId, {
+      title,
+      description,
+      status,
+      due_date: dueDateRaw || null,
+      invoice_amount,
+      invoice_status,
+      payment_url,
+    });
+    revalidatePath("/projects");
+    revalidatePath("/portal");
+    return { ok: true, message: `Updated milestone "${title}".` };
+  } catch (error) {
+    return {
+      ok: false,
+      message:
+        error instanceof ApiError
+          ? error.detail
+          : "Failed to update milestone.",
+    };
+  }
+}
+
+export async function deleteMilestoneAction(formData: FormData) {
+  const { accessToken } = await requireAdminSession();
+  const milestoneId = String(formData.get("milestone_id") ?? "").trim();
+  if (!milestoneId) return;
+  await createApiClient({ accessToken }).adminDeleteMilestone(milestoneId);
+  revalidatePath("/projects");
+  revalidatePath("/portal");
 }
 
 export async function createTaskAction(formData: FormData) {
@@ -569,12 +785,13 @@ export async function createTaskAction(formData: FormData) {
   const projectId = String(formData.get("project_id") ?? "");
   const title = String(formData.get("title") ?? "").trim();
   const priority = String(formData.get("priority") ?? "MEDIUM");
+  const milestoneIdRaw = String(formData.get("milestone_id") ?? "").trim();
   const is_client_visible = formData.get("is_client_visible") === "on";
   const internal_notes = String(formData.get("internal_notes") ?? "").trim();
   if (!projectId || !title) return;
 
   await createApiClient({ accessToken }).adminCreateTask(projectId, {
-    milestone_id: null,
+    milestone_id: milestoneIdRaw || null,
     title,
     description: "",
     status: "IN_PROGRESS",
@@ -584,6 +801,7 @@ export async function createTaskAction(formData: FormData) {
     due_date: null,
   });
   revalidatePath("/projects");
+  revalidatePath("/portal");
 }
 
 export async function updateTaskQuickAction(formData: FormData) {
@@ -601,4 +819,67 @@ export async function updateTaskQuickAction(formData: FormData) {
       : {}),
   });
   revalidatePath("/projects");
+  revalidatePath("/portal");
+}
+
+export async function updateTaskAction(
+  _prev: ActionResult,
+  formData: FormData,
+): Promise<ActionResult> {
+  void _prev;
+  const { accessToken } = await requireAdminSession();
+  const taskId = String(formData.get("task_id") ?? "").trim();
+  const title = String(formData.get("title") ?? "").trim();
+  const description = String(formData.get("description") ?? "").trim();
+  const status = String(formData.get("status") ?? "IN_PROGRESS").trim();
+  const priority = String(formData.get("priority") ?? "MEDIUM").trim();
+  const milestoneIdRaw = String(formData.get("milestone_id") ?? "").trim();
+  const is_client_visible = formData.get("is_client_visible") === "on";
+  const internal_notes = String(formData.get("internal_notes") ?? "").trim();
+  const dueDateRaw = String(formData.get("due_date") ?? "").trim();
+
+  if (!taskId || title.length < 2) {
+    return { ok: false, message: "Task title is required." };
+  }
+
+  try {
+    await createApiClient({ accessToken }).adminUpdateTask(taskId, {
+      title,
+      description,
+      status,
+      priority,
+      milestone_id: milestoneIdRaw || null,
+      is_client_visible,
+      internal_notes,
+      due_date: dueDateRaw || null,
+    });
+    revalidatePath("/projects");
+    revalidatePath("/portal");
+    return { ok: true, message: `Updated task "${title}".` };
+  } catch (error) {
+    return {
+      ok: false,
+      message:
+        error instanceof ApiError ? error.detail : "Failed to update task.",
+    };
+  }
+}
+
+export async function deleteTaskAction(formData: FormData) {
+  const { accessToken } = await requireAdminSession();
+  const taskId = String(formData.get("task_id") ?? "").trim();
+  if (!taskId) return;
+  await createApiClient({ accessToken }).adminDeleteTask(taskId);
+  revalidatePath("/projects");
+  revalidatePath("/portal");
+}
+
+export async function createAdminTaskCommentAction(formData: FormData) {
+  const { accessToken } = await requireAdminSession();
+  const taskId = String(formData.get("task_id") ?? "").trim();
+  const body = String(formData.get("body") ?? "").trim();
+  if (!taskId || !body) return;
+  await createApiClient({ accessToken }).portalCreateTaskComment(taskId, body);
+  revalidatePath("/projects");
+  revalidatePath("/portal");
 }

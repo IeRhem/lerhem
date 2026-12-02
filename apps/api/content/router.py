@@ -16,9 +16,11 @@ from PIL import Image, UnidentifiedImageError
 
 from config.auth import admin_auth
 from config.github import (
+    extract_github_repo_full_name,
     fetch_github_readme,
     fetch_github_repo,
     format_repo_title,
+    rewrite_github_readme_urls,
 )
 from projects.models import Project
 from .models import CaseStudy, ContentStatus, JournalEntry, SiteSettings
@@ -345,7 +347,12 @@ def admin_import_case_study_from_github(
     )
 
     if len(readme) >= 10:
-        body_markdown = readme
+        body_markdown = rewrite_github_readme_urls(
+            readme,
+            repo["full_name"],
+            repo["default_branch"],
+            is_private=repo["private"],
+        )
     else:
         stack_line = ", ".join(tech_stack) if tech_stack else "Full-stack system"
         body_markdown = (
@@ -446,6 +453,42 @@ def admin_delete_case_study(request, case_study_id: UUID):
     case_study.delete()
     trigger_web_revalidation(["case-studies", f"case-study:{slug}"])
     return 204, None
+
+
+@admin_content_router.post(
+    "/case-studies/{case_study_id}/sync-github",
+    response=CaseStudyAdminOut,
+    operation_id="adminSyncCaseStudyGithubReadme",
+)
+def admin_sync_case_study_github_readme(request, case_study_id: UUID):
+    case_study = get_object_or_404(CaseStudy, id=case_study_id)
+    repo_full_name = extract_github_repo_full_name(case_study.repo_url)
+    if not repo_full_name:
+        raise HttpError(
+            400,
+            "Set a valid GitHub repository URL before syncing the README.",
+        )
+
+    repo = fetch_github_repo(repo_full_name)
+    readme = fetch_github_readme(repo["full_name"])
+    if len(readme) < 10:
+        raise HttpError(
+            404,
+            f"No README content found in '{repo['full_name']}'.",
+        )
+
+    case_study.body_markdown = rewrite_github_readme_urls(
+        readme,
+        repo["full_name"],
+        repo["default_branch"],
+        is_private=repo["private"],
+    )
+    if not case_study.tech_stack:
+        stack = [item for item in ([repo["language"]] + repo["topics"]) if item]
+        case_study.tech_stack = list(dict.fromkeys(stack))[:8]
+    case_study.save()
+    trigger_web_revalidation(["case-studies", f"case-study:{case_study.slug}"])
+    return case_study
 
 
 @admin_content_router.get(

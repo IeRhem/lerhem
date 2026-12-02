@@ -1,11 +1,17 @@
 "use client";
 
-import { useActionState, useId, useState } from "react";
-import { IconCheck, IconPencil, IconRefresh } from "@tabler/icons-react";
+import { useActionState, useId, useState, useTransition } from "react";
+import {
+  IconBrandGithub,
+  IconCheck,
+  IconPencil,
+  IconRefresh,
+} from "@tabler/icons-react";
 import type { CaseStudyAdminOut } from "@lerhem/api-client";
 import { Button, Input, ModalDialog, Textarea } from "@lerhem/ui";
 import {
   createCaseStudyAction,
+  syncCaseStudyGithubAction,
   updateCaseStudyAction,
   type ActionResult,
 } from "@/app/actions/admin";
@@ -59,10 +65,45 @@ function CaseStudyEditorForm({
   const [status, setStatus] = useState<"DRAFT" | "PUBLISHED">(
     caseStudy?.status === "PUBLISHED" ? "PUBLISHED" : "DRAFT",
   );
+  const [syncPending, startSyncTransition] = useTransition();
+  const [syncState, setSyncState] = useState<{
+    version: number;
+    markdown?: string;
+    message?: string;
+    ok?: boolean;
+  }>({ version: 0 });
 
   const initialMarkdown =
+    syncState.markdown ??
     caseStudy?.body_markdown ??
     "## Overview\n\nDescribe the architecture, constraints, and production impact.";
+
+  const canSyncGithub =
+    isEdit && /github\.com\/[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+/i.test(repoUrl);
+
+  function handleSyncReadme() {
+    if (!caseStudy) return;
+    startSyncTransition(async () => {
+      const res = await syncCaseStudyGithubAction(caseStudy.id);
+      if (res.ok && res.bodyMarkdown) {
+        if (!techStack.trim() && res.techStack && res.techStack.length > 0) {
+          setTechStack(res.techStack.join(", "));
+        }
+        setSyncState((prev) => ({
+          version: prev.version + 1,
+          markdown: res.bodyMarkdown,
+          message: res.message,
+          ok: true,
+        }));
+      } else {
+        setSyncState((prev) => ({
+          ...prev,
+          message: res.message ?? "Failed to sync README.",
+          ok: false,
+        }));
+      }
+    });
+  }
 
   return (
     <form action={formAction} className="space-y-5">
@@ -209,23 +250,54 @@ function CaseStudyEditorForm({
           value={liveUrl}
           onChange={(e) => setLiveUrl(e.currentTarget.value)}
         />
-        <Input
-          type="url"
-          name="repo_url"
-          label="Repository URL"
-          hint="Optional"
-          value={repoUrl}
-          onChange={(e) => setRepoUrl(e.currentTarget.value)}
-        />
+        <div className="space-y-2">
+          <Input
+            type="url"
+            name="repo_url"
+            label="Repository URL"
+            hint="Optional"
+            value={repoUrl}
+            onChange={(e) => setRepoUrl(e.currentTarget.value)}
+          />
+          {canSyncGithub && (
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={syncPending}
+                onClick={handleSyncReadme}
+              >
+                <IconBrandGithub size={14} stroke={1.75} aria-hidden="true" />
+                <span>
+                  {syncPending
+                    ? "Syncing README…"
+                    : "Re-sync README from GitHub"}
+                </span>
+              </Button>
+              {syncState.message && (
+                <span
+                  role={syncState.ok ? "status" : "alert"}
+                  className={`text-xs font-medium ${
+                    syncState.ok ? "text-foreground" : "text-destructive"
+                  }`}
+                >
+                  {syncState.message}
+                </span>
+              )}
+            </div>
+          )}
+        </div>
       </div>
 
       <TiptapMarkdownEditor
+        key={`${caseStudy?.id ?? "new"}-v${syncState.version}`}
         name="body_markdown"
         label="Case study write-up"
         initialMarkdown={initialMarkdown}
         required
         placeholder="Document architecture decisions, benchmarks, and outcomes…"
-        helperText="Use the formatting toolbar or switch to Markdown to inspect raw syntax. Stored cleanly as Markdown."
+        helperText="Use the formatting toolbar (including inline R2 image upload) or switch to Markdown to inspect raw syntax."
       />
 
       <fieldset className="flex flex-wrap items-center gap-6">

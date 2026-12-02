@@ -56,3 +56,19 @@ class ClientOrganizationOut(Schema):
     currency: str
     internal_notes: str
     created_at: datetime
+
+
+class InquiryConvertIn(Schema):
+    organization_name: str = Field(default="", max_length=160)
+    project_name: str = Field(default="", max_length=180)
+    currency: str = "USD"
+    send_invite: bool = True
+
+
+class InquiryConvertOut(Schema):
+    inquiry: InquiryAdminOut
+    organization: ClientOrganizationOut
+    project_id: UUID
+    project_slug: str
+    project_name: str
+    invite_url: str | None = None

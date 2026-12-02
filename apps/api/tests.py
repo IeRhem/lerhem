@@ -710,3 +710,118 @@ class LerhemApiTestSuite(TestCase):
         )
         self.assertEqual(throttled_inquiry.status_code, 429)
         cache.clear()
+
+    def test_inquiry_conversion_milestone_billing_deletes_and_cleanup(self) -> None:
+        from datetime import timedelta
+        from django.utils import timezone
+        from accounts.models import AuthMethod, MagicLinkInvite, UserSession
+        from accounts.tasks import purge_expired_sessions_and_invites
+        from config.github import rewrite_github_readme_urls
+        from crm.models import Inquiry, InquiryStatus
+
+        inq = Inquiry.objects.create(
+            name="Ngozi Eze",
+            email="ngozi@paygrid.africa",
+            company="PayGrid",
+            budget_range="$15k",
+            project_summary="Build settlement API and client portal dashboard.",
+        )
+        conv_res = self.http.post(
+            f"/api/v1/admin/inquiries/{inq.id}/convert",
+            data=json.dumps(
+                {
+                    "organization_name": "PayGrid",
+                    "project_name": "PayGrid Settlement Portal",
+                    "currency": "NGN",
+                    "send_invite": True,
+                }
+            ),
+            content_type="application/json",
+            **self.admin_headers,
+        )
+        self.assertEqual(conv_res.status_code, 201)
+        conv = conv_res.json()
+        self.assertEqual(conv["inquiry"]["status"], InquiryStatus.CONVERTED)
+        self.assertEqual(conv["organization"]["currency"], "NGN")
+        self.assertIn("/login?magic=", conv["invite_url"])
+        project_id = conv["project_id"]
+
+        ms_res = self.http.post(
+            f"/api/v1/admin/projects/{project_id}/milestones",
+            data=json.dumps(
+                {
+                    "title": "API Foundation",
+                    "status": "IN_PROGRESS",
+                    "invoice_amount": 2500000,
+                    "invoice_status": "SENT",
+                    "payment_url": "https://pay.bachs.io/inv_123",
+                }
+            ),
+            content_type="application/json",
+            **self.admin_headers,
+        )
+        self.assertEqual(ms_res.status_code, 201)
+        ms_data = ms_res.json()
+        self.assertEqual(ms_data["invoice_status"], "SENT")
+        self.assertEqual(ms_data["invoice_amount"], 2500000.0)
+
+        task_res = self.http.post(
+            f"/api/v1/admin/projects/{project_id}/tasks",
+            data=json.dumps({"title": "Disposable task", "is_client_visible": True}),
+            content_type="application/json",
+            **self.admin_headers,
+        )
+        self.assertEqual(task_res.status_code, 201)
+        task_id = task_res.json()["id"]
+
+        self.assertEqual(
+            self.http.delete(
+                f"/api/v1/admin/tasks/{task_id}", **self.admin_headers
+            ).status_code,
+            204,
+        )
+        self.assertEqual(
+            self.http.delete(
+                f"/api/v1/admin/milestones/{ms_data['id']}", **self.admin_headers
+            ).status_code,
+            204,
+        )
+        self.assertEqual(
+            self.http.delete(
+                f"/api/v1/admin/projects/{project_id}", **self.admin_headers
+            ).status_code,
+            204,
+        )
+
+        # GitHub README URL rewriting
+        rewritten = rewrite_github_readme_urls(
+            "![Banner](./docs/arch.png) [Guide](docs/setup.md) [Ext](https://lerhem.dev)",
+            "IeRhem/sample",
+            "main",
+        )
+        self.assertIn(
+            "https://raw.githubusercontent.com/IeRhem/sample/main/docs/arch.png",
+            rewritten,
+        )
+        self.assertIn(
+            "https://github.com/IeRhem/sample/blob/main/docs/setup.md",
+            rewritten,
+        )
+        self.assertIn("https://lerhem.dev", rewritten)
+
+        # Purge expired sessions & invites
+        old_time = timezone.now() - timedelta(days=45)
+        UserSession.objects.create(
+            user=self.admin,
+            refresh_jti="old-expired-jti",
+            auth_method=AuthMethod.PASSWORD,
+            expires_at=old_time,
+        )
+        MagicLinkInvite.objects.create(
+            email="old@example.com",
+            token_hash="old-hash-12345",
+            expires_at=old_time,
+        )
+        purged = purge_expired_sessions_and_invites()
+        self.assertGreaterEqual(purged["deleted_sessions"], 1)
+        self.assertGreaterEqual(purged["deleted_invites"], 1)
