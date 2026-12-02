@@ -1,54 +1,41 @@
-# leRhem — Portfolio
+# leRhem — Monorepo (Portfolio, Admin OS & Client Portal)
 
-Personal portfolio for Rhema Joseph (leRhem), a freelance full-stack
-developer based in Taraba, Nigeria.
+Turborepo powering **leRhem** (Rhema Joseph): public portfolio, freelance operating system, and invite-only client portal.
 
-## About
+## Workspaces
 
-Built to show potential clients and employers what I build and how to get
-in touch — services, selected projects, and a way to start a conversation.
+| Path | Package | Port | Description |
+| :--- | :--- | :--- | :--- |
+| `apps/web` | `@lerhem/web` | `3000` | Public portfolio (`lerhem.dev`) — Next.js 16, Tailwind v4, Shiki Markdown, lead intake |
+| `apps/dashboard` | `@lerhem/dashboard` | `3001` | Admin OS & Client Portal (`portal.lerhem.dev`) — Next.js 16, HttpOnly JWT sessions |
+| `apps/api` | `@lerhem/api` | `8000` | Django + Django Ninja API & Django-Q2 background worker (`api.lerhem.dev`) |
+| `packages/ui` | `@lerhem/ui` | — | Single CSS-variable theme (`theme.css`) & hand-built accessible primitives |
+| `packages/api-client` | `@lerhem/api-client` | — | OpenAPI-generated TypeScript schema & typed API client |
 
-## Tech Stack
+## Quick Start
 
-- [Next.js](https://nextjs.org) (App Router)
-- TypeScript
-- Tailwind CSS v4
-- No component library — all components hand-built
+1. Copy `.env.example` to `.env` (uses local SQLite automatically if `DATABASE_URL` is unset, or start PostgreSQL 17 with `pnpm db:up`).
+2. Install JS/TS & Python dependencies:
+   ```bash
+   pnpm install
+   cd apps/api && uv sync && uv run python manage.py migrate
+   ```
+3. Create your admin account:
+   ```bash
+   cd apps/api && uv run python manage.py createsuperuser
+   ```
+4. Start all apps together via Turborepo:
+   ```bash
+   pnpm dev
+   ```
 
-## Getting Started
+## Common Commands
 
-```bash
-pnpm install
-pnpm dev
-```
-
-Open [http://localhost:3000](http://localhost:3000) to view it locally.
-
-## Scripts
-
-| Command         | Description                  |
-| ---------------- | ----------------------------- |
-| `pnpm dev`      | Start local dev server        |
-| `pnpm build`    | Create a production build     |
-| `pnpm start`    | Run the production build      |
-| `pnpm lint`     | Lint the codebase             |
-
-## Project Structure
-
-```
-/app              # routes, layout, page composition
-/components
-  /ui             # hand-built base components
-  /sections       # page sections (Hero, Services, Selected Projects, etc.)
-/lib              # shared utilities
-```
-
-See `AGENTS.md` for conventions and content rules followed in this repo.
-
-## Deployment
-
-Deployed on [Vercel](https://vercel.com).
-
-## Contact
-
-Open to new projects — reach out via the site's "Get in touch" link.
+| Command | Description |
+| :--- | :--- |
+| `pnpm dev` | Run `web` (`:3000`), `dashboard` (`:3001`), and `api` (`:8000`) |
+| `pnpm build` | Build all apps and verify Django system checks |
+| `pnpm lint` | Run ESLint 9 + Django checks across all workspaces |
+| `pnpm typecheck` | Type-check all TypeScript packages & apps |
+| `pnpm generate:api` | Export OpenAPI 3.1 from Django Ninja & regenerate `@lerhem/api-client` |
+| `pnpm db:up` | Start local PostgreSQL 17 container (`podman compose` / `docker compose`) |

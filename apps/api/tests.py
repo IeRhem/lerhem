@@ -1,0 +1,827 @@
+import io
+import json
+import tempfile
+from unittest.mock import MagicMock, patch
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.test import Client, TestCase, override_settings
+from PIL import Image
+from accounts.models import User, UserRole
+from content.models import CaseStudy, ContentStatus
+from crm.models import ClientOrganization
+from projects.models import Milestone, MilestoneStatus, Project, Task
+
+
+class LerhemApiTestSuite(TestCase):
+    def setUp(self) -> None:
+        self.http = Client()
+        self.admin = User.objects.create_superuser(
+            email="rhema@lerhem.dev",
+            password="AdminStrongPassword!123",
+            full_name="Rhema Joseph",
+        )
+        login_res = self.http.post(
+            "/api/v1/auth/login",
+            data=json.dumps(
+                {"email": "rhema@lerhem.dev", "password": "AdminStrongPassword!123"}
+            ),
+            content_type="application/json",
+        )
+        self.assertEqual(login_res.status_code, 200)
+        self.admin_token = login_res.json()["access"]
+        self.admin_headers = {"HTTP_AUTHORIZATION": f"Bearer {self.admin_token}"}
+
+    def test_public_inquiry_creates_record_and_notifies_admin(self) -> None:
+        res = self.http.post(
+            "/api/v1/inquiries",
+            data=json.dumps(
+                {
+                    "name": "Adaeze Okonkwo",
+                    "email": "ada@fintech.ng",
+                    "phone": "+2348012345678",
+                    "company": "KoboFlow",
+                    "budget_range": "$10k - $25k",
+                    "timeline": "6-8 weeks",
+                    "project_summary": "We need a multi-currency settlement dashboard and webhook engine.",
+                }
+            ),
+            content_type="application/json",
+        )
+        self.assertEqual(res.status_code, 201)
+
+        inquiries_res = self.http.get("/api/v1/admin/inquiries", **self.admin_headers)
+        self.assertEqual(inquiries_res.status_code, 200)
+        self.assertEqual(len(inquiries_res.json()), 1)
+
+        notifs_res = self.http.get("/api/v1/notifications", **self.admin_headers)
+        self.assertEqual(notifs_res.status_code, 200)
+        self.assertEqual(len(notifs_res.json()), 1)
+        self.assertIn("Adaeze Okonkwo", notifs_res.json()[0]["title"])
+
+    def test_site_settings_whatsapp_and_email_roundtrip(self) -> None:
+        update_res = self.http.put(
+            "/api/v1/admin/site-settings",
+            data=json.dumps(
+                {
+                    "contact_email": "hello@lerhem.dev",
+                    "whatsapp_number": "+234 801 234 5678",
+                    "location": "Taraba, Nigeria",
+                    "prefer_whatsapp_on_contact": True,
+                }
+            ),
+            content_type="application/json",
+            **self.admin_headers,
+        )
+        self.assertEqual(update_res.status_code, 200)
+        self.assertEqual(
+            update_res.json()["whatsapp_url"], "https://wa.me/2348012345678"
+        )
+
+        public_res = self.http.get("/api/v1/content/site-settings")
+        self.assertEqual(public_res.status_code, 200)
+        self.assertEqual(public_res.json()["contact_email"], "hello@lerhem.dev")
+        self.assertTrue(public_res.json()["prefer_whatsapp_on_contact"])
+
+    def test_published_case_studies_isolated_from_drafts(self) -> None:
+        CaseStudy.objects.create(
+            slug="draft-study",
+            title="Draft Architecture",
+            category="Backend",
+            summary="Internal draft summary",
+            body_markdown="# Draft\nNot ready yet.",
+            status=ContentStatus.DRAFT,
+        )
+        CaseStudy.objects.create(
+            slug="settlement-engine",
+            title="High-Reliability Settlement Engine",
+            category="Fintech",
+            summary="Idempotent ledger processing NGN and USDC payouts.",
+            body_markdown="# Settlement Engine\nShipped to production.",
+            status=ContentStatus.PUBLISHED,
+        )
+
+        public_res = self.http.get("/api/v1/content/case-studies")
+        self.assertEqual(public_res.status_code, 200)
+        slugs = [item["slug"] for item in public_res.json()]
+        self.assertEqual(slugs, ["settlement-engine"])
+
+    def test_magic_link_client_invite_and_strict_portal_scoping(self) -> None:
+        org_a = ClientOrganization.objects.create(name="Acme Corp", slug="acme-corp")
+        org_b = ClientOrganization.objects.create(name="Other Corp", slug="other-corp")
+
+        project_a = Project.objects.create(
+            organization=org_a,
+            name="Acme Payment Gateway",
+            slug="acme-gateway",
+            summary="Core checkout system",
+        )
+        Project.objects.create(
+            organization=org_b,
+            name="Other Secret Project",
+            slug="other-secret",
+        )
+
+        Milestone.objects.create(
+            project=project_a,
+            title="Schema & Auth",
+            order=1,
+            status=MilestoneStatus.COMPLETED,
+        )
+        Milestone.objects.create(
+            project=project_a,
+            title="Webhook Worker",
+            order=2,
+            status=MilestoneStatus.IN_PROGRESS,
+        )
+
+        visible_task = Task.objects.create(
+            project=project_a,
+            title="Integrate Bachs.io checkout session",
+            is_client_visible=True,
+            internal_notes="Remember to rotate sandbox key before launch",
+        )
+        Task.objects.create(
+            project=project_a,
+            title="Refactor internal SQL index",
+            is_client_visible=False,
+            internal_notes="Private dev task",
+        )
+
+        # Admin issues magic-link invite to client for Org A
+        invite_res = self.http.post(
+            "/api/v1/auth/invites",
+            data=json.dumps(
+                {
+                    "email": "founder@acme.com",
+                    "full_name": "Tunde Bakare",
+                    "organization_id": str(org_a.id),
+                }
+            ),
+            content_type="application/json",
+            **self.admin_headers,
+        )
+        self.assertEqual(invite_res.status_code, 200)
+        magic_url = invite_res.json()["magic_link_url"]
+        raw_token = magic_url.split("magic=")[1]
+
+        # Client redeems magic link
+        verify_res = self.http.post(
+            "/api/v1/auth/magic-link/verify",
+            data=json.dumps({"token": raw_token}),
+            content_type="application/json",
+        )
+        self.assertEqual(verify_res.status_code, 200)
+        client_token = verify_res.json()["access"]
+        self.assertEqual(verify_res.json()["user"]["role"], UserRole.CLIENT)
+        client_headers = {"HTTP_AUTHORIZATION": f"Bearer {client_token}"}
+
+        # Client cannot hit admin routes
+        admin_attempt = self.http.get("/api/v1/admin/projects", **client_headers)
+        self.assertEqual(admin_attempt.status_code, 403)
+
+        # Client sees ONLY Org A project, 50% milestone progress, ONLY visible task, and NO internal_notes
+        portal_res = self.http.get("/api/v1/portal/projects", **client_headers)
+        self.assertEqual(portal_res.status_code, 200)
+        portal_projects = portal_res.json()
+        self.assertEqual(len(portal_projects), 1)
+        self.assertEqual(portal_projects[0]["slug"], "acme-gateway")
+        self.assertEqual(portal_projects[0]["progress_percent"], 50)
+        self.assertEqual(len(portal_projects[0]["visible_tasks"]), 1)
+        self.assertEqual(
+            portal_projects[0]["visible_tasks"][0]["id"],
+            str(visible_task.id),
+        )
+        self.assertNotIn("internal_notes", portal_projects[0]["visible_tasks"][0])
+
+        # Client can comment on their visible task
+        comment_res = self.http.post(
+            f"/api/v1/portal/tasks/{visible_task.id}/comments",
+            data=json.dumps({"body": "Looks great, sandbox test passed on our end!"}),
+            content_type="application/json",
+            **client_headers,
+        )
+        self.assertEqual(comment_res.status_code, 201)
+
+    def test_session_listing_refresh_rotation_and_reuse_detection(self) -> None:
+        login_res = self.http.post(
+            "/api/v1/auth/login",
+            data=json.dumps(
+                {
+                    "email": "rhema@lerhem.dev",
+                    "password": "AdminStrongPassword!123",
+                    "remember_me": False,
+                }
+            ),
+            content_type="application/json",
+            HTTP_USER_AGENT="Mozilla/5.0 (X11; Linux x86_64) Chrome/130.0",
+        )
+        self.assertEqual(login_res.status_code, 200)
+        tokens = login_res.json()
+        self.assertFalse(tokens["remember_me"])
+        headers = {"HTTP_AUTHORIZATION": f"Bearer {tokens['access']}"}
+
+        sessions_res = self.http.get("/api/v1/auth/sessions", **headers)
+        self.assertEqual(sessions_res.status_code, 200)
+        current_sessions = [
+            s for s in sessions_res.json() if s["id"] == tokens["session_id"]
+        ]
+        self.assertEqual(len(current_sessions), 1)
+        self.assertEqual(current_sessions[0]["device_label"], "Chrome on Linux")
+        self.assertTrue(current_sessions[0]["is_current"])
+
+        # Rotate refresh token
+        refresh_res = self.http.post(
+            "/api/v1/auth/refresh",
+            data=json.dumps({"refresh": tokens["refresh"]}),
+            content_type="application/json",
+        )
+        self.assertEqual(refresh_res.status_code, 200)
+        rotated = refresh_res.json()
+        rotated_headers = {"HTTP_AUTHORIZATION": f"Bearer {rotated['access']}"}
+        self.assertEqual(
+            self.http.get("/api/v1/auth/me", **rotated_headers).status_code,
+            200,
+        )
+
+        # Replaying old refresh token revokes the entire session
+        replay_res = self.http.post(
+            "/api/v1/auth/refresh",
+            data=json.dumps({"refresh": tokens["refresh"]}),
+            content_type="application/json",
+        )
+        self.assertEqual(replay_res.status_code, 401)
+        self.assertEqual(
+            self.http.get("/api/v1/auth/me", **rotated_headers).status_code,
+            401,
+        )
+
+    def test_revoke_individual_and_other_sessions_and_logout(self) -> None:
+        def sign_in(ua: str) -> dict:
+            res = self.http.post(
+                "/api/v1/auth/login",
+                data=json.dumps(
+                    {
+                        "email": "rhema@lerhem.dev",
+                        "password": "AdminStrongPassword!123",
+                    }
+                ),
+                content_type="application/json",
+                HTTP_USER_AGENT=ua,
+            )
+            self.assertEqual(res.status_code, 200)
+            return res.json()
+
+        session_a = sign_in("Mozilla/5.0 (Macintosh; Intel Mac OS X) Safari/605.1")
+        session_b = sign_in("Mozilla/5.0 (iPhone; CPU iPhone OS 17_0) Safari/604.1")
+        headers_a = {"HTTP_AUTHORIZATION": f"Bearer {session_a['access']}"}
+        headers_b = {"HTTP_AUTHORIZATION": f"Bearer {session_b['access']}"}
+
+        # Revoke session_b from session_a
+        revoke_b = self.http.delete(
+            f"/api/v1/auth/sessions/{session_b['session_id']}",
+            **headers_a,
+        )
+        self.assertEqual(revoke_b.status_code, 200)
+        self.assertFalse(revoke_b.json()["revoked_current"])
+        self.assertEqual(self.http.get("/api/v1/auth/me", **headers_b).status_code, 401)
+        self.assertEqual(self.http.get("/api/v1/auth/me", **headers_a).status_code, 200)
+
+        # Create session_c and revoke all others from session_a
+        session_c = sign_in("Mozilla/5.0 (Windows NT 10.0) Firefox/128.0")
+        headers_c = {"HTTP_AUTHORIZATION": f"Bearer {session_c['access']}"}
+        revoke_others = self.http.post(
+            "/api/v1/auth/sessions/revoke-others",
+            **headers_a,
+        )
+        self.assertEqual(revoke_others.status_code, 200)
+        self.assertGreaterEqual(revoke_others.json()["revoked_count"], 1)
+        self.assertEqual(self.http.get("/api/v1/auth/me", **headers_c).status_code, 401)
+        self.assertEqual(self.http.get("/api/v1/auth/me", **headers_a).status_code, 200)
+
+        # Logout revokes session_a immediately
+        logout_res = self.http.post(
+            "/api/v1/auth/logout",
+            data=json.dumps({"refresh": session_a["refresh"]}),
+            content_type="application/json",
+            **headers_a,
+        )
+        self.assertEqual(logout_res.status_code, 200)
+        self.assertEqual(self.http.get("/api/v1/auth/me", **headers_a).status_code, 401)
+
+    @override_settings(GITHUB_USERNAME="IeRhem", GITHUB_TOKEN="ghp_test_secret")
+    @patch("config.github.httpx.get")
+    def test_github_repo_listing_and_case_study_import(self, mock_get) -> None:
+        public_repo = {
+            "id": 101,
+            "name": "settlement-engine",
+            "full_name": "IeRhem/settlement-engine",
+            "description": "Idempotent multi-currency settlement service.",
+            "html_url": "https://github.com/IeRhem/settlement-engine",
+            "homepage": "https://settlement.lerhem.dev",
+            "language": "Python",
+            "topics": ["fintech", "django"],
+            "private": False,
+            "fork": False,
+            "archived": False,
+            "stargazers_count": 12,
+            "default_branch": "main",
+            "pushed_at": "2026-11-20T10:00:00Z",
+        }
+        private_repo = {
+            "id": 102,
+            "name": "client-internal-core",
+            "full_name": "IeRhem/client-internal-core",
+            "description": "Private billing orchestrator built for KoboFlow.",
+            "html_url": "https://github.com/IeRhem/client-internal-core",
+            "homepage": "",
+            "language": "TypeScript",
+            "topics": ["nextjs"],
+            "private": True,
+            "fork": False,
+            "archived": False,
+            "stargazers_count": 0,
+            "default_branch": "main",
+            "pushed_at": "2026-11-22T14:30:00Z",
+        }
+        fork_repo = {
+            **public_repo,
+            "id": 103,
+            "name": "forked-lib",
+            "full_name": "IeRhem/forked-lib",
+            "fork": True,
+        }
+
+        def fake_get(url: str, **kwargs):
+            resp = MagicMock()
+            if url.endswith("/user/repos"):
+                resp.status_code = 200
+                resp.json.return_value = [public_repo, private_repo, fork_repo]
+                return resp
+            if url.endswith("/repos/IeRhem/client-internal-core"):
+                resp.status_code = 200
+                resp.json.return_value = private_repo
+                return resp
+            if url.endswith("/repos/IeRhem/client-internal-core/readme"):
+                resp.status_code = 200
+                resp.text = "# Client Internal Core\n\nProduction payout orchestrator."
+                return resp
+            resp.status_code = 404
+            resp.json.return_value = {}
+            return resp
+
+        mock_get.side_effect = fake_get
+
+        org = ClientOrganization.objects.create(name="KoboFlow", slug="koboflow")
+        Project.objects.create(
+            organization=org,
+            name="KoboFlow Core",
+            slug="koboflow-core",
+            repo_full_name="IeRhem/client-internal-core",
+        )
+
+        list_res = self.http.get("/api/v1/admin/github/repos", **self.admin_headers)
+        self.assertEqual(list_res.status_code, 200)
+        body = list_res.json()
+        self.assertTrue(body["authenticated"])
+        self.assertEqual(len(body["repos"]), 2)
+        self.assertEqual(body["repos"][1]["linked_client_project_count"], 1)
+        self.assertFalse(body["repos"][1]["already_imported_as_case_study"])
+
+        import_res = self.http.post(
+            "/api/v1/admin/case-studies/import-github",
+            data=json.dumps(
+                {"repo_full_name": "IeRhem/client-internal-core", "status": "DRAFT"}
+            ),
+            content_type="application/json",
+            **self.admin_headers,
+        )
+        self.assertEqual(import_res.status_code, 201)
+        imported = import_res.json()
+        self.assertEqual(imported["slug"], "client-internal-core")
+        self.assertEqual(imported["status"], ContentStatus.DRAFT)
+        self.assertEqual(imported["repo_url"], "")
+        self.assertIn("Production payout orchestrator", imported["body_markdown"])
+        self.assertIn("TypeScript", imported["tech_stack"])
+
+        # Subsequent repo listing reflects imported case study
+        list_res_after = self.http.get(
+            "/api/v1/admin/github/repos", **self.admin_headers
+        )
+        self.assertEqual(list_res_after.status_code, 200)
+        self.assertTrue(list_res_after.json()["repos"][1]["already_imported_as_case_study"])
+
+    def test_case_study_and_journal_update_slug_guard_and_delete(self) -> None:
+        cs_a = CaseStudy.objects.create(
+            slug="study-one",
+            title="Study One",
+            category="Backend",
+            summary="First study summary text.",
+            body_markdown="## Intro\nFirst body.",
+            status=ContentStatus.DRAFT,
+        )
+        CaseStudy.objects.create(
+            slug="study-two",
+            title="Study Two",
+            category="Web",
+            summary="Second study summary text.",
+            body_markdown="## Intro\nSecond body.",
+            status=ContentStatus.DRAFT,
+        )
+
+        # Duplicate slug rejected on PATCH
+        dup_res = self.http.patch(
+            f"/api/v1/admin/case-studies/{cs_a.id}",
+            data=json.dumps({"slug": "study-two"}),
+            content_type="application/json",
+            **self.admin_headers,
+        )
+        self.assertEqual(dup_res.status_code, 400)
+
+        # Valid PATCH updates fields, slug, and status
+        patch_res = self.http.patch(
+            f"/api/v1/admin/case-studies/{cs_a.id}",
+            data=json.dumps(
+                {
+                    "title": "Study One Updated",
+                    "slug": "study-one-v2",
+                    "body_markdown": "## Updated\nEdited via Tiptap.",
+                    "status": ContentStatus.PUBLISHED,
+                }
+            ),
+            content_type="application/json",
+            **self.admin_headers,
+        )
+        self.assertEqual(patch_res.status_code, 200)
+        self.assertEqual(patch_res.json()["slug"], "study-one-v2")
+        self.assertEqual(patch_res.json()["status"], ContentStatus.PUBLISHED)
+
+        # DELETE removes case study
+        del_res = self.http.delete(
+            f"/api/v1/admin/case-studies/{cs_a.id}",
+            **self.admin_headers,
+        )
+        self.assertEqual(del_res.status_code, 204)
+        self.assertFalse(CaseStudy.objects.filter(id=cs_a.id).exists())
+
+        # Journal create -> PATCH slug collision guard -> PATCH update -> DELETE
+        j_one = self.http.post(
+            "/api/v1/admin/journal",
+            data=json.dumps(
+                {
+                    "slug": "note-one",
+                    "title": "Note One",
+                    "excerpt": "Short excerpt for note one.",
+                    "body_markdown": "## Notes\nInitial markdown body text.",
+                }
+            ),
+            content_type="application/json",
+            **self.admin_headers,
+        )
+        self.assertEqual(j_one.status_code, 201)
+        j_one_id = j_one.json()["id"]
+        self.http.post(
+            "/api/v1/admin/journal",
+            data=json.dumps(
+                {
+                    "slug": "note-two",
+                    "title": "Note Two",
+                    "excerpt": "Short excerpt for note two.",
+                    "body_markdown": "## Notes\nSecond markdown body text.",
+                }
+            ),
+            content_type="application/json",
+            **self.admin_headers,
+        )
+
+        j_dup = self.http.patch(
+            f"/api/v1/admin/journal/{j_one_id}",
+            data=json.dumps({"slug": "note-two"}),
+            content_type="application/json",
+            **self.admin_headers,
+        )
+        self.assertEqual(j_dup.status_code, 400)
+
+        j_patch = self.http.patch(
+            f"/api/v1/admin/journal/{j_one_id}",
+            data=json.dumps({"title": "Note One Revised", "slug": "note-one-v2"}),
+            content_type="application/json",
+            **self.admin_headers,
+        )
+        self.assertEqual(j_patch.status_code, 200)
+        self.assertEqual(j_patch.json()["slug"], "note-one-v2")
+
+        j_del = self.http.delete(
+            f"/api/v1/admin/journal/{j_one_id}",
+            **self.admin_headers,
+        )
+        self.assertEqual(j_del.status_code, 204)
+
+    def test_auto_slug_generation_and_banner_image_upload(self) -> None:
+        cs_one = self.http.post(
+            "/api/v1/admin/case-studies",
+            data=json.dumps(
+                {
+                    "title": "Realtime Payout Ledger",
+                    "category": "Fintech",
+                    "summary": "High-throughput payout ledger in Nigeria.",
+                    "body_markdown": "## Overview\nLedger details here.",
+                }
+            ),
+            content_type="application/json",
+            **self.admin_headers,
+        )
+        self.assertEqual(cs_one.status_code, 201)
+        self.assertEqual(cs_one.json()["slug"], "realtime-payout-ledger")
+
+        cs_two = self.http.post(
+            "/api/v1/admin/case-studies",
+            data=json.dumps(
+                {
+                    "slug": "",
+                    "title": "Realtime Payout Ledger",
+                    "category": "Fintech",
+                    "summary": "Second ledger deployment summary.",
+                    "body_markdown": "## Overview\nSecond ledger details.",
+                }
+            ),
+            content_type="application/json",
+            **self.admin_headers,
+        )
+        self.assertEqual(cs_two.status_code, 201)
+        self.assertEqual(cs_two.json()["slug"], "realtime-payout-ledger-2")
+
+        j_one = self.http.post(
+            "/api/v1/admin/journal",
+            data=json.dumps(
+                {
+                    "title": "Idempotent Webhook Workers",
+                    "excerpt": "Designing safe retry queues with Django-Q2.",
+                    "body_markdown": "## Workers\nWebhook retry design.",
+                }
+            ),
+            content_type="application/json",
+            **self.admin_headers,
+        )
+        self.assertEqual(j_one.status_code, 201)
+        self.assertEqual(j_one.json()["slug"], "idempotent-webhook-workers")
+
+        buf = io.BytesIO()
+        Image.new("RGB", (64, 36), color=(12, 34, 56)).save(buf, format="PNG")
+        valid_png = SimpleUploadedFile(
+            "banner.png", buf.getvalue(), content_type="image/png"
+        )
+        bad_file = SimpleUploadedFile(
+            "evil.svg", b"<svg onload='alert(1)'/>", content_type="image/svg+xml"
+        )
+
+        with tempfile.TemporaryDirectory() as tmp_media:
+            local_storages = {
+                "default": {
+                    "BACKEND": "django.core.files.storage.FileSystemStorage",
+                    "OPTIONS": {"location": tmp_media, "base_url": "/media/"},
+                },
+                "staticfiles": {
+                    "BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage",
+                },
+            }
+            with override_settings(
+                STORAGES=local_storages,
+                R2_ENABLED=False,
+                R2_PUBLIC_CUSTOM_DOMAIN="",
+                MEDIA_ROOT=tmp_media,
+                MEDIA_URL="/media/",
+            ):
+                up_ok = self.http.post(
+                    "/api/v1/admin/media/upload",
+                    data={"file": valid_png},
+                    **self.admin_headers,
+                )
+                self.assertEqual(up_ok.status_code, 201)
+                uploaded = up_ok.json()
+                self.assertIn("/media/content/banners/", uploaded["url"])
+                self.assertEqual(uploaded["content_type"], "image/png")
+                self.assertEqual(uploaded["storage"], "local")
+
+                # Public media endpoint serves verified image with immutable cache headers
+                media_res = self.http.get(
+                    f"/api/v1/content/media/{uploaded['path']}"
+                )
+                self.assertEqual(media_res.status_code, 200)
+                self.assertEqual(media_res["Content-Type"], "image/png")
+                self.assertIn("max-age=31536000", media_res["Cache-Control"])
+
+                # Path traversal or unexpected paths rejected
+                bad_path = self.http.get("/api/v1/content/media/../../settings.py")
+                self.assertEqual(bad_path.status_code, 404)
+
+                up_bad = self.http.post(
+                    "/api/v1/admin/media/upload",
+                    data={"file": bad_file},
+                    **self.admin_headers,
+                )
+                self.assertEqual(up_bad.status_code, 400)
+
+    @patch("notifications.dispatcher.httpx.post")
+    def test_telegram_and_webhook_check_http_status(self, mock_post) -> None:
+        import httpx
+        from notifications.dispatcher import send_telegram_alert, send_webhook_alert
+
+        resp = MagicMock()
+        resp.status_code = 401
+        resp.raise_for_status.side_effect = httpx.HTTPStatusError(
+            "401 Unauthorized", request=MagicMock(), response=resp
+        )
+        mock_post.return_value = resp
+
+        with patch.dict(
+            "os.environ",
+            {
+                "TELEGRAM_BOT_TOKEN": "bad-token",
+                "TELEGRAM_CHAT_ID": "12345",
+                "DISCORD_OR_SLACK_WEBHOOK_URL": "https://hooks.slack.com/services/T0/B0/X0",
+            },
+        ):
+            self.assertFalse(send_telegram_alert(title="Test", body="Body"))
+            self.assertFalse(
+                send_webhook_alert(title="Test", body="Body", severity="INFO")
+            )
+
+    @override_settings(
+        WEB_REVALIDATE_URL="http://localhost:3000/api/revalidate",
+        REVALIDATE_SECRET="wrong-secret",
+    )
+    @patch("content.services.httpx.post")
+    @patch("content.services.logger.warning")
+    def test_revalidation_logs_warning_on_non_2xx_response(
+        self, mock_warning, mock_post
+    ) -> None:
+        from content.services import trigger_web_revalidation
+
+        resp = MagicMock()
+        resp.status_code = 401
+        mock_post.return_value = resp
+
+        trigger_web_revalidation(["site-settings"])
+        self.assertTrue(mock_warning.called)
+
+    def test_rate_limiting_on_login_magic_link_and_inquiries(self) -> None:
+        from django.core.cache import cache
+
+        cache.clear()
+        for _ in range(10):
+            res = self.http.post(
+                "/api/v1/auth/login",
+                data=json.dumps({"email": "rhema@lerhem.dev", "password": "wrong"}),
+                content_type="application/json",
+            )
+            self.assertEqual(res.status_code, 401)
+
+        throttled_login = self.http.post(
+            "/api/v1/auth/login",
+            data=json.dumps({"email": "rhema@lerhem.dev", "password": "wrong"}),
+            content_type="application/json",
+        )
+        self.assertEqual(throttled_login.status_code, 429)
+
+        cache.clear()
+        for idx in range(5):
+            res = self.http.post(
+                "/api/v1/inquiries",
+                data=json.dumps(
+                    {
+                        "name": f"Tester {idx}",
+                        "email": f"tester{idx}@example.com",
+                        "project_summary": "Need a production web platform built quickly.",
+                    }
+                ),
+                content_type="application/json",
+            )
+            self.assertEqual(res.status_code, 201)
+
+        throttled_inquiry = self.http.post(
+            "/api/v1/inquiries",
+            data=json.dumps(
+                {
+                    "name": "Tester 6",
+                    "email": "tester6@example.com",
+                    "project_summary": "Need a production web platform built quickly.",
+                }
+            ),
+            content_type="application/json",
+        )
+        self.assertEqual(throttled_inquiry.status_code, 429)
+        cache.clear()
+
+    def test_inquiry_conversion_milestone_billing_deletes_and_cleanup(self) -> None:
+        from datetime import timedelta
+        from django.utils import timezone
+        from accounts.models import AuthMethod, MagicLinkInvite, UserSession
+        from accounts.tasks import purge_expired_sessions_and_invites
+        from config.github import rewrite_github_readme_urls
+        from crm.models import Inquiry, InquiryStatus
+
+        inq = Inquiry.objects.create(
+            name="Ngozi Eze",
+            email="ngozi@paygrid.africa",
+            company="PayGrid",
+            budget_range="$15k",
+            project_summary="Build settlement API and client portal dashboard.",
+        )
+        conv_res = self.http.post(
+            f"/api/v1/admin/inquiries/{inq.id}/convert",
+            data=json.dumps(
+                {
+                    "organization_name": "PayGrid",
+                    "project_name": "PayGrid Settlement Portal",
+                    "currency": "NGN",
+                    "send_invite": True,
+                }
+            ),
+            content_type="application/json",
+            **self.admin_headers,
+        )
+        self.assertEqual(conv_res.status_code, 201)
+        conv = conv_res.json()
+        self.assertEqual(conv["inquiry"]["status"], InquiryStatus.CONVERTED)
+        self.assertEqual(conv["organization"]["currency"], "NGN")
+        self.assertIn("/login?magic=", conv["invite_url"])
+        project_id = conv["project_id"]
+
+        ms_res = self.http.post(
+            f"/api/v1/admin/projects/{project_id}/milestones",
+            data=json.dumps(
+                {
+                    "title": "API Foundation",
+                    "status": "IN_PROGRESS",
+                    "invoice_amount": 2500000,
+                    "invoice_status": "SENT",
+                    "payment_url": "https://pay.bachs.io/inv_123",
+                }
+            ),
+            content_type="application/json",
+            **self.admin_headers,
+        )
+        self.assertEqual(ms_res.status_code, 201)
+        ms_data = ms_res.json()
+        self.assertEqual(ms_data["invoice_status"], "SENT")
+        self.assertEqual(ms_data["invoice_amount"], 2500000.0)
+
+        task_res = self.http.post(
+            f"/api/v1/admin/projects/{project_id}/tasks",
+            data=json.dumps({"title": "Disposable task", "is_client_visible": True}),
+            content_type="application/json",
+            **self.admin_headers,
+        )
+        self.assertEqual(task_res.status_code, 201)
+        task_id = task_res.json()["id"]
+
+        self.assertEqual(
+            self.http.delete(
+                f"/api/v1/admin/tasks/{task_id}", **self.admin_headers
+            ).status_code,
+            204,
+        )
+        self.assertEqual(
+            self.http.delete(
+                f"/api/v1/admin/milestones/{ms_data['id']}", **self.admin_headers
+            ).status_code,
+            204,
+        )
+        self.assertEqual(
+            self.http.delete(
+                f"/api/v1/admin/projects/{project_id}", **self.admin_headers
+            ).status_code,
+            204,
+        )
+
+        # GitHub README URL rewriting
+        rewritten = rewrite_github_readme_urls(
+            "![Banner](./docs/arch.png) [Guide](docs/setup.md) [Ext](https://lerhem.dev)",
+            "IeRhem/sample",
+            "main",
+        )
+        self.assertIn(
+            "https://raw.githubusercontent.com/IeRhem/sample/main/docs/arch.png",
+            rewritten,
+        )
+        self.assertIn(
+            "https://github.com/IeRhem/sample/blob/main/docs/setup.md",
+            rewritten,
+        )
+        self.assertIn("https://lerhem.dev", rewritten)
+
+        # Purge expired sessions & invites
+        old_time = timezone.now() - timedelta(days=45)
+        UserSession.objects.create(
+            user=self.admin,
+            refresh_jti="old-expired-jti",
+            auth_method=AuthMethod.PASSWORD,
+            expires_at=old_time,
+        )
+        MagicLinkInvite.objects.create(
+            email="old@example.com",
+            token_hash="old-hash-12345",
+            expires_at=old_time,
+        )
+        purged = purge_expired_sessions_and_invites()
+        self.assertGreaterEqual(purged["deleted_sessions"], 1)
+        self.assertGreaterEqual(purged["deleted_invites"], 1)

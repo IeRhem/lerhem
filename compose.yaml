@@ -1,0 +1,21 @@
+services:
+  postgres:
+    image: docker.io/library/postgres:17-alpine
+    container_name: lerhem-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-lerhem}
+      POSTGRES_USER: ${POSTGRES_USER:-lerhem}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-lerhem_dev_password}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - lerhem_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-lerhem} -d ${POSTGRES_DB:-lerhem}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  lerhem_pgdata:
