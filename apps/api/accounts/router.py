@@ -400,3 +400,39 @@ def create_invite(request, payload: InviteCreateIn):
         accepted_at=invite.accepted_at,
         magic_link_url=magic_link_url,
     )
+
+
+@router.get(
+    "/invites",
+    response=list[InviteOut],
+    auth=admin_auth,
+    operation_id="adminListInvites",
+)
+def list_invites(request):
+    invites = MagicLinkInvite.objects.select_related("organization").order_by(
+        "-created_at"
+    )[:50]
+    return [
+        InviteOut(
+            id=inv.id,
+            email=inv.email,
+            full_name=inv.full_name,
+            organization_id=inv.organization_id,
+            expires_at=inv.expires_at,
+            accepted_at=inv.accepted_at,
+            magic_link_url=None,
+        )
+        for inv in invites
+    ]
+
+
+@router.delete(
+    "/invites/{invite_id}",
+    response={204: None},
+    auth=admin_auth,
+    operation_id="adminRevokeInvite",
+)
+def revoke_invite(request, invite_id: UUID):
+    invite = get_object_or_404(MagicLinkInvite, id=invite_id)
+    invite.delete()
+    return 204, None

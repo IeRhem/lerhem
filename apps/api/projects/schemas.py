@@ -37,6 +37,18 @@ class MilestoneOut(Schema):
     invoice_amount: float | None
     invoice_status: str
     payment_url: str
+    client_approved_at: datetime | None = None
+    client_approved_by_name: str = ""
+
+
+class ProjectDocumentOut(Schema):
+    id: UUID
+    title: str
+    original_filename: str
+    content_type: str
+    size_bytes: int
+    is_client_visible: bool
+    created_at: datetime
 
 
 class TaskCommentCreateIn(Schema):
@@ -137,6 +149,7 @@ class AdminProjectOut(Schema):
     progress_percent: int
     milestones: list[MilestoneOut]
     tasks: list[AdminTaskOut]
+    documents: list[ProjectDocumentOut] = Field(default_factory=list)
     updated_at: datetime
 
 
@@ -154,6 +167,7 @@ class PortalProjectOut(Schema):
     progress_percent: int
     milestones: list[MilestoneOut]
     visible_tasks: list[PortalTaskOut]
+    documents: list[ProjectDocumentOut] = Field(default_factory=list)
     updated_at: datetime
 
 

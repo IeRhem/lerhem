@@ -927,3 +927,87 @@ export async function createAdminTaskCommentAction(formData: FormData) {
   revalidatePath("/projects");
   revalidatePath("/portal");
 }
+
+export async function deleteProjectDocumentAction(formData: FormData) {
+  const { accessToken } = await requireAdminSession();
+  const documentId = String(formData.get("document_id") ?? "").trim();
+  if (!documentId) return;
+  await createApiClient({ accessToken }).adminDeleteDocument(documentId);
+  revalidatePath("/projects");
+  revalidatePath("/portal");
+}
+
+export async function updateClientOrgAction(
+  _prev: ActionResult,
+  formData: FormData,
+): Promise<ActionResult> {
+  void _prev;
+  const { accessToken } = await requireAdminSession();
+  const orgId = String(formData.get("organization_id") ?? "").trim();
+  const name = String(formData.get("name") ?? "").trim();
+  const billing_email = String(formData.get("billing_email") ?? "").trim();
+  const website = String(formData.get("website") ?? "").trim();
+  const currency = String(formData.get("currency") ?? "USD").trim();
+  const internal_notes = String(formData.get("internal_notes") ?? "").trim();
+
+  if (!orgId || name.length < 2) {
+    return { ok: false, message: "Organization name is required." };
+  }
+
+  try {
+    await createApiClient({ accessToken }).updateClient(orgId, {
+      name,
+      billing_email,
+      website,
+      currency,
+      internal_notes,
+    });
+    revalidatePath("/projects");
+    revalidatePath("/overview");
+    revalidatePath("/portal");
+    return { ok: true, message: `Updated organization "${name}".` };
+  } catch (error) {
+    return {
+      ok: false,
+      message:
+        error instanceof ApiError
+          ? error.detail
+          : "Failed to update organization.",
+    };
+  }
+}
+
+export async function deleteClientOrgAction(
+  _prev: ActionResult,
+  formData: FormData,
+): Promise<ActionResult> {
+  void _prev;
+  const { accessToken } = await requireAdminSession();
+  const orgId = String(formData.get("organization_id") ?? "").trim();
+  if (!orgId) {
+    return { ok: false, message: "Missing organization identifier." };
+  }
+  try {
+    await createApiClient({ accessToken }).deleteClient(orgId);
+    revalidatePath("/projects");
+    revalidatePath("/overview");
+    revalidatePath("/portal");
+    return { ok: true, message: "Client organization deleted." };
+  } catch (error) {
+    return {
+      ok: false,
+      message:
+        error instanceof ApiError
+          ? error.detail
+          : "Failed to delete organization.",
+    };
+  }
+}
+
+export async function revokeClientInviteAction(formData: FormData) {
+  const { accessToken } = await requireAdminSession();
+  const inviteId = String(formData.get("invite_id") ?? "").trim();
+  if (!inviteId) return;
+  await createApiClient({ accessToken }).revokeInvite(inviteId);
+  revalidatePath("/projects");
+}

@@ -92,6 +92,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/clients/{org_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete Client */
+        delete: operations["adminDeleteClient"];
+        options?: never;
+        head?: never;
+        /** Update Client */
+        patch: operations["adminUpdateClient"];
+        trace?: never;
+    };
+    "/api/v1/admin/documents/{document_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Admin Delete Project Document */
+        delete: operations["adminDeleteProjectDocument"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/github/repos": {
         parameters: {
             query?: never;
@@ -284,6 +319,23 @@ export interface paths {
         patch: operations["adminUpdateProject"];
         trace?: never;
     };
+    "/api/v1/admin/projects/{project_id}/documents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Admin Upload Project Document */
+        post: operations["adminUploadProjectDocument"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/projects/{project_id}/draft-case-study": {
         parameters: {
             query?: never;
@@ -395,11 +447,29 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** List Invites */
+        get: operations["adminListInvites"];
         put?: never;
         /** Create Invite */
         post: operations["authCreateInvite"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/invites/{invite_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Revoke Invite */
+        delete: operations["adminRevokeInvite"];
         options?: never;
         head?: never;
         patch?: never;
@@ -712,6 +782,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/portal/milestones/{milestone_id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Portal Approve Milestone */
+        post: operations["portalApproveMilestone"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/portal/projects": {
         parameters: {
             query?: never;
@@ -809,6 +896,8 @@ export interface components {
         };
         /** AdminProjectOut */
         AdminProjectOut: {
+            /** Documents */
+            documents?: components["schemas"]["ProjectDocumentOut"][];
             /**
              * Id
              * Format: uuid
@@ -1103,6 +1192,19 @@ export interface components {
             slug: string;
             /** Website */
             website: string;
+        };
+        /** ClientOrganizationUpdateIn */
+        ClientOrganizationUpdateIn: {
+            /** Billing Email */
+            billing_email?: string | null;
+            /** Currency */
+            currency?: string | null;
+            /** Internal Notes */
+            internal_notes?: string | null;
+            /** Name */
+            name?: string | null;
+            /** Website */
+            website?: string | null;
         };
         /** GitHubRepoListOut */
         GitHubRepoListOut: {
@@ -1531,6 +1633,13 @@ export interface components {
         };
         /** MilestoneOut */
         MilestoneOut: {
+            /** Client Approved At */
+            client_approved_at?: string | null;
+            /**
+             * Client Approved By Name
+             * @default
+             */
+            client_approved_by_name: string;
             /** Completed At */
             completed_at: string | null;
             /** Description */
@@ -1613,6 +1722,8 @@ export interface components {
         };
         /** PortalProjectOut */
         PortalProjectOut: {
+            /** Documents */
+            documents?: components["schemas"]["ProjectDocumentOut"][];
             /**
              * Id
              * Format: uuid
@@ -1716,6 +1827,29 @@ export interface components {
             summary: string;
             /** Target Launch Date */
             target_launch_date?: string | null;
+        };
+        /** ProjectDocumentOut */
+        ProjectDocumentOut: {
+            /** Content Type */
+            content_type: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Is Client Visible */
+            is_client_visible: boolean;
+            /** Original Filename */
+            original_filename: string;
+            /** Size Bytes */
+            size_bytes: number;
+            /** Title */
+            title: string;
         };
         /** ProjectUpdateIn */
         ProjectUpdateIn: {
@@ -2147,6 +2281,72 @@ export interface operations {
             };
         };
     };
+    adminDeleteClient: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    adminUpdateClient: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClientOrganizationUpdateIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClientOrganizationOut"];
+                };
+            };
+        };
+    };
+    adminDeleteProjectDocument: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                document_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     adminListGithubRepos: {
         parameters: {
             query?: {
@@ -2517,6 +2717,48 @@ export interface operations {
             };
         };
     };
+    adminUploadProjectDocument: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /**
+                     * File
+                     * Format: binary
+                     */
+                    file: string;
+                    /**
+                     * Is Client Visible
+                     * @default true
+                     */
+                    is_client_visible?: boolean;
+                    /**
+                     * Title
+                     * @default
+                     */
+                    title?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectDocumentOut"];
+                };
+            };
+        };
+    };
     adminDraftCaseStudyFromProject: {
         parameters: {
             query?: never;
@@ -2703,6 +2945,26 @@ export interface operations {
             };
         };
     };
+    adminListInvites: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InviteOut"][];
+                };
+            };
+        };
+    };
     authCreateInvite: {
         parameters: {
             query?: never;
@@ -2724,6 +2986,26 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["InviteOut"];
                 };
+            };
+        };
+    };
+    adminRevokeInvite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                invite_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -3133,6 +3415,28 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["NotificationOut"];
+                };
+            };
+        };
+    };
+    portalApproveMilestone: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                milestone_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MilestoneOut"];
                 };
             };
         };

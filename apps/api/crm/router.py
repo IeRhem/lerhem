@@ -14,6 +14,7 @@ from .models import ClientOrganization, CurrencyChoice, Inquiry, InquiryStatus
 from .schemas import (
     ClientOrganizationCreateIn,
     ClientOrganizationOut,
+    ClientOrganizationUpdateIn,
     InquiryAdminOut,
     InquiryConvertIn,
     InquiryConvertOut,
@@ -199,3 +200,34 @@ def create_client(request, payload: ClientOrganizationCreateIn):
         internal_notes=payload.internal_notes,
     )
     return 201, org
+
+
+@admin_crm_router.patch(
+    "/clients/{org_id}",
+    response=ClientOrganizationOut,
+    operation_id="adminUpdateClient",
+)
+def update_client(request, org_id: UUID, payload: ClientOrganizationUpdateIn):
+    org = get_object_or_404(ClientOrganization, id=org_id)
+    updates = payload.dict(exclude_unset=True)
+    for field in ("name", "website", "billing_email", "internal_notes"):
+        if field in updates and isinstance(updates[field], str):
+            updates[field] = updates[field].strip()
+    if "currency" in updates:
+        if updates["currency"] not in CurrencyChoice.values:
+            raise HttpError(400, f"Invalid currency '{updates['currency']}'.")
+    for field, value in updates.items():
+        setattr(org, field, value)
+    org.save()
+    return org
+
+
+@admin_crm_router.delete(
+    "/clients/{org_id}",
+    response={204: None},
+    operation_id="adminDeleteClient",
+)
+def delete_client(request, org_id: UUID):
+    org = get_object_or_404(ClientOrganization, id=org_id)
+    org.delete()
+    return 204, None

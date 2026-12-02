@@ -77,6 +77,13 @@
       },
       "AdminProjectOut": {
         "properties": {
+          "documents": {
+            "items": {
+              "$ref": "#/components/schemas/ProjectDocumentOut"
+            },
+            "title": "Documents",
+            "type": "array"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -816,6 +823,67 @@
           "created_at"
         ],
         "title": "ClientOrganizationOut",
+        "type": "object"
+      },
+      "ClientOrganizationUpdateIn": {
+        "properties": {
+          "billing_email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Billing Email"
+          },
+          "currency": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Currency"
+          },
+          "internal_notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Internal Notes"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "website": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Website"
+          }
+        },
+        "title": "ClientOrganizationUpdateIn",
         "type": "object"
       },
       "GitHubRepoListOut": {
@@ -1797,6 +1865,23 @@
       },
       "MilestoneOut": {
         "properties": {
+          "client_approved_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client Approved At"
+          },
+          "client_approved_by_name": {
+            "default": "",
+            "title": "Client Approved By Name",
+            "type": "string"
+          },
           "completed_at": {
             "anyOf": [
               {
@@ -2053,6 +2138,13 @@
       },
       "PortalProjectOut": {
         "properties": {
+          "documents": {
+            "items": {
+              "$ref": "#/components/schemas/ProjectDocumentOut"
+            },
+            "title": "Documents",
+            "type": "array"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -2282,6 +2374,51 @@
           "slug"
         ],
         "title": "ProjectCreateIn",
+        "type": "object"
+      },
+      "ProjectDocumentOut": {
+        "properties": {
+          "content_type": {
+            "title": "Content Type",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "is_client_visible": {
+            "title": "Is Client Visible",
+            "type": "boolean"
+          },
+          "original_filename": {
+            "title": "Original Filename",
+            "type": "string"
+          },
+          "size_bytes": {
+            "title": "Size Bytes",
+            "type": "integer"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "original_filename",
+          "content_type",
+          "size_bytes",
+          "is_client_visible",
+          "created_at"
+        ],
+        "title": "ProjectDocumentOut",
         "type": "object"
       },
       "ProjectUpdateIn": {
@@ -3144,6 +3281,114 @@
         ]
       }
     },
+    "/api/v1/admin/clients/{org_id}": {
+      "delete": {
+        "operationId": "adminDeleteClient",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "security": [
+          {
+            "AdminJWTAuth": []
+          }
+        ],
+        "summary": "Delete Client",
+        "tags": [
+          "Admin CRM"
+        ]
+      },
+      "patch": {
+        "operationId": "adminUpdateClient",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClientOrganizationUpdateIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientOrganizationOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "AdminJWTAuth": []
+          }
+        ],
+        "summary": "Update Client",
+        "tags": [
+          "Admin CRM"
+        ]
+      }
+    },
+    "/api/v1/admin/documents/{document_id}": {
+      "delete": {
+        "operationId": "adminDeleteProjectDocument",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "document_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Document Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "security": [
+          {
+            "AdminJWTAuth": []
+          }
+        ],
+        "summary": "Admin Delete Project Document",
+        "tags": [
+          "Admin Projects"
+        ]
+      }
+    },
     "/api/v1/admin/github/repos": {
       "get": {
         "operationId": "adminListGithubRepos",
@@ -3747,6 +3992,75 @@
         ]
       }
     },
+    "/api/v1/admin/projects/{project_id}/documents": {
+      "post": {
+        "operationId": "adminUploadProjectDocument",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "properties": {
+                  "file": {
+                    "format": "binary",
+                    "title": "File",
+                    "type": "string"
+                  },
+                  "is_client_visible": {
+                    "default": true,
+                    "title": "Is Client Visible",
+                    "type": "boolean"
+                  },
+                  "title": {
+                    "default": "",
+                    "title": "Title",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "file"
+                ],
+                "title": "MultiPartBodyParams",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectDocumentOut"
+                }
+              }
+            },
+            "description": "Created"
+          }
+        },
+        "security": [
+          {
+            "AdminJWTAuth": []
+          }
+        ],
+        "summary": "Admin Upload Project Document",
+        "tags": [
+          "Admin Projects"
+        ]
+      }
+    },
     "/api/v1/admin/projects/{project_id}/draft-case-study": {
       "post": {
         "operationId": "adminDraftCaseStudyFromProject",
@@ -4051,6 +4365,35 @@
       }
     },
     "/api/v1/auth/invites": {
+      "get": {
+        "operationId": "adminListInvites",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/InviteOut"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "AdminJWTAuth": []
+          }
+        ],
+        "summary": "List Invites",
+        "tags": [
+          "Auth"
+        ]
+      },
       "post": {
         "operationId": "authCreateInvite",
         "parameters": [],
@@ -4082,6 +4425,37 @@
           }
         ],
         "summary": "Create Invite",
+        "tags": [
+          "Auth"
+        ]
+      }
+    },
+    "/api/v1/auth/invites/{invite_id}": {
+      "delete": {
+        "operationId": "adminRevokeInvite",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "invite_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Invite Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "security": [
+          {
+            "AdminJWTAuth": []
+          }
+        ],
+        "summary": "Revoke Invite",
         "tags": [
           "Auth"
         ]
@@ -4658,6 +5032,44 @@
         "summary": "Mark Notification Read",
         "tags": [
           "Notifications"
+        ]
+      }
+    },
+    "/api/v1/portal/milestones/{milestone_id}/approve": {
+      "post": {
+        "operationId": "portalApproveMilestone",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "milestone_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Milestone Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MilestoneOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "AuthenticatedJWTAuth": []
+          }
+        ],
+        "summary": "Portal Approve Milestone",
+        "tags": [
+          "Client Portal"
         ]
       }
     },

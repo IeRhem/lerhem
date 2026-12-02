@@ -23,6 +23,7 @@ import {
   IconReceipt,
   IconRefresh,
   IconSend,
+  IconShieldCheck,
   IconTrash,
   IconWorld,
   IconX,
@@ -51,6 +52,7 @@ import {
   ProjectEditDialog,
   TaskEditDialog,
 } from "./ProjectEditModals";
+import ProjectDocumentsBar from "./ProjectDocumentsBar";
 
 const nextMilestoneStatus: Record<string, string> = {
   PENDING: "IN_PROGRESS",
@@ -362,6 +364,20 @@ export default function ProjectCard({ project }: { project: AdminProjectOut }) {
                               />
                               <span>Due {ms.due_date}</span>
                             </span>
+                          )}
+                          {ms.client_approved_at && (
+                            <StatusBadge
+                              tone="primary"
+                              icon={
+                                <IconShieldCheck
+                                  size={12}
+                                  stroke={2}
+                                  aria-hidden="true"
+                                />
+                              }
+                            >
+                              Client Approved
+                            </StatusBadge>
                           )}
                         </div>
                         {showInvoice && (
@@ -857,6 +873,12 @@ export default function ProjectCard({ project }: { project: AdminProjectOut }) {
           )}
         </div>
       </div>
+
+      <ProjectDocumentsBar
+        projectId={project.id}
+        projectName={project.name}
+        documents={project.documents ?? []}
+      />
 
       <ProjectEditDialog
         project={project}

@@ -8,16 +8,21 @@ import {
   IconCircleCheck,
   IconCircleDashed,
   IconCreditCard,
+  IconDownload,
   IconExternalLink,
+  IconFile,
   IconLogout,
   IconProgress,
   IconReceipt,
+  IconShieldCheck,
   IconWorld,
 } from "@tabler/icons-react";
 import { createApiClient } from "@lerhem/api-client";
 import { Button, Card } from "@lerhem/ui";
 import { logoutAction } from "@/app/actions/auth";
+import { approveMilestoneAction } from "@/app/actions/portal";
 import { StatusBadge, type StatusTone } from "@/components/StatusBadge";
+import SubmitButton from "@/components/SubmitButton";
 import { formatStatusLabel } from "@/lib/formatters";
 import { requireSession } from "@/lib/session";
 import PortalClientCommentForm from "./PortalClientCommentForm";
@@ -77,6 +82,12 @@ function formatMoney(amount: number | null | undefined, currency: string) {
   } catch {
     return `${currency} ${amount.toFixed(2)}`;
   }
+}
+
+function formatBytes(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
 async function ClientPortalContent() {
@@ -294,7 +305,11 @@ async function ClientPortalContent() {
                                 <StatusBadge status={ms.status} />
                               </div>
 
-                              {(ms.due_date || hasInvoice || ms.payment_url) && (
+                              {(ms.due_date ||
+                                hasInvoice ||
+                                ms.payment_url ||
+                                ms.client_approved_at ||
+                                ms.status === "COMPLETED") && (
                                 <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-2.5 text-xs">
                                   <div className="flex flex-wrap items-center gap-2">
                                     {ms.due_date && (
@@ -324,24 +339,64 @@ async function ClientPortalContent() {
                                         {formatStatusLabel(ms.invoice_status)}
                                       </StatusBadge>
                                     )}
+                                    {ms.client_approved_at && (
+                                      <StatusBadge
+                                        tone="primary"
+                                        icon={
+                                          <IconShieldCheck
+                                            size={12}
+                                            stroke={2}
+                                            aria-hidden="true"
+                                          />
+                                        }
+                                      >
+                                        Approved
+                                      </StatusBadge>
+                                    )}
                                   </div>
 
-                                  {ms.payment_url &&
-                                    ms.invoice_status !== "PAID" && (
-                                      <a
-                                        href={ms.payment_url}
-                                        target="_blank"
-                                        rel="noopener noreferrer"
-                                        className="inline-flex items-center gap-1.5 rounded-lg bg-secondary px-3 py-1.5 font-semibold text-secondary-foreground hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-                                      >
-                                        <IconCreditCard
-                                          size={13}
-                                          stroke={1.75}
-                                          aria-hidden="true"
-                                        />
-                                        <span>Pay Invoice</span>
-                                      </a>
-                                    )}
+                                  <div className="flex flex-wrap items-center gap-2">
+                                    {ms.status === "COMPLETED" &&
+                                      !ms.client_approved_at && (
+                                        <form action={approveMilestoneAction}>
+                                          <input
+                                            type="hidden"
+                                            name="milestone_id"
+                                            value={ms.id}
+                                          />
+                                          <SubmitButton
+                                            variant="outline"
+                                            size="sm"
+                                            pendingLabel="Approving…"
+                                            aria-label={`Approve milestone "${ms.title}"`}
+                                          >
+                                            <IconShieldCheck
+                                              size={13}
+                                              stroke={1.75}
+                                              aria-hidden="true"
+                                            />
+                                            <span>Approve Deliverable</span>
+                                          </SubmitButton>
+                                        </form>
+                                      )}
+
+                                    {ms.payment_url &&
+                                      ms.invoice_status !== "PAID" && (
+                                        <a
+                                          href={ms.payment_url}
+                                          target="_blank"
+                                          rel="noopener noreferrer"
+                                          className="inline-flex items-center gap-1.5 rounded-lg bg-secondary px-3 py-1.5 font-semibold text-secondary-foreground hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                                        >
+                                          <IconCreditCard
+                                            size={13}
+                                            stroke={1.75}
+                                            aria-hidden="true"
+                                          />
+                                          <span>Pay Invoice</span>
+                                        </a>
+                                      )}
+                                  </div>
                                 </div>
                               )}
                             </li>
@@ -407,6 +462,52 @@ async function ClientPortalContent() {
                     )}
                   </section>
                 </div>
+
+                {(project.documents?.length ?? 0) > 0 && (
+                  <section
+                    aria-label="Project documents"
+                    className="border-t border-border bg-muted/15 p-6 sm:p-8"
+                  >
+                    <h3 className="flex items-center gap-2 font-heading text-base font-semibold text-foreground">
+                      <IconFile
+                        size={17}
+                        stroke={1.75}
+                        className="text-secondary"
+                        aria-hidden="true"
+                      />
+                      <span>Project Files ({project.documents?.length})</span>
+                    </h3>
+                    <ul className="mt-3 divide-y divide-border/70 rounded-xl border border-border bg-background">
+                      {project.documents?.map((doc) => (
+                        <li
+                          key={doc.id}
+                          className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-xs"
+                        >
+                          <div className="min-w-0 flex-1">
+                            <p className="text-sm font-medium text-foreground break-words">
+                              {doc.title}
+                            </p>
+                            <p className="font-mono text-[11px] text-muted-foreground tabular-nums">
+                              {doc.original_filename} ·{" "}
+                              {formatBytes(doc.size_bytes)}
+                            </p>
+                          </div>
+                          <a
+                            href={`/api/portal/documents/${doc.id}`}
+                            className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-1.5 font-medium text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                          >
+                            <IconDownload
+                              size={14}
+                              stroke={1.75}
+                              aria-hidden="true"
+                            />
+                            <span>Download</span>
+                          </a>
+                        </li>
+                      ))}
+                    </ul>
+                  </section>
+                )}
               </Card>
             );
           })}

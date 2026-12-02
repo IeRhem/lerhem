@@ -32,3 +32,12 @@ export async function submitPortalCommentAction(
     };
   }
 }
+
+export async function approveMilestoneAction(formData: FormData) {
+  const { accessToken } = await requireSession();
+  const milestoneId = String(formData.get("milestone_id") ?? "").trim();
+  if (!milestoneId) return;
+  await createApiClient({ accessToken }).portalApproveMilestone(milestoneId);
+  revalidatePath("/portal");
+  revalidatePath("/projects");
+}

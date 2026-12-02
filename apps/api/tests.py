@@ -910,3 +910,139 @@ class LerhemApiTestSuite(TestCase):
         self.assertEqual(cs["linked_project_id"], str(project.id))
         self.assertEqual(cs["live_url"], "https://delta.lerhem.dev")
         self.assertIn("Ledger Schema", cs["body_markdown"])
+
+    def test_project_documents_milestone_signoff_and_client_invite_management(
+        self,
+    ) -> None:
+        from accounts.models import MagicLinkInvite
+        from crm.models import ClientMembership, ClientOrganization
+        from projects.models import Milestone, MilestoneStatus, Project
+
+        org_a = ClientOrganization.objects.create(
+            name="Org Alpha", slug="org-alpha", currency="USD"
+        )
+        org_b = ClientOrganization.objects.create(
+            name="Org Beta", slug="org-beta", currency="EUR"
+        )
+        user_a = User.objects.create_user(
+            email="client_a@alpha.test", role=UserRole.CLIENT
+        )
+        user_b = User.objects.create_user(
+            email="client_b@beta.test", role=UserRole.CLIENT
+        )
+        ClientMembership.objects.create(organization=org_a, user=user_a)
+        ClientMembership.objects.create(organization=org_b, user=user_b)
+
+        from accounts.router import _create_session_and_tokens
+        from accounts.models import AuthMethod
+        from django.test import RequestFactory
+
+        req = RequestFactory().get("/")
+        tokens_a = _create_session_and_tokens(
+            req, user_a, auth_method=AuthMethod.MAGIC_LINK
+        )
+        tokens_b = _create_session_and_tokens(
+            req, user_b, auth_method=AuthMethod.MAGIC_LINK
+        )
+        headers_a = {"HTTP_AUTHORIZATION": f"Bearer {tokens_a.access}"}
+        headers_b = {"HTTP_AUTHORIZATION": f"Bearer {tokens_b.access}"}
+
+        proj_a = Project.objects.create(
+            organization=org_a, name="Alpha App", slug="alpha-app"
+        )
+        ms_a = Milestone.objects.create(
+            project=proj_a,
+            title="MVP Release",
+            status=MilestoneStatus.COMPLETED,
+        )
+
+        # Client org update
+        patch_org = self.http.patch(
+            f"/api/v1/admin/clients/{org_a.id}",
+            data=json.dumps(
+                {
+                    "name": "Org Alpha Updated",
+                    "currency": "NGN",
+                    "billing_email": "billing@alpha.test",
+                }
+            ),
+            content_type="application/json",
+            **self.admin_headers,
+        )
+        self.assertEqual(patch_org.status_code, 200)
+        self.assertEqual(patch_org.json()["currency"], "NGN")
+
+        # Invite list & revoke
+        inv, _ = MagicLinkInvite.issue_invite(
+            email="pending@alpha.test",
+            full_name="Pending User",
+            organization=org_a,
+            created_by=self.admin,
+        )
+        list_inv = self.http.get("/api/v1/auth/invites", **self.admin_headers)
+        self.assertEqual(list_inv.status_code, 200)
+        self.assertTrue(any(i["id"] == str(inv.id) for i in list_inv.json()))
+        self.assertEqual(
+            self.http.delete(
+                f"/api/v1/auth/invites/{inv.id}", **self.admin_headers
+            ).status_code,
+            204,
+        )
+
+        # Document upload, org scoping, and download + milestone approval
+        with tempfile.TemporaryDirectory() as tmp_media:
+            local_storages = {
+                "default": {
+                    "BACKEND": "django.core.files.storage.FileSystemStorage",
+                    "OPTIONS": {"location": tmp_media, "base_url": "/media/"},
+                },
+                "staticfiles": {
+                    "BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage",
+                },
+            }
+            with override_settings(STORAGES=local_storages, R2_ENABLED=False):
+                doc_file = SimpleUploadedFile(
+                    "spec.pdf", b"%PDF-1.4\n%test", content_type="application/pdf"
+                )
+                up_doc = self.http.post(
+                    f"/api/v1/admin/projects/{proj_a.id}/documents",
+                    data={
+                        "title": "Architecture Spec",
+                        "is_client_visible": "true",
+                        "file": doc_file,
+                    },
+                    **self.admin_headers,
+                )
+                self.assertEqual(up_doc.status_code, 201)
+                doc_id = up_doc.json()["id"]
+
+                # Org A client can download; Org B client cannot
+                dl_a = self.http.get(
+                    f"/api/v1/portal/documents/{doc_id}/download", **headers_a
+                )
+                self.assertEqual(dl_a.status_code, 200)
+                self.assertEqual(dl_a["Content-Type"], "application/pdf")
+
+                dl_b = self.http.get(
+                    f"/api/v1/portal/documents/{doc_id}/download", **headers_b
+                )
+                self.assertEqual(dl_b.status_code, 404)
+
+                self.assertEqual(
+                    self.http.delete(
+                        f"/api/v1/admin/documents/{doc_id}", **self.admin_headers
+                    ).status_code,
+                    204,
+                )
+
+        # Milestone sign-off by Org A client
+        app_b = self.http.post(
+            f"/api/v1/portal/milestones/{ms_a.id}/approve", **headers_b
+        )
+        self.assertEqual(app_b.status_code, 404)
+
+        app_a = self.http.post(
+            f"/api/v1/portal/milestones/{ms_a.id}/approve", **headers_a
+        )
+        self.assertEqual(app_a.status_code, 200)
+        self.assertIsNotNone(app_a.json()["client_approved_at"])

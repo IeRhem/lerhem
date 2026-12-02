@@ -1,10 +1,16 @@
 from decimal import Decimal
-from uuid import UUID
+import mimetypes
+import os
+from uuid import UUID, uuid4
+from botocore.exceptions import BotoCoreError, ClientError
 from django.conf import settings
+from django.core.files.base import ContentFile
+from django.core.files.storage import default_storage
+from django.http import HttpResponse
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from django.utils.text import slugify
-from ninja import Router
+from ninja import File, Form, Router, UploadedFile
 from ninja.errors import HttpError
 
 from accounts.models import UserRole
@@ -19,6 +25,7 @@ from .models import (
     Milestone,
     MilestoneStatus,
     Project,
+    ProjectDocument,
     ProjectStatus,
     Task,
     TaskComment,
@@ -37,6 +44,7 @@ from .schemas import (
     PortalProjectOut,
     PortalTaskOut,
     ProjectCreateIn,
+    ProjectDocumentOut,
     ProjectUpdateIn,
     TaskCommentCreateIn,
     TaskCommentOut,
@@ -98,7 +106,29 @@ def _serialize_portal_task(task: Task) -> PortalTaskOut:
     )
 
 
+MAX_DOCUMENT_UPLOAD_BYTES = 10 * 1024 * 1024
+ALLOWED_DOCUMENT_EXTENSIONS = {
+    ".pdf",
+    ".png",
+    ".jpg",
+    ".jpeg",
+    ".webp",
+    ".zip",
+    ".txt",
+    ".md",
+    ".csv",
+    ".docx",
+    ".xlsx",
+}
+
+
 def _serialize_milestone(milestone: Milestone) -> MilestoneOut:
+    approved_by_name = ""
+    if milestone.client_approved_by_id and milestone.client_approved_by:
+        approved_by_name = (
+            milestone.client_approved_by.full_name
+            or milestone.client_approved_by.email
+        )
     return MilestoneOut(
         id=milestone.id,
         title=milestone.title,
@@ -114,12 +144,27 @@ def _serialize_milestone(milestone: Milestone) -> MilestoneOut:
         ),
         invoice_status=milestone.invoice_status,
         payment_url=milestone.payment_url,
+        client_approved_at=milestone.client_approved_at,
+        client_approved_by_name=approved_by_name,
+    )
+
+
+def _serialize_document(doc: ProjectDocument) -> ProjectDocumentOut:
+    return ProjectDocumentOut(
+        id=doc.id,
+        title=doc.title,
+        original_filename=doc.original_filename,
+        content_type=doc.content_type,
+        size_bytes=doc.size_bytes,
+        is_client_visible=doc.is_client_visible,
+        created_at=doc.created_at,
     )
 
 
 def _serialize_admin_project(project: Project) -> AdminProjectOut:
     milestones = list(project.milestones.all())
     tasks = list(project.tasks.all())
+    documents = list(project.documents.all())
     return AdminProjectOut(
         id=project.id,
         organization_id=project.organization_id,
@@ -136,6 +181,7 @@ def _serialize_admin_project(project: Project) -> AdminProjectOut:
         progress_percent=_compute_progress(milestones, tasks),
         milestones=[_serialize_milestone(m) for m in milestones],
         tasks=[_serialize_admin_task(t) for t in tasks],
+        documents=[_serialize_document(d) for d in documents],
         updated_at=project.updated_at,
     )
 
@@ -144,6 +190,7 @@ def _serialize_portal_project(project: Project) -> PortalProjectOut:
     milestones = list(project.milestones.all())
     all_tasks = list(project.tasks.all())
     visible_tasks = [t for t in all_tasks if t.is_client_visible]
+    visible_docs = [d for d in project.documents.all() if d.is_client_visible]
     return PortalProjectOut(
         id=project.id,
         organization_name=project.organization.name,
@@ -158,14 +205,16 @@ def _serialize_portal_project(project: Project) -> PortalProjectOut:
         progress_percent=_compute_progress(milestones, visible_tasks or all_tasks),
         milestones=[_serialize_milestone(m) for m in milestones],
         visible_tasks=[_serialize_portal_task(t) for t in visible_tasks],
+        documents=[_serialize_document(d) for d in visible_docs],
         updated_at=project.updated_at,
     )
 
 
 def _project_queryset():
     return Project.objects.select_related("organization").prefetch_related(
-        "milestones",
+        "milestones__client_approved_by",
         "tasks__comments__author",
+        "documents",
     )
 
 
@@ -561,3 +610,146 @@ def portal_create_task_comment(
             ),
         )
     return 201, _serialize_comment(comment)
+
+
+@admin_projects_router.post(
+    "/projects/{project_id}/documents",
+    response={201: ProjectDocumentOut},
+    operation_id="adminUploadProjectDocument",
+)
+def admin_upload_project_document(
+    request,
+    project_id: UUID,
+    file: UploadedFile = File(...),
+    title: str = Form(""),
+    is_client_visible: bool = Form(True),
+):
+    project = get_object_or_404(Project, id=project_id)
+    if file.size is not None and file.size > MAX_DOCUMENT_UPLOAD_BYTES:
+        raise HttpError(400, "File must be 10 MB or smaller.")
+
+    orig_name = os.path.basename(file.name or "document")[:220]
+    ext = os.path.splitext(orig_name)[1].lower()
+    if ext not in ALLOWED_DOCUMENT_EXTENSIONS:
+        raise HttpError(
+            400,
+            "Unsupported file type. Allowed: PDF, PNG, JPG, WEBP, ZIP, TXT, MD, CSV, DOCX, XLSX.",
+        )
+
+    raw_bytes = file.read()
+    if not raw_bytes:
+        raise HttpError(400, "Uploaded file is empty.")
+    if len(raw_bytes) > MAX_DOCUMENT_UPLOAD_BYTES:
+        raise HttpError(400, "File must be 10 MB or smaller.")
+
+    target_path = f"projects/{project.id}/{uuid4().hex}{ext}"
+    try:
+        saved_path = default_storage.save(target_path, ContentFile(raw_bytes))
+    except (BotoCoreError, ClientError, OSError) as exc:
+        raise HttpError(
+            502,
+            "Could not upload document to storage.",
+        ) from exc
+
+    guessed_type = (
+        getattr(file, "content_type", None)
+        or mimetypes.guess_type(orig_name)[0]
+        or "application/octet-stream"
+    )
+    doc = ProjectDocument.objects.create(
+        project=project,
+        uploaded_by=request.auth,
+        title=(title.strip() or orig_name)[:200],
+        file_path=saved_path,
+        original_filename=orig_name,
+        content_type=guessed_type[:120],
+        size_bytes=len(raw_bytes),
+        is_client_visible=is_client_visible,
+    )
+    return 201, _serialize_document(doc)
+
+
+@admin_projects_router.delete(
+    "/documents/{document_id}",
+    response={204: None},
+    operation_id="adminDeleteProjectDocument",
+)
+def admin_delete_project_document(request, document_id: UUID):
+    doc = get_object_or_404(ProjectDocument, id=document_id)
+    if doc.file_path:
+        try:
+            default_storage.delete(doc.file_path)
+        except (BotoCoreError, ClientError, OSError):
+            pass
+    doc.delete()
+    return 204, None
+
+
+@portal_projects_router.get(
+    "/documents/{document_id}/download",
+    include_in_schema=False,
+)
+def portal_download_project_document(request, document_id: UUID):
+    doc = get_object_or_404(
+        ProjectDocument.objects.select_related("project"),
+        id=document_id,
+    )
+    user = request.auth
+    if user.role != UserRole.ADMIN and not user.is_superuser:
+        has_access = (
+            doc.is_client_visible
+            and ClientMembership.objects.filter(
+                user=user,
+                organization_id=doc.project.organization_id,
+            ).exists()
+        )
+        if not has_access:
+            raise HttpError(404, "Document not found.")
+
+    try:
+        with default_storage.open(doc.file_path, "rb") as fh:
+            data = fh.read()
+    except (FileNotFoundError, ClientError, BotoCoreError, OSError) as exc:
+        raise HttpError(404, "Document file not found in storage.") from exc
+
+    safe_name = os.path.basename(doc.original_filename).replace('"', "'")
+    response = HttpResponse(data, content_type=doc.content_type)
+    response["Content-Disposition"] = f'attachment; filename="{safe_name}"'
+    response["X-Content-Type-Options"] = "nosniff"
+    return response
+
+
+@portal_projects_router.post(
+    "/milestones/{milestone_id}/approve",
+    response=MilestoneOut,
+    operation_id="portalApproveMilestone",
+)
+def portal_approve_milestone(request, milestone_id: UUID):
+    milestone = get_object_or_404(
+        Milestone.objects.select_related("project__organization", "client_approved_by"),
+        id=milestone_id,
+    )
+    user = request.auth
+    if user.role != UserRole.ADMIN and not user.is_superuser:
+        has_access = ClientMembership.objects.filter(
+            user=user,
+            organization_id=milestone.project.organization_id,
+        ).exists()
+        if not has_access:
+            raise HttpError(404, "Milestone not found.")
+
+    if not milestone.client_approved_at:
+        milestone.client_approved_at = timezone.now()
+        milestone.client_approved_by = user
+        milestone.save(update_fields=["client_approved_at", "client_approved_by"])
+        notify_admins(
+            category=NotificationCategory.PROJECT_UPDATE,
+            severity=NotificationSeverity.INFO,
+            title=f"Milestone approved: {milestone.title}",
+            body=(
+                f"{user.full_name or user.email} signed off on milestone "
+                f"'{milestone.title}' for {milestone.project.name}."
+            ),
+            action_url="/projects",
+        )
+    return _serialize_milestone(milestone)

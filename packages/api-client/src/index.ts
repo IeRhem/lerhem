@@ -20,6 +20,7 @@ export type InquirySubmittedOut = Schemas["InquirySubmittedOut"];
 export type InquiryAdminOut = Schemas["InquiryAdminOut"];
 export type ClientOrganizationOut = Schemas["ClientOrganizationOut"];
 export type ClientOrganizationCreateIn = Schemas["ClientOrganizationCreateIn"];
+export type ClientOrganizationUpdateIn = Schemas["ClientOrganizationUpdateIn"];
 export type AdminOverviewOut = Schemas["AdminOverviewOut"];
 export type AdminProjectOut = Schemas["AdminProjectOut"];
 export type GitHubRepoOut = Schemas["GitHubRepoOut"];
@@ -27,6 +28,7 @@ export type GitHubRepoListOut = Schemas["GitHubRepoListOut"];
 export type ProjectCreateIn = Schemas["ProjectCreateIn"];
 export type MilestoneOut = Schemas["MilestoneOut"];
 export type MilestoneCreateIn = Schemas["MilestoneCreateIn"];
+export type ProjectDocumentOut = Schemas["ProjectDocumentOut"];
 export type AdminTaskOut = Schemas["AdminTaskOut"];
 export type TaskCreateIn = Schemas["TaskCreateIn"];
 export type PortalProjectOut = Schemas["PortalProjectOut"];
@@ -179,6 +181,11 @@ export function createApiClient(options: ApiClientOptions = {}) {
         method: "POST",
         body: JSON.stringify(payload),
       }),
+    listInvites: () => request<InviteOut[]>("/api/v1/auth/invites"),
+    revokeInvite: (inviteId: string) =>
+      request<void>(`/api/v1/auth/invites/${inviteId}`, {
+        method: "DELETE",
+      }),
 
     // Public Portfolio & Inquiries
     getSiteSettings: () =>
@@ -236,6 +243,18 @@ export function createApiClient(options: ApiClientOptions = {}) {
       request<ClientOrganizationOut>("/api/v1/admin/clients", {
         method: "POST",
         body: JSON.stringify(payload),
+      }),
+    updateClient: (
+      orgId: string,
+      payload: Schemas["ClientOrganizationUpdateIn"],
+    ) =>
+      request<ClientOrganizationOut>(`/api/v1/admin/clients/${orgId}`, {
+        method: "PATCH",
+        body: JSON.stringify(payload),
+      }),
+    deleteClient: (orgId: string) =>
+      request<void>(`/api/v1/admin/clients/${orgId}`, {
+        method: "DELETE",
       }),
 
     // Admin Content CMS
@@ -354,6 +373,10 @@ export function createApiClient(options: ApiClientOptions = {}) {
       request<void>(`/api/v1/admin/tasks/${taskId}`, {
         method: "DELETE",
       }),
+    adminDeleteDocument: (documentId: string) =>
+      request<void>(`/api/v1/admin/documents/${documentId}`, {
+        method: "DELETE",
+      }),
 
     // Client Portal
     portalListProjects: () =>
@@ -362,6 +385,10 @@ export function createApiClient(options: ApiClientOptions = {}) {
       request<PortalProjectOut>(
         `/api/v1/portal/projects/${encodeURIComponent(slug)}`,
       ),
+    portalApproveMilestone: (milestoneId: string) =>
+      request<MilestoneOut>(`/api/v1/portal/milestones/${milestoneId}/approve`, {
+        method: "POST",
+      }),
     portalCreateTaskComment: (taskId: string, body: string) =>
       request<Schemas["TaskCommentOut"]>(
         `/api/v1/portal/tasks/${taskId}/comments`,

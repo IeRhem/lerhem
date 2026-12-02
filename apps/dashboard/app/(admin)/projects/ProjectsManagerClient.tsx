@@ -15,18 +15,22 @@ import {
 import type {
   AdminProjectOut,
   ClientOrganizationOut,
+  InviteOut,
 } from "@lerhem/api-client";
 import { Button, Card } from "@lerhem/ui";
+import ClientsManagerModal from "./ClientsManagerModal";
 import ProjectCard from "./ProjectCard";
 import ProjectModals from "./ProjectModals";
 
 export default function ProjectsManagerClient({
   clients,
   projects,
+  invites,
   initialQuery = "",
 }: {
   clients: ClientOrganizationOut[];
   projects: AdminProjectOut[];
+  invites: InviteOut[];
   initialQuery?: string;
 }) {
   const router = useRouter();
@@ -36,6 +40,7 @@ export default function ProjectsManagerClient({
   const [query, setQuery] = useState(initialQuery);
   const [selectedOrg, setSelectedOrg] = useState("ALL");
   const [clientModalOpen, setClientModalOpen] = useState(false);
+  const [clientsManagerOpen, setClientsManagerOpen] = useState(false);
   const [inviteModalOpen, setInviteModalOpen] = useState(false);
   const [projectModalOpen, setProjectModalOpen] = useState(false);
 
@@ -98,6 +103,15 @@ export default function ProjectsManagerClient({
             <IconSend size={16} stroke={1.75} aria-hidden="true" />
             <span>Invite Client</span>
           </Button>
+          {(clients.length > 0 || invites.length > 0) && (
+            <Button
+              variant="ghost"
+              onClick={() => setClientsManagerOpen(true)}
+            >
+              <IconUsers size={16} stroke={1.75} aria-hidden="true" />
+              <span>Clients &amp; Invites</span>
+            </Button>
+          )}
         </div>
 
         {projects.length > 0 && (
@@ -251,6 +265,12 @@ export default function ProjectsManagerClient({
         onCloseInviteModal={() => setInviteModalOpen(false)}
         projectModalOpen={projectModalOpen}
         onCloseProjectModal={() => setProjectModalOpen(false)}
+      />
+      <ClientsManagerModal
+        open={clientsManagerOpen}
+        onClose={() => setClientsManagerOpen(false)}
+        clients={clients}
+        invites={invites}
       />
     </div>
   );
