@@ -1046,3 +1046,197 @@ class LerhemApiTestSuite(TestCase):
         )
         self.assertEqual(app_a.status_code, 200)
         self.assertIsNotNone(app_a.json()["client_approved_at"])
+
+    def test_testimonials_bachs_billing_webhook_and_scheduled_tasks(self) -> None:
+        import hashlib
+        import hmac
+        from unittest.mock import MagicMock, patch
+        from django.core.management import call_command
+        from django_q.models import Schedule
+        from accounts.models import AuthMethod
+        from accounts.router import _create_session_and_tokens
+        from django.test import RequestFactory
+        from crm.models import ClientMembership, ClientOrganization
+        from notifications.models import Notification, NotificationCategory
+        from projects.models import InvoiceStatus, Milestone, Project, ProjectStatus
+
+        org = ClientOrganization.objects.create(
+            name="Kora Labs", slug="kora-labs", billing_email="finance@kora.test", currency="USD"
+        )
+        client_user = User.objects.create_user(
+            email="founder@kora.test", full_name="Ada Founder", role=UserRole.CLIENT
+        )
+        ClientMembership.objects.create(organization=org, user=client_user)
+        req = RequestFactory().get("/")
+        client_tokens = _create_session_and_tokens(
+            req, client_user, auth_method=AuthMethod.MAGIC_LINK
+        )
+        client_headers = {"HTTP_AUTHORIZATION": f"Bearer {client_tokens.access}"}
+
+        # 1. Testimonials: admin CRUD, public visibility, and portal gating
+        draft_res = self.http.post(
+            "/api/v1/admin/testimonials",
+            data=json.dumps(
+                {
+                    "author_name": "Kofi Mensah",
+                    "author_role": "CTO",
+                    "company": "FinGrid",
+                    "quote": "Shipping our settlement layer with leRhem was seamless from spec to launch.",
+                    "status": "DRAFT",
+                    "featured_order": 1,
+                }
+            ),
+            content_type="application/json",
+            **self.admin_headers,
+        )
+        self.assertEqual(draft_res.status_code, 201)
+        t_id = draft_res.json()["id"]
+
+        pub_before = self.http.get("/api/v1/content/testimonials")
+        self.assertEqual(pub_before.status_code, 200)
+        self.assertEqual(len(pub_before.json()), 0)
+
+        patch_t = self.http.patch(
+            f"/api/v1/admin/testimonials/{t_id}",
+            data=json.dumps({"status": "PUBLISHED"}),
+            content_type="application/json",
+            **self.admin_headers,
+        )
+        self.assertEqual(patch_t.status_code, 200)
+        self.assertEqual(patch_t.json()["status"], "PUBLISHED")
+
+        pub_after = self.http.get("/api/v1/content/testimonials")
+        self.assertEqual(len(pub_after.json()), 1)
+        self.assertEqual(pub_after.json()[0]["author_name"], "Kofi Mensah")
+
+        project = Project.objects.create(
+            organization=org,
+            name="Kora Core",
+            slug="kora-core",
+            status=ProjectStatus.ACTIVE,
+        )
+        blocked_portal_t = self.http.post(
+            f"/api/v1/portal/projects/{project.slug}/testimonial",
+            data=json.dumps(
+                {
+                    "author_role": "Founder",
+                    "quote": "Delivered on schedule with great architecture.",
+                }
+            ),
+            content_type="application/json",
+            **client_headers,
+        )
+        self.assertEqual(blocked_portal_t.status_code, 400)
+
+        project.status = ProjectStatus.COMPLETED
+        project.save(update_fields=["status"])
+        portal_t = self.http.post(
+            f"/api/v1/portal/projects/{project.slug}/testimonial",
+            data=json.dumps(
+                {
+                    "author_role": "Founder",
+                    "quote": "Delivered on schedule with great architecture and clean handoff.",
+                }
+            ),
+            content_type="application/json",
+            **client_headers,
+        )
+        self.assertEqual(portal_t.status_code, 201)
+        self.assertEqual(portal_t.json()["project_name"], "Kora Core")
+        # Portal submissions stay DRAFT until admin publishes
+        self.assertEqual(len(self.http.get("/api/v1/content/testimonials").json()), 1)
+
+        del_t = self.http.delete(
+            f"/api/v1/admin/testimonials/{t_id}", **self.admin_headers
+        )
+        self.assertEqual(del_t.status_code, 204)
+
+        # 2. Bachs.io checkout generation & idempotent webhook signature verification
+        milestone = Milestone.objects.create(
+            project=project,
+            title="Production Handoff",
+            invoice_amount=1250,
+            invoice_status=InvoiceStatus.DRAFT,
+        )
+        mock_response = MagicMock()
+        mock_response.status_code = 200
+        mock_response.json.return_value = {
+            "checkout_url": "https://checkout.bachs.io/sess_abc123"
+        }
+        with (
+            override_settings(
+                BACHS_SECRET_KEY="bk_test_secret",
+                BACHS_WEBHOOK_SECRET="whsec_test_123",
+            ),
+            patch("projects.billing.httpx.post", return_value=mock_response),
+        ):
+            chk_res = self.http.post(
+                f"/api/v1/admin/milestones/{milestone.id}/checkout",
+                **self.admin_headers,
+            )
+            self.assertEqual(chk_res.status_code, 200)
+            self.assertEqual(
+                chk_res.json()["payment_url"], "https://checkout.bachs.io/sess_abc123"
+            )
+            self.assertEqual(chk_res.json()["invoice_status"], "SENT")
+
+            webhook_payload = json.dumps(
+                {
+                    "event": "payment.succeeded",
+                    "reference": str(milestone.id),
+                }
+            ).encode("utf-8")
+
+            bad_sig = self.http.post(
+                "/api/v1/webhooks/bachs",
+                data=webhook_payload,
+                content_type="application/json",
+                HTTP_X_BACHS_SIGNATURE="invalid-sig",
+            )
+            self.assertEqual(bad_sig.status_code, 401)
+
+            valid_sig = hmac.new(
+                b"whsec_test_123", webhook_payload, hashlib.sha256
+            ).hexdigest()
+            before_billing_notifs = Notification.objects.filter(
+                category=NotificationCategory.BILLING
+            ).count()
+
+            ok_wh = self.http.post(
+                "/api/v1/webhooks/bachs",
+                data=webhook_payload,
+                content_type="application/json",
+                HTTP_X_BACHS_SIGNATURE=f"sha256={valid_sig}",
+            )
+            self.assertEqual(ok_wh.status_code, 200)
+            self.assertTrue(ok_wh.json()["updated"])
+            milestone.refresh_from_db()
+            self.assertEqual(milestone.invoice_status, InvoiceStatus.PAID)
+            self.assertEqual(
+                Notification.objects.filter(category=NotificationCategory.BILLING).count(),
+                before_billing_notifs + 1,
+            )
+
+            # Second identical webhook delivery is idempotent
+            dup_wh = self.http.post(
+                "/api/v1/webhooks/bachs",
+                data=webhook_payload,
+                content_type="application/json",
+                HTTP_X_BACHS_SIGNATURE=valid_sig,
+            )
+            self.assertEqual(dup_wh.status_code, 200)
+            self.assertFalse(dup_wh.json()["updated"])
+            self.assertEqual(
+                Notification.objects.filter(category=NotificationCategory.BILLING).count(),
+                before_billing_notifs + 1,
+            )
+
+        # 3. Idempotent Django-Q2 scheduled task registration
+        call_command("setup_scheduled_tasks")
+        call_command("setup_scheduled_tasks")
+        self.assertEqual(
+            Schedule.objects.filter(
+                name="purge-expired-sessions-and-invites"
+            ).count(),
+            1,
+        )

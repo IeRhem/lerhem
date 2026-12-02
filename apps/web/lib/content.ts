@@ -5,6 +5,7 @@ import {
   type CaseStudyPublicOut,
   type JournalEntryPublicOut,
   type SiteSettingsOut,
+  type TestimonialPublicOut,
 } from "@lerhem/api-client";
 
 const defaultSiteSettings: SiteSettingsOut = {
@@ -80,5 +81,19 @@ export async function getPublishedJournalEntry(
     return await createApiClient().getPublishedJournalEntry(slug);
   } catch {
     return null;
+  }
+}
+
+export async function getPublishedTestimonials(): Promise<
+  TestimonialPublicOut[]
+> {
+  "use cache";
+  cacheLife("hours");
+  cacheTag("testimonials");
+
+  try {
+    return await createApiClient().listPublishedTestimonials();
+  } catch {
+    return [];
   }
 }

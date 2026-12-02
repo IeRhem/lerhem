@@ -11,6 +11,7 @@ import {
   IconExternalLink,
   IconEye,
   IconEyeOff,
+  IconMessageStar,
   IconPencil,
   IconPlus,
   IconTrash,
@@ -19,6 +20,7 @@ import type {
   CaseStudyAdminOut,
   JournalEntryAdminOut,
   SiteSettingsOut,
+  TestimonialAdminOut,
 } from "@lerhem/api-client";
 import { Button, Card, ModalDialog, ResponsiveTable } from "@lerhem/ui";
 import {
@@ -34,9 +36,19 @@ import CaseStudyEditorModal from "./CaseStudyEditorModal";
 import GithubImportModal from "./GithubImportModal";
 import JournalEditorModal from "./JournalEditorModal";
 import SettingsFormClient from "./SettingsFormClient";
+import TestimonialsTabPanel from "./TestimonialsTabPanel";
 
-export type ContentTab = "case-studies" | "journal" | "contact";
-const TAB_ORDER: readonly ContentTab[] = ["case-studies", "journal", "contact"];
+export type ContentTab =
+  | "case-studies"
+  | "journal"
+  | "testimonials"
+  | "contact";
+const TAB_ORDER: readonly ContentTab[] = [
+  "case-studies",
+  "journal",
+  "testimonials",
+  "contact",
+];
 
 type DeleteTarget = {
   kind: "case-study" | "journal";
@@ -47,24 +59,29 @@ type DeleteTarget = {
 export default function ContentManagerClient({
   caseStudies,
   journalEntries,
+  testimonials,
   settings,
   initialTab = "case-studies",
 }: {
   caseStudies: CaseStudyAdminOut[];
   journalEntries: JournalEntryAdminOut[];
+  testimonials: TestimonialAdminOut[];
   settings: SiteSettingsOut;
   initialTab?: ContentTab;
 }) {
   const baseId = useId();
   const csTabId = `${baseId}-tab-cs`;
   const journalTabId = `${baseId}-tab-journal`;
+  const testimonialsTabId = `${baseId}-tab-testimonials`;
   const contactTabId = `${baseId}-tab-contact`;
   const csPanelId = `${baseId}-panel-cs`;
   const journalPanelId = `${baseId}-panel-journal`;
+  const testimonialsPanelId = `${baseId}-panel-testimonials`;
   const contactPanelId = `${baseId}-panel-contact`;
 
   const csTabRef = useRef<HTMLButtonElement>(null);
   const journalTabRef = useRef<HTMLButtonElement>(null);
+  const testimonialsTabRef = useRef<HTMLButtonElement>(null);
   const contactTabRef = useRef<HTMLButtonElement>(null);
 
   const github = useGithubRepos();
@@ -78,6 +95,10 @@ export default function ContentManagerClient({
   const [journalEditorOpen, setJournalEditorOpen] = useState(false);
   const [editingJournal, setEditingJournal] =
     useState<JournalEntryAdminOut | null>(null);
+
+  const [testimonialEditorOpen, setTestimonialEditorOpen] = useState(false);
+  const [editingTestimonial, setEditingTestimonial] =
+    useState<TestimonialAdminOut | null>(null);
 
   const [deleteTarget, setDeleteTarget] = useState<DeleteTarget | null>(null);
   const [deleteError, setDeleteError] = useState("");
@@ -135,6 +156,8 @@ export default function ContentManagerClient({
       csTabRef.current?.focus();
     } else if (next === "journal") {
       journalTabRef.current?.focus();
+    } else if (next === "testimonials") {
+      testimonialsTabRef.current?.focus();
     } else {
       contactTabRef.current?.focus();
     }
@@ -230,6 +253,35 @@ export default function ContentManagerClient({
           </button>
 
           <button
+            ref={testimonialsTabRef}
+            id={testimonialsTabId}
+            type="button"
+            role="tab"
+            aria-selected={activeTab === "testimonials"}
+            aria-controls={testimonialsPanelId}
+            tabIndex={activeTab === "testimonials" ? 0 : -1}
+            onClick={() => setActiveTab("testimonials")}
+            onKeyDown={handleTabKeyDown}
+            className={`inline-flex min-h-10 items-center gap-2 rounded-lg px-3.5 py-1.5 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${
+              activeTab === "testimonials"
+                ? "bg-foreground font-semibold text-background shadow-xs"
+                : "font-medium text-muted-foreground hover:bg-muted/70 hover:text-foreground"
+            }`}
+          >
+            <IconMessageStar size={16} stroke={1.75} aria-hidden="true" />
+            <span>Testimonials</span>
+            <span
+              className={`rounded-md px-1.5 py-0.5 text-[11px] font-semibold tabular-nums ${
+                activeTab === "testimonials"
+                  ? "bg-background/15 text-background"
+                  : "bg-muted text-muted-foreground"
+              }`}
+            >
+              {testimonials.length}
+            </span>
+          </button>
+
+          <button
             ref={contactTabRef}
             id={contactTabId}
             type="button"
@@ -266,17 +318,24 @@ export default function ContentManagerClient({
             )}
             <Button
               variant="primary"
-              onClick={() =>
-                activeTab === "case-studies"
-                  ? openNewCaseStudy()
-                  : openNewJournal()
-              }
+              onClick={() => {
+                if (activeTab === "case-studies") {
+                  openNewCaseStudy();
+                } else if (activeTab === "journal") {
+                  openNewJournal();
+                } else {
+                  setEditingTestimonial(null);
+                  setTestimonialEditorOpen(true);
+                }
+              }}
             >
               <IconPlus size={16} stroke={2} aria-hidden="true" />
               <span>
                 {activeTab === "case-studies"
                   ? "New Case Study"
-                  : "New Journal Entry"}
+                  : activeTab === "journal"
+                    ? "New Journal Entry"
+                    : "New Testimonial"}
               </span>
             </Button>
           </div>
@@ -633,6 +692,31 @@ export default function ContentManagerClient({
             })}
           </ResponsiveTable>
         )}
+      </section>
+
+      {/* Testimonials Tab Panel */}
+      <section
+        id={testimonialsPanelId}
+        role="tabpanel"
+        aria-labelledby={testimonialsTabId}
+        hidden={activeTab !== "testimonials"}
+        className="space-y-4"
+      >
+        <TestimonialsTabPanel
+          testimonials={testimonials}
+          editorOpen={testimonialEditorOpen}
+          editing={editingTestimonial}
+          onOpenNew={() => {
+            setEditingTestimonial(null);
+            setTestimonialEditorOpen(true);
+          }}
+          onOpenEdit={(item) => {
+            setEditingTestimonial(item);
+            setTestimonialEditorOpen(true);
+          }}
+          onCloseEditor={() => setTestimonialEditorOpen(false)}
+          onBanner={setBannerMessage}
+        />
       </section>
 
       {/* Contact & WhatsApp Settings Tab Panel */}

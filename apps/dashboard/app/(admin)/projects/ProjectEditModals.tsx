@@ -1,7 +1,7 @@
 "use client";
 
-import { useActionState, useId, useState } from "react";
-import { IconCheck, IconTrash } from "@tabler/icons-react";
+import { useActionState, useId, useState, useTransition } from "react";
+import { IconCheck, IconLinkPlus, IconTrash } from "@tabler/icons-react";
 import type {
   AdminProjectOut,
   AdminTaskOut,
@@ -9,6 +9,7 @@ import type {
 } from "@lerhem/api-client";
 import { Button, Input, ModalDialog, Textarea } from "@lerhem/ui";
 import {
+  createMilestoneCheckoutAction,
   deleteProjectAction,
   updateMilestoneAction,
   updateProjectAction,
@@ -257,10 +258,26 @@ function MilestoneEditForm({
 }) {
   const statusId = useId();
   const invStatusId = useId();
+  const [paymentUrl, setPaymentUrl] = useState(milestone.payment_url);
+  const [checkoutResult, setCheckoutResult] = useState<ActionResult | null>(
+    null,
+  );
+  const [generatingCheckout, startCheckoutTransition] = useTransition();
   const [state, formAction, pending] = useActionState(
     updateMilestoneAction,
     initialResult,
   );
+
+  function handleGenerateCheckout() {
+    setCheckoutResult(null);
+    startCheckoutTransition(async () => {
+      const res = await createMilestoneCheckoutAction(milestone.id);
+      setCheckoutResult(res);
+      if (res.ok && res.paymentUrl) {
+        setPaymentUrl(res.paymentUrl);
+      }
+    });
+  }
 
   return (
     <form action={formAction} className="space-y-4">
@@ -325,9 +342,38 @@ function MilestoneEditForm({
       />
 
       <div className="space-y-3 rounded-xl border border-border bg-muted/25 p-4">
-        <p className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">
-          Milestone Billing ({currency})
-        </p>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">
+            Milestone Billing ({currency})
+          </p>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={generatingCheckout || pending}
+            onClick={handleGenerateCheckout}
+          >
+            <IconLinkPlus size={14} stroke={1.75} aria-hidden="true" />
+            <span>
+              {generatingCheckout ? "Generating…" : "Generate Bachs Link"}
+            </span>
+          </Button>
+        </div>
+
+        {checkoutResult?.message && (
+          <p
+            role={checkoutResult.ok ? "status" : "alert"}
+            aria-live="polite"
+            className={`rounded-lg px-3 py-2 text-xs font-medium ${
+              checkoutResult.ok
+                ? "bg-primary/20 text-foreground"
+                : "border border-destructive/30 bg-destructive/10 text-destructive"
+            }`}
+          >
+            {checkoutResult.message}
+          </p>
+        )}
+
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Input
             type="number"
@@ -368,7 +414,8 @@ function MilestoneEditForm({
           name="payment_url"
           label="Payment / receipt link (Bachs.io or Stripe)"
           hint="Shown as a Pay Invoice button on the client portal when set."
-          defaultValue={milestone.payment_url}
+          value={paymentUrl}
+          onChange={(e) => setPaymentUrl(e.target.value)}
         />
       </div>
 

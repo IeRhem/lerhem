@@ -266,6 +266,23 @@ export interface paths {
         patch: operations["adminUpdateMilestone"];
         trace?: never;
     };
+    "/api/v1/admin/milestones/{milestone_id}/checkout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Admin Create Milestone Checkout */
+        post: operations["adminCreateMilestoneCheckout"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/overview": {
         parameters: {
             query?: never;
@@ -421,6 +438,42 @@ export interface paths {
         head?: never;
         /** Admin Update Task */
         patch: operations["adminUpdateTask"];
+        trace?: never;
+    };
+    "/api/v1/admin/testimonials": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Admin List Testimonials */
+        get: operations["adminListTestimonials"];
+        put?: never;
+        /** Admin Create Testimonial */
+        post: operations["adminCreateTestimonial"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/testimonials/{testimonial_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Admin Delete Testimonial */
+        delete: operations["adminDeleteTestimonial"];
+        options?: never;
+        head?: never;
+        /** Admin Update Testimonial */
+        patch: operations["adminUpdateTestimonial"];
         trace?: never;
     };
     "/api/v1/auth/change-password": {
@@ -697,6 +750,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/content/testimonials": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Published Testimonials */
+        get: operations["listPublishedTestimonials"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/health": {
         parameters: {
             query?: never;
@@ -827,6 +897,23 @@ export interface paths {
         get: operations["portalGetProject"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/portal/projects/{slug}/testimonial": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Portal Submit Testimonial */
+        post: operations["portalSubmitTestimonial"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1789,6 +1876,16 @@ export interface components {
              */
             updated_at: string;
         };
+        /** PortalTestimonialIn */
+        PortalTestimonialIn: {
+            /**
+             * Author Role
+             * @default
+             */
+            author_role: string;
+            /** Quote */
+            quote: string;
+        };
         /** ProjectCreateIn */
         ProjectCreateIn: {
             /** Name */
@@ -2052,6 +2149,106 @@ export interface components {
             status?: string | null;
             /** Title */
             title?: string | null;
+        };
+        /** TestimonialAdminOut */
+        TestimonialAdminOut: {
+            /** Author Name */
+            author_name: string;
+            /** Author Role */
+            author_role: string;
+            /** Company */
+            company: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Featured Order */
+            featured_order: number;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Project Id */
+            project_id?: string | null;
+            /** Project Name */
+            project_name?: string | null;
+            /** Quote */
+            quote: string;
+            /** Status */
+            status: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** TestimonialPatchIn */
+        TestimonialPatchIn: {
+            /** Author Name */
+            author_name?: string | null;
+            /** Author Role */
+            author_role?: string | null;
+            /** Company */
+            company?: string | null;
+            /** Featured Order */
+            featured_order?: number | null;
+            /** Project Id */
+            project_id?: string | null;
+            /** Quote */
+            quote?: string | null;
+            /** Status */
+            status?: string | null;
+        };
+        /** TestimonialPublicOut */
+        TestimonialPublicOut: {
+            /** Author Name */
+            author_name: string;
+            /** Author Role */
+            author_role: string;
+            /** Company */
+            company: string;
+            /** Featured Order */
+            featured_order: number;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Project Name */
+            project_name?: string | null;
+            /** Quote */
+            quote: string;
+        };
+        /** TestimonialWriteIn */
+        TestimonialWriteIn: {
+            /** Author Name */
+            author_name: string;
+            /**
+             * Author Role
+             * @default
+             */
+            author_role: string;
+            /**
+             * Company
+             * @default
+             */
+            company: string;
+            /**
+             * Featured Order
+             * @default 0
+             */
+            featured_order: number;
+            /** Project Id */
+            project_id?: string | null;
+            /** Quote */
+            quote: string;
+            /**
+             * Status
+             * @default DRAFT
+             */
+            status: string;
         };
         /** TokenPairOut */
         TokenPairOut: {
@@ -2607,6 +2804,28 @@ export interface operations {
             };
         };
     };
+    adminCreateMilestoneCheckout: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                milestone_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MilestoneOut"];
+                };
+            };
+        };
+    };
     adminGetOverview: {
         parameters: {
             query?: never;
@@ -2919,6 +3138,96 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AdminTaskOut"];
+                };
+            };
+        };
+    };
+    adminListTestimonials: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TestimonialAdminOut"][];
+                };
+            };
+        };
+    };
+    adminCreateTestimonial: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TestimonialWriteIn"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TestimonialAdminOut"];
+                };
+            };
+        };
+    };
+    adminDeleteTestimonial: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                testimonial_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    adminUpdateTestimonial: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                testimonial_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TestimonialPatchIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TestimonialAdminOut"];
                 };
             };
         };
@@ -3313,6 +3622,26 @@ export interface operations {
             };
         };
     };
+    listPublishedTestimonials: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TestimonialPublicOut"][];
+                };
+            };
+        };
+    };
     healthCheck: {
         parameters: {
             query?: never;
@@ -3479,6 +3808,32 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PortalProjectOut"];
+                };
+            };
+        };
+    };
+    portalSubmitTestimonial: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PortalTestimonialIn"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TestimonialPublicOut"];
                 };
             };
         };

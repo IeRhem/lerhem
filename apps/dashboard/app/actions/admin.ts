@@ -8,6 +8,7 @@ export interface ActionResult {
   ok: boolean;
   message?: string;
   inviteUrl?: string;
+  paymentUrl?: string;
 }
 
 export async function updateSiteSettingsAction(
@@ -1010,4 +1011,158 @@ export async function revokeClientInviteAction(formData: FormData) {
   if (!inviteId) return;
   await createApiClient({ accessToken }).revokeInvite(inviteId);
   revalidatePath("/projects");
+}
+
+export async function createTestimonialAction(
+  _prev: ActionResult,
+  formData: FormData,
+): Promise<ActionResult> {
+  void _prev;
+  const { accessToken } = await requireAdminSession();
+  const author_name = String(formData.get("author_name") ?? "").trim();
+  const author_role = String(formData.get("author_role") ?? "").trim();
+  const company = String(formData.get("company") ?? "").trim();
+  const quote = String(formData.get("quote") ?? "").trim();
+  const status = String(formData.get("status") ?? "DRAFT").trim();
+  const rawOrder = Number.parseInt(
+    String(formData.get("featured_order") ?? "0"),
+    10,
+  );
+  const featured_order = Number.isFinite(rawOrder) ? Math.max(0, rawOrder) : 0;
+
+  if (author_name.length < 2 || quote.length < 10) {
+    return {
+      ok: false,
+      message: "Author name (2+ chars) and quote (10+ chars) are required.",
+    };
+  }
+
+  try {
+    await createApiClient({ accessToken }).adminCreateTestimonial({
+      author_name,
+      author_role,
+      company,
+      quote,
+      status,
+      featured_order,
+    });
+    revalidatePath("/content");
+    return { ok: true, message: `Added testimonial from ${author_name}.` };
+  } catch (error) {
+    return {
+      ok: false,
+      message:
+        error instanceof ApiError
+          ? error.detail
+          : "Failed to create testimonial.",
+    };
+  }
+}
+
+export async function updateTestimonialAction(
+  _prev: ActionResult,
+  formData: FormData,
+): Promise<ActionResult> {
+  void _prev;
+  const { accessToken } = await requireAdminSession();
+  const id = String(formData.get("testimonial_id") ?? "").trim();
+  const author_name = String(formData.get("author_name") ?? "").trim();
+  const author_role = String(formData.get("author_role") ?? "").trim();
+  const company = String(formData.get("company") ?? "").trim();
+  const quote = String(formData.get("quote") ?? "").trim();
+  const status = String(formData.get("status") ?? "DRAFT").trim();
+  const rawOrder = Number.parseInt(
+    String(formData.get("featured_order") ?? "0"),
+    10,
+  );
+  const featured_order = Number.isFinite(rawOrder) ? Math.max(0, rawOrder) : 0;
+
+  if (!id || author_name.length < 2 || quote.length < 10) {
+    return {
+      ok: false,
+      message: "Author name (2+ chars) and quote (10+ chars) are required.",
+    };
+  }
+
+  try {
+    await createApiClient({ accessToken }).adminUpdateTestimonial(id, {
+      author_name,
+      author_role,
+      company,
+      quote,
+      status,
+      featured_order,
+    });
+    revalidatePath("/content");
+    return { ok: true, message: `Updated testimonial from ${author_name}.` };
+  } catch (error) {
+    return {
+      ok: false,
+      message:
+        error instanceof ApiError
+          ? error.detail
+          : "Failed to update testimonial.",
+    };
+  }
+}
+
+export async function toggleTestimonialStatusAction(
+  formData: FormData,
+): Promise<void> {
+  const { accessToken } = await requireAdminSession();
+  const id = String(formData.get("testimonial_id") ?? "").trim();
+  const nextStatus = String(formData.get("next_status") ?? "DRAFT").trim();
+  if (!id) return;
+  await createApiClient({ accessToken }).adminUpdateTestimonial(id, {
+    status: nextStatus,
+  });
+  revalidatePath("/content");
+}
+
+export async function deleteTestimonialAction(
+  id: string,
+): Promise<ActionResult> {
+  const { accessToken } = await requireAdminSession();
+  try {
+    await createApiClient({ accessToken }).adminDeleteTestimonial(id);
+    revalidatePath("/content");
+    return { ok: true, message: "Testimonial deleted." };
+  } catch (error) {
+    return {
+      ok: false,
+      message:
+        error instanceof ApiError
+          ? error.detail
+          : "Failed to delete testimonial.",
+    };
+  }
+}
+
+export async function createMilestoneCheckoutAction(
+  milestoneId: string,
+): Promise<ActionResult> {
+  const { accessToken } = await requireAdminSession();
+  if (!milestoneId) {
+    return { ok: false, message: "Missing milestone identifier." };
+  }
+  try {
+    const updated = await createApiClient({
+      accessToken,
+    }).adminCreateMilestoneCheckout(milestoneId);
+    revalidatePath("/projects");
+    revalidatePath("/portal");
+    return {
+      ok: true,
+      message: "Bachs.io checkout link created and invoice marked Sent.",
+      paymentUrl: updated.payment_url,
+    };
+  } catch (error) {
+    return {
+      ok: false,
+      message:
+        error instanceof ApiError
+          ? error.detail
+          : "Could not create Bachs.io checkout link.",
+    };
+  }
 }

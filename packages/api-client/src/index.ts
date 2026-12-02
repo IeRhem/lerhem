@@ -15,6 +15,10 @@ export type JournalEntryAdminOut = Schemas["JournalEntryAdminOut"];
 export type JournalEntryWriteIn = Schemas["JournalEntryWriteIn"];
 export type SiteSettingsOut = Schemas["SiteSettingsOut"];
 export type SiteSettingsUpdateIn = Schemas["SiteSettingsUpdateIn"];
+export type TestimonialPublicOut = Schemas["TestimonialPublicOut"];
+export type TestimonialAdminOut = Schemas["TestimonialAdminOut"];
+export type TestimonialWriteIn = Schemas["TestimonialWriteIn"];
+export type PortalTestimonialIn = Schemas["PortalTestimonialIn"];
 export type InquiryCreateIn = Schemas["InquiryCreateIn"];
 export type InquirySubmittedOut = Schemas["InquirySubmittedOut"];
 export type InquiryAdminOut = Schemas["InquiryAdminOut"];
@@ -198,6 +202,8 @@ export function createApiClient(options: ApiClientOptions = {}) {
       ),
     listPublishedJournalEntries: () =>
       request<JournalEntryPublicOut[]>("/api/v1/content/journal"),
+    listPublishedTestimonials: () =>
+      request<TestimonialPublicOut[]>("/api/v1/content/testimonials"),
     getPublishedJournalEntry: (slug: string) =>
       request<JournalEntryPublicOut>(
         `/api/v1/content/journal/${encodeURIComponent(slug)}`,
@@ -317,6 +323,25 @@ export function createApiClient(options: ApiClientOptions = {}) {
       request<void>(`/api/v1/admin/journal/${id}`, {
         method: "DELETE",
       }),
+    adminListTestimonials: () =>
+      request<TestimonialAdminOut[]>("/api/v1/admin/testimonials"),
+    adminCreateTestimonial: (payload: TestimonialWriteIn) =>
+      request<TestimonialAdminOut>("/api/v1/admin/testimonials", {
+        method: "POST",
+        body: JSON.stringify(payload),
+      }),
+    adminUpdateTestimonial: (
+      id: string,
+      payload: Schemas["TestimonialPatchIn"],
+    ) =>
+      request<TestimonialAdminOut>(`/api/v1/admin/testimonials/${id}`, {
+        method: "PATCH",
+        body: JSON.stringify(payload),
+      }),
+    adminDeleteTestimonial: (id: string) =>
+      request<void>(`/api/v1/admin/testimonials/${id}`, {
+        method: "DELETE",
+      }),
 
     // Admin Projects, Milestones & Tasks
     adminListProjects: () =>
@@ -359,6 +384,13 @@ export function createApiClient(options: ApiClientOptions = {}) {
       request<void>(`/api/v1/admin/milestones/${milestoneId}`, {
         method: "DELETE",
       }),
+    adminCreateMilestoneCheckout: (milestoneId: string) =>
+      request<MilestoneOut>(
+        `/api/v1/admin/milestones/${milestoneId}/checkout`,
+        {
+          method: "POST",
+        },
+      ),
     adminCreateTask: (projectId: string, payload: TaskCreateIn) =>
       request<AdminTaskOut>(`/api/v1/admin/projects/${projectId}/tasks`, {
         method: "POST",
@@ -389,6 +421,14 @@ export function createApiClient(options: ApiClientOptions = {}) {
       request<MilestoneOut>(`/api/v1/portal/milestones/${milestoneId}/approve`, {
         method: "POST",
       }),
+    portalSubmitTestimonial: (slug: string, payload: PortalTestimonialIn) =>
+      request<TestimonialPublicOut>(
+        `/api/v1/portal/projects/${encodeURIComponent(slug)}/testimonial`,
+        {
+          method: "POST",
+          body: JSON.stringify(payload),
+        },
+      ),
     portalCreateTaskComment: (taskId: string, body: string) =>
       request<Schemas["TaskCommentOut"]>(
         `/api/v1/portal/tasks/${taskId}/comments`,

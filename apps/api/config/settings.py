@@ -207,3 +207,12 @@ REVALIDATE_SECRET = os.environ.get("REVALIDATE_SECRET", "dev-revalidate-secret")
 
 GITHUB_USERNAME = os.environ.get("GITHUB_USERNAME", "IeRhem").strip()
 GITHUB_TOKEN = os.environ.get("GITHUB_TOKEN", "").strip()
+
+BACHS_API_BASE_URL = os.environ.get(
+    "BACHS_API_BASE_URL", "https://sandbox-api.bachs.io"
+).rstrip("/")
+BACHS_SECRET_KEY = os.environ.get("BACHS_SECRET_KEY", "").strip()
+BACHS_WEBHOOK_SECRET = os.environ.get("BACHS_WEBHOOK_SECRET", "").strip()
+ASYNC_BACKGROUND_JOBS = (
+    os.environ.get("ASYNC_BACKGROUND_JOBS", "False").lower() == "true"
+)

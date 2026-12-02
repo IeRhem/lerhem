@@ -27,6 +27,7 @@ import { formatStatusLabel } from "@/lib/formatters";
 import { requireSession } from "@/lib/session";
 import PortalClientCommentForm from "./PortalClientCommentForm";
 import PortalSecurityModal from "./PortalSecurityModal";
+import PortalTestimonialForm from "./PortalTestimonialForm";
 
 function renderMilestoneIcon(status: string) {
   switch (status) {
@@ -507,6 +508,13 @@ async function ClientPortalContent() {
                       ))}
                     </ul>
                   </section>
+                )}
+
+                {project.status === "COMPLETED" && (
+                  <PortalTestimonialForm
+                    projectSlug={project.slug}
+                    projectName={project.name}
+                  />
                 )}
               </Card>
             );

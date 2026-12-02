@@ -10,18 +10,38 @@ from .models import Notification, NotificationSeverity
 logger = logging.getLogger(__name__)
 
 
+def _deliver_email_job(
+    subject: str, body: str, recipient: str, fail_silently: bool = True
+) -> bool:
+    send_mail(
+        subject=subject,
+        message=body,
+        from_email=settings.DEFAULT_FROM_EMAIL,
+        recipient_list=[recipient],
+        fail_silently=fail_silently,
+    )
+    return True
+
+
 def send_email_notification(*, to_email: str, subject: str, body: str) -> bool:
     if not to_email:
         return False
+    if getattr(settings, "ASYNC_BACKGROUND_JOBS", False):
+        try:
+            from django_q.tasks import async_task
+
+            async_task(
+                "notifications.dispatcher._deliver_email_job",
+                subject,
+                body,
+                to_email,
+                True,
+            )
+            return True
+        except Exception as exc:  # pragma: no cover
+            logger.debug("Falling back to sync email send: %s", exc)
     try:
-        send_mail(
-            subject=subject,
-            message=body,
-            from_email=settings.DEFAULT_FROM_EMAIL,
-            recipient_list=[to_email],
-            fail_silently=True,
-        )
-        return True
+        return _deliver_email_job(subject, body, to_email, fail_silently=True)
     except Exception as exc:  # pragma: no cover
         logger.warning("Email delivery failed: %s", exc)
         return False

@@ -1,7 +1,9 @@
 from decimal import Decimal
+import json
 import mimetypes
 import os
 from uuid import UUID, uuid4
+import httpx
 from botocore.exceptions import BotoCoreError, ClientError
 from django.conf import settings
 from django.core.files.base import ContentFile
@@ -16,10 +18,12 @@ from ninja.errors import HttpError
 from accounts.models import UserRole
 from config.auth import admin_auth, jwt_auth
 from config.github import list_github_repositories
-from content.models import CaseStudy, ContentStatus, JournalEntry
+from content.models import CaseStudy, ContentStatus, JournalEntry, Testimonial
+from content.schemas import PortalTestimonialIn, TestimonialPublicOut
 from crm.models import ClientMembership, ClientOrganization, Inquiry, InquiryStatus
 from notifications.dispatcher import notify_admins, send_email_notification
 from notifications.models import Notification, NotificationCategory, NotificationSeverity
+from .billing import create_bachs_checkout_link, verify_bachs_signature
 from .models import (
     InvoiceStatus,
     Milestone,
@@ -54,6 +58,7 @@ from .schemas import (
 
 admin_projects_router = Router(tags=["Admin Projects"], auth=admin_auth)
 portal_projects_router = Router(tags=["Client Portal"], auth=jwt_auth)
+billing_webhook_router = Router(tags=["Webhooks"])
 
 
 def _serialize_comment(comment: TaskComment) -> TaskCommentOut:
@@ -464,6 +469,32 @@ def admin_delete_milestone(request, milestone_id: UUID):
 
 
 @admin_projects_router.post(
+    "/milestones/{milestone_id}/checkout",
+    response=MilestoneOut,
+    operation_id="adminCreateMilestoneCheckout",
+)
+def admin_create_milestone_checkout(request, milestone_id: UUID):
+    milestone = get_object_or_404(
+        Milestone.objects.select_related("project__organization", "client_approved_by"),
+        id=milestone_id,
+    )
+    try:
+        checkout_url = create_bachs_checkout_link(milestone)
+    except ValueError as exc:
+        raise HttpError(400, str(exc)) from exc
+    except httpx.HTTPError as exc:
+        raise HttpError(502, "Could not reach Bachs.io API.") from exc
+
+    milestone.payment_url = checkout_url
+    update_fields = ["payment_url"]
+    if milestone.invoice_status in {InvoiceStatus.NONE, InvoiceStatus.DRAFT}:
+        milestone.invoice_status = InvoiceStatus.SENT
+        update_fields.append("invoice_status")
+    milestone.save(update_fields=update_fields)
+    return _serialize_milestone(milestone)
+
+
+@admin_projects_router.post(
     "/projects/{project_id}/tasks",
     response={201: AdminTaskOut},
     operation_id="adminCreateTask",
@@ -753,3 +784,142 @@ def portal_approve_milestone(request, milestone_id: UUID):
             action_url="/projects",
         )
     return _serialize_milestone(milestone)
+
+
+@portal_projects_router.post(
+    "/projects/{slug}/testimonial",
+    response={201: TestimonialPublicOut},
+    operation_id="portalSubmitTestimonial",
+)
+def portal_submit_testimonial(
+    request, slug: str, payload: PortalTestimonialIn
+):
+    project = get_object_or_404(
+        Project.objects.select_related("organization"),
+        slug=slug,
+    )
+    user = request.auth
+    if user.role != UserRole.ADMIN and not user.is_superuser:
+        has_access = ClientMembership.objects.filter(
+            user=user,
+            organization_id=project.organization_id,
+        ).exists()
+        if not has_access:
+            raise HttpError(404, "Project not found.")
+
+    if project.status != ProjectStatus.COMPLETED:
+        raise HttpError(
+            400,
+            "Testimonials can be submitted once the project is marked completed.",
+        )
+
+    quote = payload.quote.strip()
+    if len(quote) < 10:
+        raise HttpError(400, "Please share at least 10 characters in your testimonial.")
+
+    item = Testimonial.objects.create(
+        author_name=(user.full_name or user.email)[:120],
+        author_role=payload.author_role.strip()[:120],
+        company=project.organization.name[:160],
+        quote=quote,
+        project=project,
+        status=ContentStatus.DRAFT,
+    )
+    notify_admins(
+        category=NotificationCategory.PROJECT_UPDATE,
+        severity=NotificationSeverity.INFO,
+        title=f"New client testimonial for {project.name}",
+        body=(
+            f"{item.author_name} ({project.organization.name}) submitted a draft "
+            f"testimonial for review."
+        ),
+        action_url="/content?tab=testimonials",
+    )
+    return 201, TestimonialPublicOut(
+        id=item.id,
+        author_name=item.author_name,
+        author_role=item.author_role,
+        company=item.company,
+        quote=item.quote,
+        project_name=project.name,
+        featured_order=item.featured_order,
+    )
+
+
+@billing_webhook_router.post(
+    "/bachs",
+    include_in_schema=False,
+)
+def bachs_webhook(request):
+    if not getattr(settings, "BACHS_WEBHOOK_SECRET", "").strip():
+        raise HttpError(503, "Bachs webhook secret is not configured.")
+
+    raw_body = request.body or b""
+    signature = (
+        request.headers.get("X-Bachs-Signature")
+        or request.headers.get("X-Webhook-Signature")
+        or ""
+    )
+    if not verify_bachs_signature(raw_body, signature):
+        raise HttpError(401, "Invalid webhook signature.")
+
+    try:
+        payload = json.loads(raw_body.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise HttpError(400, "Invalid JSON payload.") from exc
+
+    if not isinstance(payload, dict):
+        return {"received": True, "updated": False}
+
+    event = str(payload.get("event") or payload.get("type") or "").strip().lower()
+    data_obj = payload.get("data") if isinstance(payload.get("data"), dict) else {}
+    top_meta = payload.get("metadata") if isinstance(payload.get("metadata"), dict) else {}
+    data_meta = (
+        data_obj.get("metadata") if isinstance(data_obj.get("metadata"), dict) else {}
+    )
+    milestone_ref = (
+        payload.get("reference")
+        or top_meta.get("milestone_id")
+        or data_meta.get("milestone_id")
+        or data_obj.get("reference")
+        or ""
+    )
+
+    paid_events = {
+        "payment.succeeded",
+        "checkout.completed",
+        "invoice.paid",
+        "charge.succeeded",
+    }
+    if event not in paid_events or not milestone_ref:
+        return {"received": True, "updated": False}
+
+    try:
+        milestone_uuid = UUID(str(milestone_ref))
+    except ValueError:
+        return {"received": True, "updated": False}
+
+    milestone = (
+        Milestone.objects.select_related("project__organization")
+        .filter(id=milestone_uuid)
+        .first()
+    )
+    if milestone is None:
+        return {"received": True, "updated": False}
+
+    if milestone.invoice_status == InvoiceStatus.PAID:
+        return {"received": True, "updated": False}
+
+    milestone.invoice_status = InvoiceStatus.PAID
+    milestone.save(update_fields=["invoice_status"])
+    notify_admins(
+        category=NotificationCategory.BILLING,
+        severity=NotificationSeverity.INFO,
+        title=f"Invoice paid: {milestone.title}",
+        body=(
+            f"Bachs.io confirmed payment for milestone '{milestone.title}' on "
+            f"{milestone.project.name} ({milestone.project.organization.name})."
+        ),
+        action_url="/projects",
+    )
+    return {"received": True, "updated": True}

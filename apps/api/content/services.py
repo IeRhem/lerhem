@@ -5,7 +5,7 @@ from django.conf import settings
 logger = logging.getLogger(__name__)
 
 
-def trigger_web_revalidation(tags: list[str]) -> None:
+def _post_revalidation_job(tags: list[str]) -> None:
     url = getattr(settings, "WEB_REVALIDATE_URL", "").strip()
     secret = getattr(settings, "REVALIDATE_SECRET", "").strip()
     if not url or not tags:
@@ -25,3 +25,18 @@ def trigger_web_revalidation(tags: list[str]) -> None:
             )
     except Exception as exc:
         logger.debug("Web cache revalidation skipped/unreachable: %s", exc)
+
+
+def trigger_web_revalidation(tags: list[str]) -> None:
+    url = getattr(settings, "WEB_REVALIDATE_URL", "").strip()
+    if not url or not tags:
+        return
+    if getattr(settings, "ASYNC_BACKGROUND_JOBS", False):
+        try:
+            from django_q.tasks import async_task
+
+            async_task("content.services._post_revalidation_job", list(tags))
+            return
+        except Exception as exc:  # pragma: no cover
+            logger.debug("Falling back to sync revalidation: %s", exc)
+    _post_revalidation_job(tags)
