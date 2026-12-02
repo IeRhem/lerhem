@@ -32,6 +32,10 @@ ALLOWED_HOSTS = [
     for host in os.environ.get("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1,testserver").split(",")
     if host.strip()
 ]
+_railway_public_domain = os.environ.get("RAILWAY_PUBLIC_DOMAIN", "").strip()
+for _extra_host in (_railway_public_domain, "healthcheck.railway.app"):
+    if _extra_host and _extra_host not in ALLOWED_HOSTS:
+        ALLOWED_HOSTS.append(_extra_host)
 
 INSTALLED_APPS = [
     "django.contrib.admin",
@@ -53,6 +57,7 @@ INSTALLED_APPS = [
 MIDDLEWARE = [
     "corsheaders.middleware.CorsMiddleware",
     "django.middleware.security.SecurityMiddleware",
+    "whitenoise.middleware.WhiteNoiseMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
@@ -200,7 +205,7 @@ if r2_bucket:
         ),
         "private_documents": private_documents_storage,
         "staticfiles": {
-            "BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage",
+            "BACKEND": "whitenoise.storage.CompressedStaticFilesStorage",
         },
     }
     MEDIA_URL = (
@@ -221,7 +226,7 @@ else:
         },
         "private_documents": _private_local_storage,
         "staticfiles": {
-            "BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage",
+            "BACKEND": "whitenoise.storage.CompressedStaticFilesStorage",
         },
     }
 
@@ -236,6 +241,22 @@ CORS_ALLOWED_ORIGINS = [
     if origin.strip()
 ]
 CORS_ALLOW_CREDENTIALS = True
+
+SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+USE_X_FORWARDED_HOST = True
+CSRF_TRUSTED_ORIGINS = list(
+    dict.fromkeys(
+        [
+            *[
+                origin.strip()
+                for origin in os.environ.get("DJANGO_CSRF_TRUSTED_ORIGINS", "").split(",")
+                if origin.strip()
+            ],
+            *([f"https://{_railway_public_domain}"] if _railway_public_domain else []),
+            *CORS_ALLOWED_ORIGINS,
+        ]
+    )
+)
 
 NINJA_JWT = {
     "ACCESS_TOKEN_LIFETIME": timedelta(hours=2),
@@ -259,6 +280,12 @@ EMAIL_BACKEND = os.environ.get(
     "django.core.mail.backends.console.EmailBackend",
 )
 DEFAULT_FROM_EMAIL = os.environ.get("DEFAULT_FROM_EMAIL", "portal@lerhem.dev")
+EMAIL_HOST = os.environ.get("EMAIL_HOST", "").strip()
+EMAIL_PORT = int(os.environ.get("EMAIL_PORT", "587"))
+EMAIL_HOST_USER = os.environ.get("EMAIL_HOST_USER", "").strip()
+EMAIL_HOST_PASSWORD = os.environ.get("EMAIL_HOST_PASSWORD", "").strip()
+EMAIL_USE_TLS = os.environ.get("EMAIL_USE_TLS", "true").lower() in {"1", "true", "yes"}
+EMAIL_USE_SSL = os.environ.get("EMAIL_USE_SSL", "false").lower() in {"1", "true", "yes"}
 
 DASHBOARD_PUBLIC_URL = os.environ.get("DASHBOARD_PUBLIC_URL", "http://localhost:3001").rstrip("/")
 WEB_REVALIDATE_URL = os.environ.get("WEB_REVALIDATE_URL", "http://localhost:3000/api/revalidate")
