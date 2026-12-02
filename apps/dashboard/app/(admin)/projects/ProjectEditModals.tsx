@@ -247,6 +247,14 @@ export function MilestoneEditDialog({
   );
 }
 
+function normalizeAmountValue(raw: string): string {
+  const trimmed = raw.trim();
+  if (!trimmed) return "";
+  const parsed = Number(trimmed);
+  if (!Number.isFinite(parsed) || parsed < 0) return trimmed;
+  return parsed.toFixed(2);
+}
+
 function MilestoneEditForm({
   milestone,
   currency,
@@ -258,22 +266,60 @@ function MilestoneEditForm({
 }) {
   const statusId = useId();
   const invStatusId = useId();
+  const initialAmountStr =
+    milestone.invoice_amount !== null &&
+    milestone.invoice_amount !== undefined
+      ? String(milestone.invoice_amount)
+      : "";
+  const [invoiceAmount, setInvoiceAmount] = useState(initialAmountStr);
   const [paymentUrl, setPaymentUrl] = useState(milestone.payment_url);
+  const [generatedUrl, setGeneratedUrl] = useState<string | null>(null);
   const [checkoutResult, setCheckoutResult] = useState<ActionResult | null>(
     null,
   );
   const [generatingCheckout, startCheckoutTransition] = useTransition();
+  const savedAmountNormalized = normalizeAmountValue(initialAmountStr);
+  const currentAmountNormalized = normalizeAmountValue(invoiceAmount);
+  const isAmountDirty = currentAmountNormalized !== savedAmountNormalized;
+  const parsedAmount = Number(invoiceAmount);
+  const hasPositiveAmount =
+    invoiceAmount.trim().length > 0 &&
+    Number.isFinite(parsedAmount) &&
+    parsedAmount > 0;
+
   const [state, formAction, pending] = useActionState(
-    updateMilestoneAction,
+    async (prev: ActionResult, formData: FormData) => {
+      const amountChanged = currentAmountNormalized !== savedAmountNormalized;
+      const submittedUrl = String(formData.get("payment_url") ?? "").trim();
+      const res = await updateMilestoneAction(prev, formData);
+      if (res.ok && amountChanged && (!submittedUrl || submittedUrl === milestone.payment_url)) {
+        setPaymentUrl("");
+        setGeneratedUrl(null);
+        setCheckoutResult(null);
+      }
+      return res;
+    },
     initialResult,
   );
 
+  function handleAmountChange(nextValue: string) {
+    setInvoiceAmount(nextValue);
+    if (normalizeAmountValue(nextValue) !== savedAmountNormalized) {
+      setCheckoutResult(null);
+      if (generatedUrl && paymentUrl === generatedUrl) {
+        setPaymentUrl("");
+      }
+    }
+  }
+
   function handleGenerateCheckout() {
+    if (isAmountDirty || !hasPositiveAmount) return;
     setCheckoutResult(null);
     startCheckoutTransition(async () => {
       const res = await createMilestoneCheckoutAction(milestone.id);
       setCheckoutResult(res);
       if (res.ok && res.paymentUrl) {
+        setGeneratedUrl(res.paymentUrl);
         setPaymentUrl(res.paymentUrl);
       }
     });
@@ -350,7 +396,12 @@ function MilestoneEditForm({
             type="button"
             variant="outline"
             size="sm"
-            disabled={generatingCheckout || pending}
+            disabled={
+              generatingCheckout ||
+              pending ||
+              isAmountDirty ||
+              !hasPositiveAmount
+            }
             onClick={handleGenerateCheckout}
           >
             <IconLinkPlus size={14} stroke={1.75} aria-hidden="true" />
@@ -359,6 +410,16 @@ function MilestoneEditForm({
             </span>
           </Button>
         </div>
+
+        {isAmountDirty && (
+          <p
+            role="status"
+            aria-live="polite"
+            className="text-xs font-medium text-muted-foreground"
+          >
+            Save the updated invoice amount before generating a new Bachs link.
+          </p>
+        )}
 
         {checkoutResult?.message && (
           <p
@@ -381,12 +442,8 @@ function MilestoneEditForm({
             min="0"
             name="invoice_amount"
             label={`Invoice amount (${currency})`}
-            defaultValue={
-              milestone.invoice_amount !== null &&
-              milestone.invoice_amount !== undefined
-                ? String(milestone.invoice_amount)
-                : ""
-            }
+            value={invoiceAmount}
+            onChange={(e) => handleAmountChange(e.target.value)}
           />
           <div className="flex flex-col gap-1.5">
             <label

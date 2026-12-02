@@ -751,26 +751,44 @@ def admin_update_testimonial(
         id=testimonial_id,
     )
     updates = payload.dict(exclude_unset=True)
+    for non_null_field in (
+        "author_name",
+        "author_role",
+        "company",
+        "quote",
+        "status",
+        "featured_order",
+    ):
+        if non_null_field in updates and updates[non_null_field] is None:
+            raise HttpError(400, f"Field '{non_null_field}' cannot be null.")
+
     if "status" in updates:
         if updates["status"] not in ContentStatus.values:
             raise HttpError(400, f"Invalid status '{updates['status']}'.")
-    if "project_id" in updates:
-        pid = updates.pop("project_id")
-        item.project = get_object_or_404(Project, id=pid) if pid else None
     for str_field in ("author_name", "author_role", "company", "quote"):
-        if str_field in updates and isinstance(updates[str_field], str):
+        if str_field in updates:
             updates[str_field] = updates[str_field].strip()
     if "author_name" in updates and len(updates["author_name"]) < 2:
         raise HttpError(400, "Author name must be at least 2 characters.")
     if "quote" in updates and len(updates["quote"]) < 10:
         raise HttpError(400, "Testimonial quote must be at least 10 characters.")
-    if "featured_order" in updates and updates["featured_order"] is not None:
+    if "featured_order" in updates:
         updates["featured_order"] = max(0, updates["featured_order"])
+
+    update_fields: list[str] = []
+    if "project_id" in updates:
+        pid = updates.pop("project_id")
+        item.project = get_object_or_404(Project, id=pid) if pid else None
+        update_fields.append("project")
 
     for field, value in updates.items():
         setattr(item, field, value)
-    item.save()
-    trigger_web_revalidation(["testimonials"])
+        update_fields.append(field)
+
+    if update_fields:
+        update_fields.append("updated_at")
+        item.save(update_fields=update_fields)
+        trigger_web_revalidation(["testimonials"])
     return _serialize_testimonial_admin(item)
 
 

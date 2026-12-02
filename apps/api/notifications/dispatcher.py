@@ -1,5 +1,6 @@
 import logging
 import os
+from typing import Literal
 import httpx
 from django.conf import settings
 from django.core.mail import send_mail
@@ -8,6 +9,8 @@ from accounts.models import User, UserRole
 from .models import Notification, NotificationSeverity
 
 logger = logging.getLogger(__name__)
+
+EmailDispatchOutcome = Literal["delivered", "queued", "failed"]
 
 
 def _deliver_email_job(
@@ -23,9 +26,11 @@ def _deliver_email_job(
     return True
 
 
-def send_email_notification(*, to_email: str, subject: str, body: str) -> bool:
+def send_email_notification(
+    *, to_email: str, subject: str, body: str
+) -> EmailDispatchOutcome:
     if not to_email:
-        return False
+        return "failed"
     if getattr(settings, "ASYNC_BACKGROUND_JOBS", False):
         try:
             from django_q.tasks import async_task
@@ -37,14 +42,15 @@ def send_email_notification(*, to_email: str, subject: str, body: str) -> bool:
                 to_email,
                 True,
             )
-            return True
+            return "queued"
         except Exception as exc:  # pragma: no cover
             logger.debug("Falling back to sync email send: %s", exc)
     try:
-        return _deliver_email_job(subject, body, to_email, fail_silently=True)
+        _deliver_email_job(subject, body, to_email, fail_silently=True)
+        return "delivered"
     except Exception as exc:  # pragma: no cover
         logger.warning("Email delivery failed: %s", exc)
-        return False
+        return "failed"
 
 
 def send_telegram_alert(*, title: str, body: str) -> bool:
@@ -95,11 +101,12 @@ def dispatch_notification(
     delivered: list[str] = ["in_app"]
 
     if severity in {NotificationSeverity.CRITICAL, NotificationSeverity.WARNING}:
-        if send_email_notification(
+        email_outcome = send_email_notification(
             to_email=recipient.email,
             subject=f"[leRhem {severity}] {title}",
             body=body,
-        ):
+        )
+        if email_outcome == "delivered":
             delivered.append("email")
 
     if recipient.role == UserRole.ADMIN:

@@ -39,11 +39,16 @@ export async function GET(
       "Content-Type",
       upstream.headers.get("content-type") || "application/octet-stream",
     );
-    const disposition = upstream.headers.get("content-disposition");
-    if (disposition) {
-      headers.set("Content-Disposition", disposition);
-    }
+    const rawDisposition = (
+      upstream.headers.get("content-disposition") || ""
+    ).replace(/[\r\n]/g, "");
+    const safeDisposition = /^attachment\b/i.test(rawDisposition)
+      ? rawDisposition
+      : 'attachment; filename="document"';
+    headers.set("Content-Disposition", safeDisposition);
     headers.set("X-Content-Type-Options", "nosniff");
+    headers.set("Content-Security-Policy", "default-src 'none'; sandbox");
+    headers.set("Cache-Control", "private, no-store");
 
     const bytes = await upstream.arrayBuffer();
     return new Response(bytes, { status: 200, headers });

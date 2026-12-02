@@ -7,6 +7,7 @@ export type SessionOut = Schemas["SessionOut"];
 export type RevokeSessionOut = Schemas["RevokeSessionOut"];
 export type RevokeOtherSessionsOut = Schemas["RevokeOtherSessionsOut"];
 export type InviteOut = Schemas["InviteOut"];
+export type InviteListOut = Schemas["InviteListOut"];
 export type CaseStudyPublicOut = Schemas["CaseStudyPublicOut"];
 export type CaseStudyAdminOut = Schemas["CaseStudyAdminOut"];
 export type CaseStudyWriteIn = Schemas["CaseStudyWriteIn"];
@@ -185,7 +186,19 @@ export function createApiClient(options: ApiClientOptions = {}) {
         method: "POST",
         body: JSON.stringify(payload),
       }),
-    listInvites: () => request<InviteOut[]>("/api/v1/auth/invites"),
+    listInvites: (params?: { limit?: number; offset?: number }) => {
+      const search = new URLSearchParams();
+      if (params?.limit !== undefined) {
+        search.set("limit", String(params.limit));
+      }
+      if (params?.offset !== undefined) {
+        search.set("offset", String(params.offset));
+      }
+      const suffix = search.toString();
+      return request<InviteListOut>(
+        `/api/v1/auth/invites${suffix ? `?${suffix}` : ""}`,
+      );
+    },
     revokeInvite: (inviteId: string) =>
       request<void>(`/api/v1/auth/invites/${inviteId}`, {
         method: "DELETE",

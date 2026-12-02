@@ -972,29 +972,62 @@ class LerhemApiTestSuite(TestCase):
         self.assertEqual(patch_org.status_code, 200)
         self.assertEqual(patch_org.json()["currency"], "NGN")
 
-        # Invite list & revoke
-        inv, _ = MagicLinkInvite.issue_invite(
+        # Invite list pagination & revoke
+        inv, raw_inv_token = MagicLinkInvite.issue_invite(
             email="pending@alpha.test",
             full_name="Pending User",
             organization=org_a,
             created_by=self.admin,
         )
+        inv2, _ = MagicLinkInvite.issue_invite(
+            email="pending2@alpha.test",
+            full_name="Second User",
+            organization=org_a,
+            created_by=self.admin,
+        )
         list_inv = self.http.get("/api/v1/auth/invites", **self.admin_headers)
         self.assertEqual(list_inv.status_code, 200)
-        self.assertTrue(any(i["id"] == str(inv.id) for i in list_inv.json()))
+        self.assertGreaterEqual(list_inv.json()["total"], 2)
+        self.assertTrue(any(i["id"] == str(inv.id) for i in list_inv.json()["items"]))
+
+        paged_inv = self.http.get(
+            "/api/v1/auth/invites?limit=1&offset=1", **self.admin_headers
+        )
+        self.assertEqual(paged_inv.status_code, 200)
+        self.assertEqual(len(paged_inv.json()["items"]), 1)
+        self.assertEqual(paged_inv.json()["offset"], 1)
+
         self.assertEqual(
             self.http.delete(
                 f"/api/v1/auth/invites/{inv.id}", **self.admin_headers
             ).status_code,
             204,
         )
+        self.http.delete(f"/api/v1/auth/invites/{inv2.id}", **self.admin_headers)
 
-        # Document upload, org scoping, and download + milestone approval
+        # Deleted invite cannot be redeemed
+        redeem_deleted = self.http.post(
+            "/api/v1/auth/magic-link/verify",
+            data=json.dumps({"token": raw_inv_token}),
+            content_type="application/json",
+        )
+        self.assertEqual(redeem_deleted.status_code, 400)
+
+        # Document upload, private storage, org scoping, download headers, and safe delete
         with tempfile.TemporaryDirectory() as tmp_media:
+            import os
+            from unittest.mock import patch
+
+            private_dir = os.path.join(tmp_media, "private")
+            os.makedirs(private_dir, exist_ok=True)
             local_storages = {
                 "default": {
                     "BACKEND": "django.core.files.storage.FileSystemStorage",
                     "OPTIONS": {"location": tmp_media, "base_url": "/media/"},
+                },
+                "private_documents": {
+                    "BACKEND": "django.core.files.storage.FileSystemStorage",
+                    "OPTIONS": {"location": private_dir, "base_url": None},
                 },
                 "staticfiles": {
                     "BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage",
@@ -1016,17 +1049,58 @@ class LerhemApiTestSuite(TestCase):
                 self.assertEqual(up_doc.status_code, 201)
                 doc_id = up_doc.json()["id"]
 
-                # Org A client can download; Org B client cannot
+                internal_doc = self.http.post(
+                    f"/api/v1/admin/projects/{proj_a.id}/documents",
+                    data={
+                        "title": "Internal Spec",
+                        "is_client_visible": "false",
+                        "file": SimpleUploadedFile(
+                            "internal.txt", b"secret", content_type="text/html"
+                        ),
+                    },
+                    **self.admin_headers,
+                )
+                self.assertEqual(internal_doc.status_code, 201)
+                internal_id = internal_doc.json()["id"]
+
+                # Admin can download internal docs; canonical MIME type is enforced
+                dl_admin = self.http.get(
+                    f"/api/v1/portal/documents/{internal_id}/download",
+                    **self.admin_headers,
+                )
+                self.assertEqual(dl_admin.status_code, 200)
+                self.assertTrue(dl_admin["Content-Type"].startswith("text/plain"))
+                self.assertIn("sandbox", dl_admin["Content-Security-Policy"])
+
+                # Org A client can download visible doc, not internal; Org B cannot access either
                 dl_a = self.http.get(
                     f"/api/v1/portal/documents/{doc_id}/download", **headers_a
                 )
                 self.assertEqual(dl_a.status_code, 200)
                 self.assertEqual(dl_a["Content-Type"], "application/pdf")
 
+                self.assertEqual(
+                    self.http.get(
+                        f"/api/v1/portal/documents/{internal_id}/download",
+                        **headers_a,
+                    ).status_code,
+                    404,
+                )
+
                 dl_b = self.http.get(
                     f"/api/v1/portal/documents/{doc_id}/download", **headers_b
                 )
                 self.assertEqual(dl_b.status_code, 404)
+
+                # Non-404 storage failure retains DB row and returns 502
+                with patch(
+                    "django.core.files.storage.FileSystemStorage.delete",
+                    side_effect=OSError("disk timeout"),
+                ):
+                    fail_del = self.http.delete(
+                        f"/api/v1/admin/documents/{doc_id}", **self.admin_headers
+                    )
+                    self.assertEqual(fail_del.status_code, 502)
 
                 self.assertEqual(
                     self.http.delete(
@@ -1034,6 +1108,17 @@ class LerhemApiTestSuite(TestCase):
                     ).status_code,
                     204,
                 )
+
+                # Already-missing storage object still deletes the DB record cleanly
+                with patch(
+                    "django.core.files.storage.FileSystemStorage.delete",
+                    side_effect=FileNotFoundError(),
+                ):
+                    missing_del = self.http.delete(
+                        f"/api/v1/admin/documents/{internal_id}",
+                        **self.admin_headers,
+                    )
+                    self.assertEqual(missing_del.status_code, 204)
 
         # Milestone sign-off by Org A client
         app_b = self.http.post(
@@ -1096,6 +1181,14 @@ class LerhemApiTestSuite(TestCase):
         self.assertEqual(pub_before.status_code, 200)
         self.assertEqual(len(pub_before.json()), 0)
 
+        null_patch = self.http.patch(
+            f"/api/v1/admin/testimonials/{t_id}",
+            data=json.dumps({"author_name": None}),
+            content_type="application/json",
+            **self.admin_headers,
+        )
+        self.assertEqual(null_patch.status_code, 400)
+
         patch_t = self.http.patch(
             f"/api/v1/admin/testimonials/{t_id}",
             data=json.dumps({"status": "PUBLISHED"}),
@@ -1104,6 +1197,7 @@ class LerhemApiTestSuite(TestCase):
         )
         self.assertEqual(patch_t.status_code, 200)
         self.assertEqual(patch_t.json()["status"], "PUBLISHED")
+        self.assertEqual(patch_t.json()["author_name"], "Kofi Mensah")
 
         pub_after = self.http.get("/api/v1/content/testimonials")
         self.assertEqual(len(pub_after.json()), 1)
@@ -1151,7 +1245,9 @@ class LerhemApiTestSuite(TestCase):
         )
         self.assertEqual(del_t.status_code, 204)
 
-        # 2. Bachs.io checkout generation & idempotent webhook signature verification
+        # 2. Bachs.io checkout generation & idempotent webhook V2 signature + amount verification
+        import time
+
         milestone = Milestone.objects.create(
             project=project,
             title="Production Handoff",
@@ -1168,7 +1264,7 @@ class LerhemApiTestSuite(TestCase):
                 BACHS_SECRET_KEY="bk_test_secret",
                 BACHS_WEBHOOK_SECRET="whsec_test_123",
             ),
-            patch("projects.billing.httpx.post", return_value=mock_response),
+            patch("projects.billing.httpx.post", return_value=mock_response) as post_mock,
         ):
             chk_res = self.http.post(
                 f"/api/v1/admin/milestones/{milestone.id}/checkout",
@@ -1180,10 +1276,60 @@ class LerhemApiTestSuite(TestCase):
             )
             self.assertEqual(chk_res.json()["invoice_status"], "SENT")
 
+            called_url = post_mock.call_args.args[0]
+            called_json = post_mock.call_args.kwargs["json"]
+            self.assertTrue(called_url.endswith("/v1/checkout-sessions"))
+            self.assertEqual(
+                called_json["pricing"], {"amount": "1250.00", "currency": "USD"}
+            )
+            self.assertEqual(called_json["customer"], {"email": "finance@kora.test"})
+            self.assertNotIn("amount", called_json)
+
+            # Updating invoice_amount clears stale checkout link
+            amt_edit = self.http.patch(
+                f"/api/v1/admin/milestones/{milestone.id}",
+                data=json.dumps({"invoice_amount": 1400}),
+                content_type="application/json",
+                **self.admin_headers,
+            )
+            self.assertEqual(amt_edit.status_code, 200)
+            self.assertEqual(amt_edit.json()["payment_url"], "")
+
+            # Restore 1250 and check webhook verification
+            self.http.patch(
+                f"/api/v1/admin/milestones/{milestone.id}",
+                data=json.dumps({"invoice_amount": 1250}),
+                content_type="application/json",
+                **self.admin_headers,
+            )
+
+            now_ts = int(time.time())
+            mismatch_payload = json.dumps(
+                {
+                    "type": "collection.succeeded",
+                    "reference": str(milestone.id),
+                    "data": {"amount": "99.00", "currency": "USD"},
+                }
+            ).encode("utf-8")
+            mismatch_sig = hmac.new(
+                b"whsec_test_123",
+                f"{now_ts}.".encode("utf-8") + mismatch_payload,
+                hashlib.sha256,
+            ).hexdigest()
+            mismatch_wh = self.http.post(
+                "/api/v1/webhooks/bachs",
+                data=mismatch_payload,
+                content_type="application/json",
+                HTTP_X_BACHS_SIGNATURE_V2=f"t={now_ts},v1={mismatch_sig}",
+            )
+            self.assertEqual(mismatch_wh.status_code, 200)
+            self.assertFalse(mismatch_wh.json()["updated"])
+
             webhook_payload = json.dumps(
                 {
-                    "event": "payment.succeeded",
+                    "type": "collection.succeeded",
                     "reference": str(milestone.id),
+                    "data": {"amount": "1250.00", "currency": "USD"},
                 }
             ).encode("utf-8")
 
@@ -1191,12 +1337,28 @@ class LerhemApiTestSuite(TestCase):
                 "/api/v1/webhooks/bachs",
                 data=webhook_payload,
                 content_type="application/json",
-                HTTP_X_BACHS_SIGNATURE="invalid-sig",
+                HTTP_X_BACHS_SIGNATURE_V2=f"t={now_ts},v1=invalid-sig",
             )
             self.assertEqual(bad_sig.status_code, 401)
 
+            expired_ts = now_ts - 600
+            expired_sig = hmac.new(
+                b"whsec_test_123",
+                f"{expired_ts}.".encode("utf-8") + webhook_payload,
+                hashlib.sha256,
+            ).hexdigest()
+            expired_wh = self.http.post(
+                "/api/v1/webhooks/bachs",
+                data=webhook_payload,
+                content_type="application/json",
+                HTTP_X_BACHS_SIGNATURE_V2=f"t={expired_ts},v1={expired_sig}",
+            )
+            self.assertEqual(expired_wh.status_code, 401)
+
             valid_sig = hmac.new(
-                b"whsec_test_123", webhook_payload, hashlib.sha256
+                b"whsec_test_123",
+                f"{now_ts}.".encode("utf-8") + webhook_payload,
+                hashlib.sha256,
             ).hexdigest()
             before_billing_notifs = Notification.objects.filter(
                 category=NotificationCategory.BILLING
@@ -1206,7 +1368,7 @@ class LerhemApiTestSuite(TestCase):
                 "/api/v1/webhooks/bachs",
                 data=webhook_payload,
                 content_type="application/json",
-                HTTP_X_BACHS_SIGNATURE=f"sha256={valid_sig}",
+                HTTP_X_BACHS_SIGNATURE_V2=f"t={now_ts},v1={valid_sig}",
             )
             self.assertEqual(ok_wh.status_code, 200)
             self.assertTrue(ok_wh.json()["updated"])
@@ -1222,7 +1384,7 @@ class LerhemApiTestSuite(TestCase):
                 "/api/v1/webhooks/bachs",
                 data=webhook_payload,
                 content_type="application/json",
-                HTTP_X_BACHS_SIGNATURE=valid_sig,
+                HTTP_X_BACHS_SIGNATURE_V2=f"t={now_ts},v1={valid_sig}",
             )
             self.assertEqual(dup_wh.status_code, 200)
             self.assertFalse(dup_wh.json()["updated"])
@@ -1231,7 +1393,25 @@ class LerhemApiTestSuite(TestCase):
                 before_billing_notifs + 1,
             )
 
-        # 3. Idempotent Django-Q2 scheduled task registration
+        # 3. Queued email does not mark channels_delivered as delivered "email"
+        from notifications.dispatcher import dispatch_notification
+        from notifications.models import NotificationSeverity
+
+        with (
+            override_settings(ASYNC_BACKGROUND_JOBS=True),
+            patch("django_q.tasks.async_task") as mock_async,
+        ):
+            queued_notif = dispatch_notification(
+                recipient=self.admin,
+                category=NotificationCategory.SECURITY_ALERT,
+                severity=NotificationSeverity.CRITICAL,
+                title="Queued test",
+                body="Testing async email queue tracking.",
+            )
+            self.assertTrue(mock_async.called)
+            self.assertNotIn("email", queued_notif.channels_delivered)
+
+        # 4. Idempotent Django-Q2 scheduled task registration
         call_command("setup_scheduled_tasks")
         call_command("setup_scheduled_tasks")
         self.assertEqual(

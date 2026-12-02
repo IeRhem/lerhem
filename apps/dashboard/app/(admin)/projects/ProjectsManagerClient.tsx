@@ -15,7 +15,7 @@ import {
 import type {
   AdminProjectOut,
   ClientOrganizationOut,
-  InviteOut,
+  InviteListOut,
 } from "@lerhem/api-client";
 import { Button, Card } from "@lerhem/ui";
 import ClientsManagerModal from "./ClientsManagerModal";
@@ -25,12 +25,12 @@ import ProjectModals from "./ProjectModals";
 export default function ProjectsManagerClient({
   clients,
   projects,
-  invites,
+  initialInvitesPage,
   initialQuery = "",
 }: {
   clients: ClientOrganizationOut[];
   projects: AdminProjectOut[];
-  invites: InviteOut[];
+  initialInvitesPage: InviteListOut;
   initialQuery?: string;
 }) {
   const router = useRouter();
@@ -103,7 +103,7 @@ export default function ProjectsManagerClient({
             <IconSend size={16} stroke={1.75} aria-hidden="true" />
             <span>Invite Client</span>
           </Button>
-          {(clients.length > 0 || invites.length > 0) && (
+          {(clients.length > 0 || initialInvitesPage.total > 0) && (
             <Button
               variant="ghost"
               onClick={() => setClientsManagerOpen(true)}
@@ -270,7 +270,7 @@ export default function ProjectsManagerClient({
         open={clientsManagerOpen}
         onClose={() => setClientsManagerOpen(false)}
         clients={clients}
-        invites={invites}
+        initialInvitesPage={initialInvitesPage}
       />
     </div>
   );

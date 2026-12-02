@@ -96,9 +96,11 @@ export default function ContentManagerClient({
   const [editingJournal, setEditingJournal] =
     useState<JournalEntryAdminOut | null>(null);
 
-  const [testimonialEditorOpen, setTestimonialEditorOpen] = useState(false);
-  const [editingTestimonial, setEditingTestimonial] =
-    useState<TestimonialAdminOut | null>(null);
+  const [testimonialEditor, setTestimonialEditor] = useState<{
+    open: boolean;
+    editing: TestimonialAdminOut | null;
+    sessionId: number;
+  }>({ open: false, editing: null, sessionId: 0 });
 
   const [deleteTarget, setDeleteTarget] = useState<DeleteTarget | null>(null);
   const [deleteError, setDeleteError] = useState("");
@@ -324,8 +326,11 @@ export default function ContentManagerClient({
                 } else if (activeTab === "journal") {
                   openNewJournal();
                 } else {
-                  setEditingTestimonial(null);
-                  setTestimonialEditorOpen(true);
+                  setTestimonialEditor((prev) => ({
+                    open: true,
+                    editing: null,
+                    sessionId: prev.sessionId + 1,
+                  }));
                 }
               }}
             >
@@ -704,17 +709,30 @@ export default function ContentManagerClient({
       >
         <TestimonialsTabPanel
           testimonials={testimonials}
-          editorOpen={testimonialEditorOpen}
-          editing={editingTestimonial}
-          onOpenNew={() => {
-            setEditingTestimonial(null);
-            setTestimonialEditorOpen(true);
-          }}
-          onOpenEdit={(item) => {
-            setEditingTestimonial(item);
-            setTestimonialEditorOpen(true);
-          }}
-          onCloseEditor={() => setTestimonialEditorOpen(false)}
+          editorOpen={testimonialEditor.open}
+          editing={testimonialEditor.editing}
+          editorSession={testimonialEditor.sessionId}
+          onOpenNew={() =>
+            setTestimonialEditor((prev) => ({
+              open: true,
+              editing: null,
+              sessionId: prev.sessionId + 1,
+            }))
+          }
+          onOpenEdit={(item) =>
+            setTestimonialEditor((prev) => ({
+              open: true,
+              editing: item,
+              sessionId: prev.sessionId + 1,
+            }))
+          }
+          onCloseEditor={(session) =>
+            setTestimonialEditor((prev) =>
+              session !== undefined && prev.sessionId !== session
+                ? prev
+                : { ...prev, open: false },
+            )
+          }
           onBanner={setBannerMessage}
         />
       </section>

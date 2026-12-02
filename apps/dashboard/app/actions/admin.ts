@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { ApiError, createApiClient } from "@lerhem/api-client";
+import { ApiError, createApiClient, type InviteListOut } from "@lerhem/api-client";
 import { requireAdminSession } from "@/lib/session";
 
 export interface ActionResult {
@@ -1011,6 +1011,28 @@ export async function revokeClientInviteAction(formData: FormData) {
   if (!inviteId) return;
   await createApiClient({ accessToken }).revokeInvite(inviteId);
   revalidatePath("/projects");
+}
+
+export async function listInvitesPageAction(
+  offset = 0,
+  limit = 50,
+): Promise<{ ok: boolean; data?: InviteListOut; message?: string }> {
+  const { accessToken } = await requireAdminSession();
+  try {
+    const data = await createApiClient({ accessToken }).listInvites({
+      limit,
+      offset,
+    });
+    return { ok: true, data };
+  } catch (error) {
+    return {
+      ok: false,
+      message:
+        error instanceof ApiError
+          ? error.detail
+          : "Failed to load invitations.",
+    };
+  }
 }
 
 export async function createTestimonialAction(

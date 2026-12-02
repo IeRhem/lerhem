@@ -1490,6 +1490,17 @@ export interface components {
              */
             ttl_hours: number;
         };
+        /** InviteListOut */
+        InviteListOut: {
+            /** Items */
+            items: components["schemas"]["InviteOut"][];
+            /** Limit */
+            limit: number;
+            /** Offset */
+            offset: number;
+            /** Total */
+            total: number;
+        };
         /** InviteOut */
         InviteOut: {
             /** Accepted At */
@@ -3256,7 +3267,10 @@ export interface operations {
     };
     adminListInvites: {
         parameters: {
-            query?: never;
+            query?: {
+                limit?: number;
+                offset?: number;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -3269,7 +3283,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["InviteOut"][];
+                    "application/json": components["schemas"]["InviteListOut"];
                 };
             };
         };

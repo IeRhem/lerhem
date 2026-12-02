@@ -210,15 +210,28 @@ def create_client(request, payload: ClientOrganizationCreateIn):
 def update_client(request, org_id: UUID, payload: ClientOrganizationUpdateIn):
     org = get_object_or_404(ClientOrganization, id=org_id)
     updates = payload.dict(exclude_unset=True)
+    for non_null_field in (
+        "name",
+        "website",
+        "billing_email",
+        "currency",
+        "internal_notes",
+    ):
+        if non_null_field in updates and updates[non_null_field] is None:
+            raise HttpError(400, f"Field '{non_null_field}' cannot be null.")
     for field in ("name", "website", "billing_email", "internal_notes"):
-        if field in updates and isinstance(updates[field], str):
+        if field in updates:
             updates[field] = updates[field].strip()
+    if "name" in updates and len(updates["name"]) < 2:
+        raise HttpError(400, "Organization name must be at least 2 characters.")
     if "currency" in updates:
         if updates["currency"] not in CurrencyChoice.values:
             raise HttpError(400, f"Invalid currency '{updates['currency']}'.")
+    if not updates:
+        return org
     for field, value in updates.items():
         setattr(org, field, value)
-    org.save()
+    org.save(update_fields=[*updates.keys(), "updated_at"])
     return org
 
 

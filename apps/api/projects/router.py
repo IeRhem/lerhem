@@ -1,4 +1,4 @@
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 import json
 import mimetypes
 import os
@@ -7,7 +7,7 @@ import httpx
 from botocore.exceptions import BotoCoreError, ClientError
 from django.conf import settings
 from django.core.files.base import ContentFile
-from django.core.files.storage import default_storage
+from django.core.files.storage import storages
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
@@ -112,19 +112,23 @@ def _serialize_portal_task(task: Task) -> PortalTaskOut:
 
 
 MAX_DOCUMENT_UPLOAD_BYTES = 10 * 1024 * 1024
-ALLOWED_DOCUMENT_EXTENSIONS = {
-    ".pdf",
-    ".png",
-    ".jpg",
-    ".jpeg",
-    ".webp",
-    ".zip",
-    ".txt",
-    ".md",
-    ".csv",
-    ".docx",
-    ".xlsx",
+ALLOWED_DOCUMENT_CONTENT_TYPES = {
+    ".pdf": "application/pdf",
+    ".png": "image/png",
+    ".jpg": "image/jpeg",
+    ".jpeg": "image/jpeg",
+    ".webp": "image/webp",
+    ".zip": "application/zip",
+    ".txt": "text/plain; charset=utf-8",
+    ".md": "text/markdown; charset=utf-8",
+    ".csv": "text/csv; charset=utf-8",
+    ".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    ".xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
 }
+
+
+def _get_document_storage():
+    return storages["private_documents"]
 
 
 def _serialize_milestone(milestone: Milestone) -> MilestoneOut:
@@ -409,10 +413,12 @@ def admin_create_milestone(request, project_id: UUID, payload: MilestoneCreateIn
 )
 def admin_update_milestone(request, milestone_id: UUID, payload: MilestoneUpdateIn):
     milestone = get_object_or_404(
-        Milestone.objects.select_related("project__organization"),
+        Milestone.objects.select_related("project__organization", "client_approved_by"),
         id=milestone_id,
     )
     was_completed = milestone.status == MilestoneStatus.COMPLETED
+    previous_amount = milestone.invoice_amount
+    previous_payment_url = milestone.payment_url
     updates = payload.dict(exclude_unset=True)
     if "status" in updates:
         if updates["status"] not in MilestoneStatus.values:
@@ -426,15 +432,29 @@ def admin_update_milestone(request, milestone_id: UUID, payload: MilestoneUpdate
             raise HttpError(
                 400, f"Invalid invoice status '{updates['invoice_status']}'."
             )
+    if "title" in updates and isinstance(updates["title"], str):
+        updates["title"] = updates["title"].strip()
+    if "payment_url" in updates and isinstance(updates["payment_url"], str):
+        updates["payment_url"] = updates["payment_url"].strip()
     if "invoice_amount" in updates:
         raw_amt = updates["invoice_amount"]
         updates["invoice_amount"] = (
             Decimal(str(raw_amt)) if raw_amt is not None else None
         )
-    if "title" in updates and isinstance(updates["title"], str):
-        updates["title"] = updates["title"].strip()
-    if "payment_url" in updates and isinstance(updates["payment_url"], str):
-        updates["payment_url"] = updates["payment_url"].strip()
+        prev_norm = (
+            previous_amount.quantize(Decimal("0.01"))
+            if previous_amount is not None
+            else None
+        )
+        next_norm = (
+            updates["invoice_amount"].quantize(Decimal("0.01"))
+            if updates["invoice_amount"] is not None
+            else None
+        )
+        if prev_norm != next_norm:
+            submitted_url = updates.get("payment_url")
+            if submitted_url is None or submitted_url == previous_payment_url:
+                updates["payment_url"] = ""
     for field, value in updates.items():
         setattr(milestone, field, value)
     milestone.save()
@@ -486,11 +506,14 @@ def admin_create_milestone_checkout(request, milestone_id: UUID):
         raise HttpError(502, "Could not reach Bachs.io API.") from exc
 
     milestone.payment_url = checkout_url
-    update_fields = ["payment_url"]
-    if milestone.invoice_status in {InvoiceStatus.NONE, InvoiceStatus.DRAFT}:
-        milestone.invoice_status = InvoiceStatus.SENT
-        update_fields.append("invoice_status")
-    milestone.save(update_fields=update_fields)
+    milestone.save(update_fields=["payment_url"])
+    Milestone.objects.filter(
+        id=milestone.id,
+        invoice_status__in=[InvoiceStatus.NONE, InvoiceStatus.DRAFT],
+    ).update(invoice_status=InvoiceStatus.SENT)
+    milestone = Milestone.objects.select_related(
+        "project__organization", "client_approved_by"
+    ).get(id=milestone.id)
     return _serialize_milestone(milestone)
 
 
@@ -661,7 +684,8 @@ def admin_upload_project_document(
 
     orig_name = os.path.basename(file.name or "document")[:220]
     ext = os.path.splitext(orig_name)[1].lower()
-    if ext not in ALLOWED_DOCUMENT_EXTENSIONS:
+    canonical_content_type = ALLOWED_DOCUMENT_CONTENT_TYPES.get(ext)
+    if not canonical_content_type:
         raise HttpError(
             400,
             "Unsupported file type. Allowed: PDF, PNG, JPG, WEBP, ZIP, TXT, MD, CSV, DOCX, XLSX.",
@@ -673,27 +697,23 @@ def admin_upload_project_document(
     if len(raw_bytes) > MAX_DOCUMENT_UPLOAD_BYTES:
         raise HttpError(400, "File must be 10 MB or smaller.")
 
+    doc_storage = _get_document_storage()
     target_path = f"projects/{project.id}/{uuid4().hex}{ext}"
     try:
-        saved_path = default_storage.save(target_path, ContentFile(raw_bytes))
+        saved_path = doc_storage.save(target_path, ContentFile(raw_bytes))
     except (BotoCoreError, ClientError, OSError) as exc:
         raise HttpError(
             502,
             "Could not upload document to storage.",
         ) from exc
 
-    guessed_type = (
-        getattr(file, "content_type", None)
-        or mimetypes.guess_type(orig_name)[0]
-        or "application/octet-stream"
-    )
     doc = ProjectDocument.objects.create(
         project=project,
         uploaded_by=request.auth,
         title=(title.strip() or orig_name)[:200],
         file_path=saved_path,
         original_filename=orig_name,
-        content_type=guessed_type[:120],
+        content_type=canonical_content_type[:120],
         size_bytes=len(raw_bytes),
         is_client_visible=is_client_visible,
     )
@@ -708,10 +728,23 @@ def admin_upload_project_document(
 def admin_delete_project_document(request, document_id: UUID):
     doc = get_object_or_404(ProjectDocument, id=document_id)
     if doc.file_path:
+        doc_storage = _get_document_storage()
         try:
-            default_storage.delete(doc.file_path)
-        except (BotoCoreError, ClientError, OSError):
+            doc_storage.delete(doc.file_path)
+        except FileNotFoundError:
             pass
+        except ClientError as exc:
+            error_code = str(exc.response.get("Error", {}).get("Code", ""))
+            if error_code not in {"NoSuchKey", "404", "NotFound"}:
+                raise HttpError(
+                    502,
+                    "Could not delete document from storage. Please retry.",
+                ) from exc
+        except (BotoCoreError, OSError) as exc:
+            raise HttpError(
+                502,
+                "Could not delete document from storage. Please retry.",
+            ) from exc
     doc.delete()
     return 204, None
 
@@ -737,16 +770,30 @@ def portal_download_project_document(request, document_id: UUID):
         if not has_access:
             raise HttpError(404, "Document not found.")
 
+    doc_storage = _get_document_storage()
     try:
-        with default_storage.open(doc.file_path, "rb") as fh:
+        with doc_storage.open(doc.file_path, "rb") as fh:
             data = fh.read()
     except (FileNotFoundError, ClientError, BotoCoreError, OSError) as exc:
         raise HttpError(404, "Document file not found in storage.") from exc
 
-    safe_name = os.path.basename(doc.original_filename).replace('"', "'")
-    response = HttpResponse(data, content_type=doc.content_type)
+    ext = os.path.splitext(doc.original_filename or "")[1].lower()
+    safe_content_type = ALLOWED_DOCUMENT_CONTENT_TYPES.get(
+        ext, "application/octet-stream"
+    )
+    safe_name = (
+        os.path.basename(doc.original_filename)
+        .replace('"', "'")
+        .replace("\r", "")
+        .replace("\n", "")
+        .strip()
+        or "document"
+    )
+    response = HttpResponse(data, content_type=safe_content_type)
     response["Content-Disposition"] = f'attachment; filename="{safe_name}"'
     response["X-Content-Type-Options"] = "nosniff"
+    response["Content-Security-Policy"] = "default-src 'none'; sandbox"
+    response["Cache-Control"] = "private, no-store"
     return response
 
 
@@ -769,10 +816,17 @@ def portal_approve_milestone(request, milestone_id: UUID):
         if not has_access:
             raise HttpError(404, "Milestone not found.")
 
-    if not milestone.client_approved_at:
-        milestone.client_approved_at = timezone.now()
-        milestone.client_approved_by = user
-        milestone.save(update_fields=["client_approved_at", "client_approved_by"])
+    updated_rows = Milestone.objects.filter(
+        id=milestone.id,
+        client_approved_at__isnull=True,
+    ).update(
+        client_approved_at=timezone.now(),
+        client_approved_by=user,
+    )
+    milestone = Milestone.objects.select_related(
+        "project__organization", "client_approved_by"
+    ).get(id=milestone.id)
+    if updated_rows == 1:
         notify_admins(
             category=NotificationCategory.PROJECT_UPDATE,
             severity=NotificationSeverity.INFO,
@@ -855,12 +909,20 @@ def bachs_webhook(request):
         raise HttpError(503, "Bachs webhook secret is not configured.")
 
     raw_body = request.body or b""
-    signature = (
+    sig_v2 = request.headers.get("X-Bachs-Signature-V2") or ""
+    sig_v1 = (
         request.headers.get("X-Bachs-Signature")
         or request.headers.get("X-Webhook-Signature")
         or ""
     )
-    if not verify_bachs_signature(raw_body, signature):
+    timestamp_hdr = request.headers.get("X-Bachs-Timestamp") or ""
+    if sig_v2:
+        signature_ok = verify_bachs_signature(raw_body, sig_v2)
+    else:
+        signature_ok = verify_bachs_signature(
+            raw_body, sig_v1, timestamp_header=timestamp_hdr
+        )
+    if not signature_ok:
         raise HttpError(401, "Invalid webhook signature.")
 
     try:
@@ -888,6 +950,7 @@ def bachs_webhook(request):
     paid_events = {
         "payment.succeeded",
         "checkout.completed",
+        "collection.succeeded",
         "invoice.paid",
         "charge.succeeded",
     }
@@ -904,14 +967,54 @@ def bachs_webhook(request):
         .filter(id=milestone_uuid)
         .first()
     )
-    if milestone is None:
+    if milestone is None or milestone.invoice_amount is None:
         return {"received": True, "updated": False}
 
-    if milestone.invoice_status == InvoiceStatus.PAID:
+    data_pricing = (
+        data_obj.get("pricing") if isinstance(data_obj.get("pricing"), dict) else {}
+    )
+    top_pricing = (
+        payload.get("pricing") if isinstance(payload.get("pricing"), dict) else {}
+    )
+    raw_amount = (
+        data_obj.get("amount")
+        or data_pricing.get("amount")
+        or payload.get("amount")
+        or top_pricing.get("amount")
+    )
+    raw_currency = (
+        data_obj.get("currency")
+        or data_pricing.get("currency")
+        or payload.get("currency")
+        or top_pricing.get("currency")
+    )
+    if raw_amount is None or not raw_currency:
         return {"received": True, "updated": False}
 
-    milestone.invoice_status = InvoiceStatus.PAID
-    milestone.save(update_fields=["invoice_status"])
+    try:
+        paid_amount = Decimal(str(raw_amount)).quantize(Decimal("0.01"))
+    except (InvalidOperation, ValueError):
+        return {"received": True, "updated": False}
+
+    expected_amount = milestone.invoice_amount.quantize(Decimal("0.01"))
+    expected_currency = (milestone.project.organization.currency or "USD").strip().upper()
+    if (
+        paid_amount != expected_amount
+        or str(raw_currency).strip().upper() != expected_currency
+    ):
+        return {"received": True, "updated": False}
+
+    updated_rows = (
+        Milestone.objects.filter(
+            id=milestone.id,
+            invoice_amount=milestone.invoice_amount,
+        )
+        .exclude(invoice_status=InvoiceStatus.PAID)
+        .update(invoice_status=InvoiceStatus.PAID)
+    )
+    if updated_rows == 0:
+        return {"received": True, "updated": False}
+
     notify_admins(
         category=NotificationCategory.BILLING,
         severity=NotificationSeverity.INFO,

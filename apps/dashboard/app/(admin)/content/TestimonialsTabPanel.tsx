@@ -34,24 +34,27 @@ const initialResult: ActionResult = { ok: false };
 
 function TestimonialEditorForm({
   testimonial,
+  editorSession,
   onSuccess,
   onClose,
 }: {
   testimonial: TestimonialAdminOut | null;
+  editorSession: number;
   onSuccess: (msg: string) => void;
-  onClose: () => void;
+  onClose: (session?: number) => void;
 }) {
   const statusId = useId();
   const [prevResult, setPrevResult] = useState<ActionResult | null>(null);
   const [state, formAction, pending] = useActionState(
     async (prev: ActionResult, formData: FormData) => {
+      const originSession = editorSession;
       const result = testimonial
         ? await updateTestimonialAction(prev, formData)
         : await createTestimonialAction(prev, formData);
       setPrevResult(result);
       if (result.ok) {
         onSuccess(result.message ?? "Saved testimonial.");
-        onClose();
+        onClose(originSession);
       }
       return result;
     },
@@ -138,7 +141,7 @@ function TestimonialEditorForm({
       />
 
       <div className="flex justify-end gap-2.5 border-t border-border pt-4">
-        <Button type="button" variant="ghost" onClick={onClose}>
+        <Button type="button" variant="ghost" onClick={() => onClose()}>
           Cancel
         </Button>
         <Button type="submit" variant="primary" disabled={pending}>
@@ -160,6 +163,7 @@ export default function TestimonialsTabPanel({
   testimonials,
   editorOpen,
   editing,
+  editorSession,
   onOpenNew,
   onOpenEdit,
   onCloseEditor,
@@ -168,9 +172,10 @@ export default function TestimonialsTabPanel({
   testimonials: TestimonialAdminOut[];
   editorOpen: boolean;
   editing: TestimonialAdminOut | null;
+  editorSession: number;
   onOpenNew: () => void;
   onOpenEdit: (item: TestimonialAdminOut) => void;
-  onCloseEditor: () => void;
+  onCloseEditor: (session?: number) => void;
   onBanner: (msg: string) => void;
 }) {
   const [deleteTarget, setDeleteTarget] = useState<TestimonialAdminOut | null>(
@@ -327,7 +332,7 @@ export default function TestimonialsTabPanel({
 
       <ModalDialog
         open={editorOpen}
-        onClose={onCloseEditor}
+        onClose={() => onCloseEditor()}
         lightDismiss={false}
         title={
           editing ? `Edit Testimonial: ${editing.author_name}` : "New Testimonial"
@@ -336,8 +341,9 @@ export default function TestimonialsTabPanel({
       >
         {editorOpen && (
           <TestimonialEditorForm
-            key={editing?.id ?? "new"}
+            key={`${editing?.id ?? "new"}-${editorSession}`}
             testimonial={editing}
+            editorSession={editorSession}
             onSuccess={onBanner}
             onClose={onCloseEditor}
           />

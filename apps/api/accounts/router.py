@@ -3,6 +3,7 @@ from uuid import UUID
 from django.conf import settings
 from django.contrib.auth import authenticate
 from django.core.exceptions import ValidationError
+from django.db import transaction
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from ninja import Router
@@ -25,6 +26,7 @@ from .models import (
 from .schemas import (
     AccountUpdateIn,
     InviteCreateIn,
+    InviteListOut,
     InviteOut,
     LoginIn,
     LogoutIn,
@@ -279,38 +281,46 @@ def revoke_session(request, session_id: UUID):
 def verify_magic_link(request, payload: MagicLinkVerifyIn):
     enforce_rate_limit(request, scope="auth_magic_link", limit=10, window_seconds=60)
     token_hash = MagicLinkInvite.hash_token(payload.token.strip())
-    invite = (
-        MagicLinkInvite.objects.select_related("organization")
-        .filter(token_hash=token_hash)
-        .first()
-    )
-    if not invite or not invite.is_valid:
-        raise HttpError(400, "This invitation link is invalid or has expired.")
-
-    user, created = User.objects.get_or_create(
-        email=invite.email,
-        defaults={
-            "full_name": invite.full_name,
-            "role": UserRole.CLIENT,
-            "is_active": True,
-        },
-    )
-    if invite.full_name and not user.full_name:
-        user.full_name = invite.full_name
-    if payload.password:
-        user.set_password(payload.password)
-    if created or payload.password or invite.full_name:
-        user.save()
-
-    if invite.organization:
-        ClientMembership.objects.get_or_create(
-            organization=invite.organization,
-            user=user,
-            defaults={"role_title": "Client Member"},
+    with transaction.atomic():
+        now = timezone.now()
+        invite = (
+            MagicLinkInvite.objects.select_related("organization")
+            .filter(token_hash=token_hash)
+            .first()
         )
+        if not invite or not invite.is_valid:
+            raise HttpError(400, "This invitation link is invalid or has expired.")
 
-    invite.accepted_at = timezone.now()
-    invite.save(update_fields=["accepted_at"])
+        claimed = MagicLinkInvite.objects.filter(
+            id=invite.id,
+            accepted_at__isnull=True,
+            expires_at__gt=now,
+        ).update(accepted_at=now)
+        if claimed != 1:
+            raise HttpError(400, "This invitation link is invalid or has expired.")
+
+        user, created = User.objects.get_or_create(
+            email=invite.email,
+            defaults={
+                "full_name": invite.full_name,
+                "role": UserRole.CLIENT,
+                "is_active": True,
+            },
+        )
+        if invite.full_name and not user.full_name:
+            user.full_name = invite.full_name
+        if payload.password:
+            user.set_password(payload.password)
+        if created or payload.password or invite.full_name:
+            user.save()
+
+        if invite.organization:
+            ClientMembership.objects.get_or_create(
+                organization=invite.organization,
+                user=user,
+                defaults={"role_title": "Client Member"},
+            )
+
     return _create_session_and_tokens(
         request,
         user,
@@ -404,26 +414,33 @@ def create_invite(request, payload: InviteCreateIn):
 
 @router.get(
     "/invites",
-    response=list[InviteOut],
+    response=InviteListOut,
     auth=admin_auth,
     operation_id="adminListInvites",
 )
-def list_invites(request):
-    invites = MagicLinkInvite.objects.select_related("organization").order_by(
-        "-created_at"
-    )[:50]
-    return [
-        InviteOut(
-            id=inv.id,
-            email=inv.email,
-            full_name=inv.full_name,
-            organization_id=inv.organization_id,
-            expires_at=inv.expires_at,
-            accepted_at=inv.accepted_at,
-            magic_link_url=None,
-        )
-        for inv in invites
-    ]
+def list_invites(request, limit: int = 50, offset: int = 0):
+    limit = max(1, min(limit, 200))
+    offset = max(0, offset)
+    qs = MagicLinkInvite.objects.select_related("organization").order_by("-created_at")
+    total = qs.count()
+    invites = qs[offset : offset + limit]
+    return InviteListOut(
+        items=[
+            InviteOut(
+                id=inv.id,
+                email=inv.email,
+                full_name=inv.full_name,
+                organization_id=inv.organization_id,
+                expires_at=inv.expires_at,
+                accepted_at=inv.accepted_at,
+                magic_link_url=None,
+            )
+            for inv in invites
+        ],
+        total=total,
+        limit=limit,
+        offset=offset,
+    )
 
 
 @router.delete(

@@ -79,7 +79,7 @@ export default async function Home() {
               aria-hidden="true"
               className="size-2 rounded-full bg-foreground"
             />
-            <span>{siteSettings.location || "Taraba, Nigeria"} 🇳🇬</span>
+            <span>{siteSettings.location || "Taraba, Nigeria"}</span>
           </div>
           <div data-reveal className="flex items-center gap-2">
             <div

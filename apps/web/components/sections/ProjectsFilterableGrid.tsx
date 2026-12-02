@@ -39,7 +39,7 @@ export default function ProjectsFilterableGrid({
       .map(([tag]) => tag);
   }, [projects]);
 
-  const showFilters = categories.length > 1 || techTags.length > 1;
+  const showFilters = categories.length > 1 || techTags.length > 0;
 
   const filtered = useMemo(() => {
     return projects.filter((project) => {
@@ -107,7 +107,7 @@ export default function ProjectsFilterableGrid({
           </div>
         )}
 
-        {techTags.length > 1 && (
+        {techTags.length > 0 && (
           <div className="flex flex-wrap items-center gap-2">
             <span className="mr-1 text-xs font-semibold tracking-wider text-muted-foreground uppercase">
               Stack
