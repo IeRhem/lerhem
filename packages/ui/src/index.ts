@@ -1,4 +1,10 @@
 export { cn } from "./utils";
+export {
+  BrandLogo,
+  BrandMark,
+  type BrandLogoProps,
+  type BrandMarkProps,
+} from "./BrandLogo";
 export { Button, type ButtonProps, type ButtonVariant, type ButtonSize } from "./Button";
 export { Badge, type BadgeProps, type BadgeVariant } from "./Badge";
 export {

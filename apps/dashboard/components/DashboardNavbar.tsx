@@ -16,6 +16,7 @@ import {
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
+import { BrandLogo } from "@lerhem/ui";
 import { logoutAction } from "@/app/actions/auth";
 
 const navItems = [
@@ -217,11 +218,10 @@ export default function DashboardNavbar({
         {/* Left: Brand Lockup */}
         <Link
           href="/overview"
+          aria-label="leRhem overview"
           className="inline-flex items-center gap-2.5 rounded-xl focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
         >
-          <span className="font-heading text-lg font-bold tracking-tight text-foreground">
-            leRhem
-          </span>
+          <BrandLogo size="sm" />
         </Link>
 
         {/* Center: Navigation Landmark */}

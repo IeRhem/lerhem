@@ -18,7 +18,7 @@ import {
   IconWorld,
 } from "@tabler/icons-react";
 import { createApiClient } from "@lerhem/api-client";
-import { Button, Card } from "@lerhem/ui";
+import { BrandMark, Button, Card } from "@lerhem/ui";
 import { logoutAction } from "@/app/actions/auth";
 import { approveMilestoneAction } from "@/app/actions/portal";
 import { StatusBadge, type StatusTone } from "@/components/StatusBadge";
@@ -99,7 +99,10 @@ async function ClientPortalContent() {
     <div className="mx-auto max-w-5xl space-y-8 px-5 py-8 sm:px-8 sm:py-10">
       <header className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-border bg-card px-6 py-5 shadow-xs">
         <div className="min-w-0">
-          <p className="font-bitcount text-2xl text-secondary">leRhem Portal</p>
+          <div className="flex items-center gap-2.5">
+            <BrandMark size={30} />
+            <p className="font-bitcount text-2xl text-secondary">leRhem Portal</p>
+          </div>
           <h1 className="mt-1 font-heading text-2xl font-bold text-foreground sm:text-3xl">
             Hello, {user.full_name || user.email}
           </h1>

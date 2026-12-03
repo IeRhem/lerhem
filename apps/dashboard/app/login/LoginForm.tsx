@@ -4,12 +4,11 @@ import Link from "next/link";
 import { useActionState, useState } from "react";
 import {
   IconArrowRight,
-  IconBolt,
   IconKey,
   IconMail,
   IconSparkles,
 } from "@tabler/icons-react";
-import { Button, Card, Input } from "@lerhem/ui";
+import { BrandLogo, Button, Card, Input } from "@lerhem/ui";
 import {
   confirmPasswordResetAction,
   loginWithPasswordAction,
@@ -51,19 +50,7 @@ export default function LoginForm({
     return (
       <Card className="w-full max-w-md space-y-6 p-8">
         <div className="space-y-3">
-          <div className="inline-flex items-center gap-2.5">
-            <span className="flex size-9 items-center justify-center rounded-lg bg-foreground text-background shadow-xs">
-              <IconBolt
-                size={18}
-                stroke={2}
-                className="text-primary"
-                aria-hidden="true"
-              />
-            </span>
-            <span className="font-heading text-lg font-bold tracking-tight text-foreground">
-              leRhem
-            </span>
-          </div>
+          <BrandLogo size="md" />
           <h1 className="font-heading text-3xl font-bold text-foreground">
             Choose a new password
           </h1>
@@ -138,19 +125,7 @@ export default function LoginForm({
     return (
       <Card className="w-full max-w-md space-y-6 p-8">
         <div className="space-y-3">
-          <div className="inline-flex items-center gap-2.5">
-            <span className="flex size-9 items-center justify-center rounded-lg bg-foreground text-background shadow-xs">
-              <IconBolt
-                size={18}
-                stroke={2}
-                className="text-primary"
-                aria-hidden="true"
-              />
-            </span>
-            <span className="font-heading text-lg font-bold tracking-tight text-foreground">
-              leRhem
-            </span>
-          </div>
+          <BrandLogo size="md" />
           <h1 className="font-heading text-3xl font-bold text-foreground">
             Accept your portal invite
           </h1>
@@ -200,19 +175,7 @@ export default function LoginForm({
     <div className="flex w-full max-w-md flex-col gap-6">
       <Card className="space-y-6 p-8">
         <div className="space-y-2.5">
-          <div className="inline-flex items-center gap-2.5">
-            <span className="flex size-9 items-center justify-center rounded-lg bg-foreground text-background shadow-xs">
-              <IconBolt
-                size={18}
-                stroke={2}
-                className="text-primary"
-                aria-hidden="true"
-              />
-            </span>
-            <span className="font-heading text-lg font-bold tracking-tight text-foreground">
-              leRhem
-            </span>
-          </div>
+          <BrandLogo size="md" />
           <h1
             id="password-signin-heading"
             className="font-heading text-3xl font-bold text-foreground"

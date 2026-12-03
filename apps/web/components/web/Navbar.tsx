@@ -7,6 +7,7 @@ import {
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
+import { BrandLogo, BrandMark } from "@lerhem/ui";
 import CTAButton from "@/components/shared/CTAButton";
 
 const navLinks = [
@@ -51,7 +52,14 @@ export default function Navbar() {
 
   return (
     <>
-      <header className="fixed z-100 hidden w-full justify-end p-5 md:flex">
+      <header className="fixed z-100 hidden w-full items-center justify-between p-5 md:flex">
+        <Link
+          href="/"
+          aria-label="leRhem home"
+          className="inline-flex items-center rounded-xl border border-border/60 bg-background/85 px-3 py-2 shadow-xs backdrop-blur-md transition-colors hover:bg-card focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        >
+          <BrandLogo size="sm" />
+        </Link>
         <div className="flex items-center gap-2">
           <nav
             aria-label="Main navigation"
@@ -109,6 +117,14 @@ export default function Navbar() {
           onClick={() => setMobileMenuOpen(false)}
         />
       )}
+
+      <Link
+        href="/"
+        aria-label="leRhem home"
+        className="fixed top-5 left-5 z-100 inline-flex items-center justify-center rounded-2xl border border-border/60 bg-background/85 p-1.5 shadow-md backdrop-blur-md md:hidden focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+      >
+        <BrandMark size={36} />
+      </Link>
 
       <div
         className={`fixed top-5 right-5 z-100 flex flex-col gap-2 transition-[width] duration-300 ease-out motion-reduce:transition-none md:hidden ${
