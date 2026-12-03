@@ -8,6 +8,7 @@ from ninja.errors import HttpError
 from accounts.models import MagicLinkInvite
 from config.auth import admin_auth, enforce_rate_limit
 from notifications.dispatcher import notify_admins, send_email_notification
+from notifications.email_templates import build_email_content
 from notifications.models import NotificationCategory, NotificationSeverity
 from projects.models import Project, ProjectStatus
 from .models import ClientOrganization, CurrencyChoice, Inquiry, InquiryStatus
@@ -128,14 +129,22 @@ def convert_inquiry_to_project(
             ttl_hours=72,
         )
         invite_url = f"{settings.DASHBOARD_PUBLIC_URL}/login?magic={raw_token}"
+        plain_body, html_body = build_email_content(
+            subject="Your leRhem Client Portal Invitation",
+            heading=f"Your workspace for {project.name} is ready",
+            body=(
+                f"Hi {invite.full_name or invite.email},\n\n"
+                f"Your client workspace for '{project.name}' is ready.\n\n"
+                f"Sign in to track milestones, review deliverables, and download project files (valid for 72 hours)."
+            ),
+            cta_label="Open Client Portal",
+            cta_url=invite_url,
+        )
         send_email_notification(
             to_email=invite.email,
             subject="Your leRhem Client Portal Invitation",
-            body=(
-                f"Hi {invite.full_name or invite.email},\n\n"
-                f"Your client workspace for '{project.name}' is ready.\n"
-                f"Sign in to track milestones and deliverables (valid for 72 hours):\n{invite_url}\n"
-            ),
+            body=plain_body,
+            html_body=html_body,
         )
 
     inquiry.status = InquiryStatus.CONVERTED

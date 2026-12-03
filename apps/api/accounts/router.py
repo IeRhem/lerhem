@@ -15,6 +15,7 @@ from ninja_jwt.tokens import AccessToken, RefreshToken
 from config.auth import admin_auth, enforce_rate_limit, jwt_auth
 from crm.models import ClientMembership, ClientOrganization
 from notifications.dispatcher import send_email_notification
+from notifications.email_templates import build_email_content
 from .models import (
     AuthMethod,
     MagicLinkInvite,
@@ -397,14 +398,22 @@ def create_invite(request, payload: InviteCreateIn):
         ttl_hours=payload.ttl_hours,
     )
     magic_link_url = f"{settings.DASHBOARD_PUBLIC_URL}/login?magic={raw_token}"
+    plain_body, html_body = build_email_content(
+        subject="Your leRhem Client Portal Invitation",
+        heading="You're invited to the leRhem Client Portal",
+        body=(
+            f"Hi {invite.full_name or invite.email},\n\n"
+            f"You've been invited to track your project milestones, deliverables, and invoices on the leRhem Client Portal.\n\n"
+            f"This sign-in link stays valid for {payload.ttl_hours} hours."
+        ),
+        cta_label="Open Client Portal",
+        cta_url=magic_link_url,
+    )
     send_email_notification(
         to_email=invite.email,
         subject="Your leRhem Client Portal Invitation",
-        body=(
-            f"Hi {invite.full_name or invite.email},\n\n"
-            f"You've been invited to track your project progress on the leRhem Client Portal.\n"
-            f"Sign in with one click (valid for {payload.ttl_hours} hours):\n{magic_link_url}\n"
-        ),
+        body=plain_body,
+        html_body=html_body,
     )
     return InviteOut(
         id=invite.id,
@@ -480,14 +489,21 @@ def resend_invite(request, invite_id: UUID):
     invite.save(update_fields=["token_hash", "expires_at"])
 
     magic_link_url = f"{settings.DASHBOARD_PUBLIC_URL}/login?magic={raw_token}"
+    plain_body, html_body = build_email_content(
+        subject="Your leRhem Client Portal Invitation",
+        heading="Your refreshed Client Portal link",
+        body=(
+            f"Hi {invite.full_name or invite.email},\n\n"
+            f"Here is a refreshed link to sign in to the leRhem Client Portal (valid for 72 hours)."
+        ),
+        cta_label="Open Client Portal",
+        cta_url=magic_link_url,
+    )
     send_email_notification(
         to_email=invite.email,
         subject="Your leRhem Client Portal Invitation",
-        body=(
-            f"Hi {invite.full_name or invite.email},\n\n"
-            f"Here is a refreshed link to sign in to the leRhem Client Portal (valid for 72 hours):\n"
-            f"{magic_link_url}\n"
-        ),
+        body=plain_body,
+        html_body=html_body,
     )
     return InviteOut(
         id=invite.id,
@@ -514,15 +530,22 @@ def request_password_reset(request, payload: PasswordResetRequestIn):
     if user is not None:
         _, raw_token = PasswordResetToken.issue_token(user=user, ttl_minutes=60)
         reset_url = f"{settings.DASHBOARD_PUBLIC_URL}/login?reset={raw_token}"
+        plain_body, html_body = build_email_content(
+            subject="Reset your leRhem Portal password",
+            heading="Reset your password",
+            body=(
+                f"Hi {user.full_name or user.email},\n\n"
+                f"Use the button below within 60 minutes to choose a new password for your leRhem Portal account.\n\n"
+                f"If you did not request a password reset, you can safely ignore this message."
+            ),
+            cta_label="Reset Password",
+            cta_url=reset_url,
+        )
         send_email_notification(
             to_email=user.email,
             subject="Reset your leRhem Portal password",
-            body=(
-                f"Hi {user.full_name or user.email},\n\n"
-                f"Use the link below within 60 minutes to choose a new password for your leRhem Portal account:\n"
-                f"{reset_url}\n\n"
-                f"If you did not request a password reset, you can safely ignore this message.\n"
-            ),
+            body=plain_body,
+            html_body=html_body,
         )
     return ActionDetailOut(
         ok=True,
