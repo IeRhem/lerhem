@@ -20,10 +20,19 @@ import {
 import { createApiClient } from "@lerhem/api-client";
 import { BrandMark, Button, Card } from "@lerhem/ui";
 import { logoutAction } from "@/app/actions/auth";
-import { approveMilestoneAction } from "@/app/actions/portal";
+import {
+  approveMilestoneAction,
+  markAllPortalNotificationsReadAction,
+  markPortalNotificationReadAction,
+} from "@/app/actions/portal";
+import NotificationsInbox from "@/components/NotificationsInbox";
 import { StatusBadge, type StatusTone } from "@/components/StatusBadge";
 import SubmitButton from "@/components/SubmitButton";
-import { formatStatusLabel } from "@/lib/formatters";
+import {
+  formatMoney,
+  formatStatusLabel,
+  formatUtcDateTime,
+} from "@/lib/formatters";
 import { requireSession } from "@/lib/session";
 import PortalClientCommentForm from "./PortalClientCommentForm";
 import PortalSecurityModal from "./PortalSecurityModal";
@@ -72,19 +81,6 @@ function invoiceTone(status: string): StatusTone {
   }
 }
 
-function formatMoney(amount: number | null | undefined, currency: string) {
-  if (amount === null || amount === undefined) return "";
-  try {
-    return new Intl.NumberFormat("en-US", {
-      style: "currency",
-      currency,
-      maximumFractionDigits: 2,
-    }).format(amount);
-  } catch {
-    return `${currency} ${amount.toFixed(2)}`;
-  }
-}
-
 function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
@@ -93,7 +89,12 @@ function formatBytes(bytes: number): string {
 
 async function ClientPortalContent() {
   const { user, accessToken } = await requireSession();
-  const projects = await createApiClient({ accessToken }).portalListProjects();
+  const api = createApiClient({ accessToken });
+  const [projects, notifications, sessions] = await Promise.all([
+    api.portalListProjects(),
+    api.listNotifications(),
+    api.listSessions(),
+  ]);
 
   return (
     <div className="mx-auto max-w-5xl space-y-8 px-5 py-8 sm:px-8 sm:py-10">
@@ -122,7 +123,7 @@ async function ClientPortalContent() {
               <span>Admin OS</span>
             </Link>
           )}
-          <PortalSecurityModal />
+          <PortalSecurityModal user={user} sessions={sessions} />
           <form action={logoutAction}>
             <Button type="submit" variant="ghost" size="sm">
               <IconLogout size={15} stroke={1.75} aria-hidden="true" />
@@ -131,6 +132,20 @@ async function ClientPortalContent() {
           </form>
         </div>
       </header>
+
+      {notifications.length > 0 && (
+        <NotificationsInbox
+          notifications={notifications}
+          markReadAction={markPortalNotificationReadAction}
+          markAllReadAction={markAllPortalNotificationsReadAction}
+          headingId="portal-notifications-heading"
+          title="Recent Updates"
+          emptyHeading="No updates yet"
+          emptyBody="Milestone completions, invoice links, and deliverable replies appear here."
+          maxInitial={4}
+          showChannels={false}
+        />
+      )}
 
       {projects.length === 0 ? (
         <Card className="space-y-3 p-8 text-sm text-muted-foreground">
@@ -355,6 +370,13 @@ async function ClientPortalContent() {
                                         }
                                       >
                                         Approved
+                                        {ms.client_approved_by_name
+                                          ? ` by ${ms.client_approved_by_name}`
+                                          : ""}
+                                        {" · "}
+                                        {formatUtcDateTime(
+                                          ms.client_approved_at,
+                                        )}
                                       </StatusBadge>
                                     )}
                                   </div>
@@ -384,13 +406,31 @@ async function ClientPortalContent() {
                                         </form>
                                       )}
 
+                                    {hasInvoice && (
+                                      <Link
+                                        href={`/invoices/${project.slug}/${ms.id}`}
+                                        className="inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-border bg-background px-3 py-1.5 font-medium text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                                      >
+                                        <IconReceipt
+                                          size={13}
+                                          stroke={1.75}
+                                          aria-hidden="true"
+                                        />
+                                        <span>
+                                          {ms.invoice_status === "PAID"
+                                            ? "Receipt"
+                                            : "View Invoice"}
+                                        </span>
+                                      </Link>
+                                    )}
+
                                     {ms.payment_url &&
                                       ms.invoice_status !== "PAID" && (
                                         <a
                                           href={ms.payment_url}
                                           target="_blank"
                                           rel="noopener noreferrer"
-                                          className="inline-flex items-center gap-1.5 rounded-lg bg-secondary px-3 py-1.5 font-semibold text-secondary-foreground hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                                          className="inline-flex min-h-8 items-center gap-1.5 rounded-lg bg-secondary px-3 py-1.5 font-semibold text-secondary-foreground hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                                         >
                                           <IconCreditCard
                                             size={13}

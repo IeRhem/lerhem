@@ -257,3 +257,32 @@ h2 {
   height: 0;
   pointer-events: none;
 }
+
+/* Printable / PDF milestone invoice & receipt mode */
+@media print {
+  @page {
+    size: auto;
+    margin: 14mm;
+  }
+
+  html,
+  body,
+  main {
+    background: #ffffff !important;
+    color: #111827 !important;
+    color-scheme: light !important;
+    min-height: auto !important;
+  }
+
+  .print-hidden {
+    display: none !important;
+  }
+
+  .invoice-sheet {
+    background: #ffffff !important;
+    color: #111827 !important;
+    border: 1px solid #d4d4d8 !important;
+    box-shadow: none !important;
+    padding: 20px !important;
+  }
+}

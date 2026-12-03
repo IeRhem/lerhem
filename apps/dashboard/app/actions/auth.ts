@@ -120,6 +120,7 @@ export async function updateAccountProfileAction(
     });
     revalidatePath("/account");
     revalidatePath("/overview");
+    revalidatePath("/portal");
     return { success: "Account profile updated." };
   } catch (error) {
     return {
@@ -149,6 +150,7 @@ export async function changePasswordAction(
       new_password,
     });
     revalidatePath("/account");
+    revalidatePath("/portal");
     return {
       success: "Password updated. Other active sessions have been signed out.",
     };
@@ -173,6 +175,7 @@ export async function revokeSessionAction(formData: FormData): Promise<void> {
     redirect("/login");
   }
   revalidatePath("/account");
+  revalidatePath("/portal");
 }
 
 export async function revokeOtherSessionsAction(
@@ -188,6 +191,7 @@ export async function revokeOtherSessionsAction(
       accessToken,
     }).revokeOtherSessions();
     revalidatePath("/account");
+    revalidatePath("/portal");
     return {
       success:
         result.revoked_count === 0
