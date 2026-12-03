@@ -2,6 +2,7 @@ import io
 import json
 import tempfile
 from unittest.mock import MagicMock, patch
+from django.core.cache import cache
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import Client, TestCase, override_settings
 from PIL import Image
@@ -13,6 +14,7 @@ from projects.models import Milestone, MilestoneStatus, Project, Task
 
 class LerhemApiTestSuite(TestCase):
     def setUp(self) -> None:
+        cache.clear()
         self.http = Client()
         self.admin = User.objects.create_superuser(
             email="rhema@lerhem.dev",
@@ -1419,4 +1421,129 @@ class LerhemApiTestSuite(TestCase):
                 name="purge-expired-sessions-and-invites"
             ).count(),
             1,
+        )
+
+    def test_bootstrap_admin_invite_resend_password_reset_and_canonical_media_urls(
+        self,
+    ) -> None:
+        import os
+        from unittest.mock import patch
+        from django.core.management import call_command
+        from accounts.models import MagicLinkInvite, PasswordResetToken, UserSession
+        from content.models import CaseStudy, ContentStatus
+
+        # 1. bootstrap_admin skips when an active admin exists, creates when missing
+        with patch.dict(
+            os.environ,
+            {
+                "ADMIN_BOOTSTRAP_EMAIL": "newadmin@lerhem.test",
+                "ADMIN_BOOTSTRAP_PASSWORD": "StrongPassword123!",
+                "ADMIN_BOOTSTRAP_NAME": "Bootstrap Admin",
+            },
+        ):
+            call_command("bootstrap_admin")
+            self.assertFalse(User.objects.filter(email="newadmin@lerhem.test").exists())
+
+            User.objects.filter(id=self.admin.id).update(is_active=False)
+            call_command("bootstrap_admin")
+            created_admin = User.objects.filter(email="newadmin@lerhem.test").first()
+            self.assertIsNotNone(created_admin)
+            self.assertEqual(created_admin.role, UserRole.ADMIN)
+            User.objects.filter(id=self.admin.id).update(is_active=True)
+            created_admin.delete()
+
+        # 2. Invite resend replaces old token and keeps link redeemable
+        inv, old_token = MagicLinkInvite.issue_invite(
+            email="resend@alpha.test",
+            full_name="Resend User",
+            created_by=self.admin,
+        )
+        resend_res = self.http.post(
+            f"/api/v1/auth/invites/{inv.id}/resend", **self.admin_headers
+        )
+        self.assertEqual(resend_res.status_code, 200)
+        new_url = resend_res.json()["magic_link_url"]
+        self.assertIn("?magic=", new_url)
+        new_token = new_url.split("?magic=", 1)[1]
+        self.assertNotEqual(new_token, old_token)
+
+        old_verify = self.http.post(
+            "/api/v1/auth/magic-link/verify",
+            data=json.dumps({"token": old_token}),
+            content_type="application/json",
+        )
+        self.assertEqual(old_verify.status_code, 400)
+
+        new_verify = self.http.post(
+            "/api/v1/auth/magic-link/verify",
+            data=json.dumps({"token": new_token, "password": "ClientPass123!"}),
+            content_type="application/json",
+        )
+        self.assertEqual(new_verify.status_code, 200)
+
+        already_accepted_resend = self.http.post(
+            f"/api/v1/auth/invites/{inv.id}/resend", **self.admin_headers
+        )
+        self.assertEqual(already_accepted_resend.status_code, 400)
+
+        # 3. Password reset request/confirm rotates password and revokes active sessions
+        reset_user = User.objects.get(email="resend@alpha.test")
+        req_unknown = self.http.post(
+            "/api/v1/auth/password-reset/request",
+            data=json.dumps({"email": "missing-user@example.com"}),
+            content_type="application/json",
+        )
+        self.assertEqual(req_unknown.status_code, 200)
+        self.assertTrue(req_unknown.json()["ok"])
+
+        _, raw_reset = PasswordResetToken.issue_token(user=reset_user)
+        confirm_res = self.http.post(
+            "/api/v1/auth/password-reset/confirm",
+            data=json.dumps(
+                {"token": raw_reset, "new_password": "UpdatedPassword456!"}
+            ),
+            content_type="application/json",
+        )
+        self.assertEqual(confirm_res.status_code, 200)
+        reset_user.refresh_from_db()
+        self.assertTrue(reset_user.check_password("UpdatedPassword456!"))
+        self.assertFalse(
+            UserSession.objects.filter(
+                user=reset_user, revoked_at__isnull=True
+            ).exists()
+        )
+
+        reused_reset = self.http.post(
+            "/api/v1/auth/password-reset/confirm",
+            data=json.dumps(
+                {"token": raw_reset, "new_password": "AnotherPassword789!"}
+            ),
+            content_type="application/json",
+        )
+        self.assertEqual(reused_reset.status_code, 400)
+
+        # 4. Banner media URLs stored canonically & resolved per current host
+        banner_rel = "/api/v1/content/media/content/banners/0123456789abcdef.png"
+        cs_res = self.http.post(
+            "/api/v1/admin/case-studies",
+            data=json.dumps(
+                {
+                    "title": "Domain Portable Banner Study",
+                    "category": "Platform",
+                    "summary": "Case study verifying canonical banner storage across hosts.",
+                    "body_markdown": "## Overview\n\nDomain portable media URL check.",
+                    "cover_image_url": f"http://old-api.example.com:8000{banner_rel}",
+                    "status": ContentStatus.PUBLISHED,
+                }
+            ),
+            content_type="application/json",
+            **self.admin_headers,
+        )
+        self.assertEqual(cs_res.status_code, 201)
+        cs_id = cs_res.json()["id"]
+        saved_cs = CaseStudy.objects.get(id=cs_id)
+        self.assertEqual(saved_cs.cover_image_url, banner_rel)
+        self.assertTrue(cs_res.json()["cover_image_url"].endswith(banner_rel))
+        self.http.delete(
+            f"/api/v1/admin/case-studies/{cs_id}", **self.admin_headers
         )

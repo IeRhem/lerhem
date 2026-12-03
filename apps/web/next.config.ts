@@ -30,8 +30,16 @@ function parseApiImagePatterns() {
   }
 }
 
+const allowedDevOrigins =
+  process.env.NODE_ENV === "development"
+    ? (process.env.NEXT_ALLOWED_DEV_ORIGINS ?? "")
+        .split(",")
+        .map((origin) => origin.trim())
+        .filter(Boolean)
+    : [];
+
 const nextConfig: NextConfig = {
-  allowedDevOrigins: ["10.217.207.182"],
+  ...(allowedDevOrigins.length > 0 ? { allowedDevOrigins } : {}),
   transpilePackages: ["@lerhem/ui", "@lerhem/api-client"],
   experimental: {
     agentFeedback: true,
@@ -69,6 +77,11 @@ const nextConfig: NextConfig = {
         protocol: "https",
         hostname: "**.r2.dev",
         pathname: "/**",
+      },
+      {
+        protocol: "https",
+        hostname: "**.up.railway.app",
+        pathname: "/api/v1/content/media/**",
       },
       ...parseApiImagePatterns(),
       ...(r2PublicDomain

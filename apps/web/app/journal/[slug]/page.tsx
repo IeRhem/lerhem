@@ -1,11 +1,13 @@
 import type { Metadata } from "next";
 import Image from "next/image";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { Badge } from "@lerhem/ui";
 import MarkdownArticle from "@/components/shared/MarkdownArticle";
 import PageBreadcrumbs from "@/components/shared/PageBreadcrumbs";
 import { getPublishedJournalEntry } from "@/lib/content";
+import { serializeJsonLd } from "@/lib/jsonld";
 
 export async function generateMetadata({
   params,
@@ -56,8 +58,27 @@ async function JournalEntryContent({
 
   if (!entry) notFound();
 
+  const siteUrl = (
+    process.env.NEXT_PUBLIC_SITE_URL || "https://lerhem.dev"
+  ).replace(/\/$/, "");
+  const jsonLd = serializeJsonLd({
+    "@context": "https://schema.org",
+    "@type": "BlogPosting",
+    headline: entry.title,
+    description: entry.excerpt,
+    url: `${siteUrl}/journal/${entry.slug}`,
+    author: { "@type": "Person", name: "Rhema Joseph" },
+    ...(entry.published_at ? { datePublished: entry.published_at } : {}),
+    ...(entry.cover_image_url ? { image: entry.cover_image_url } : {}),
+    ...(entry.tags.length > 0 ? { keywords: entry.tags.join(", ") } : {}),
+  });
+
   return (
     <>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: jsonLd }}
+      />
       <PageBreadcrumbs
         items={[
           { label: "Home", href: "/" },
@@ -114,6 +135,24 @@ async function JournalEntryContent({
           <MarkdownArticle markdown={entry.body_markdown} />
         </div>
       </article>
+
+      <nav
+        aria-label="Article navigation"
+        className="mt-14 flex flex-wrap items-center justify-between gap-4 border-t border-border pt-8"
+      >
+        <Link
+          href="/journal"
+          className="rounded-xl border border-border bg-card px-4 py-2 text-sm font-medium text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        >
+          More articles
+        </Link>
+        <Link
+          href="/contact"
+          className="rounded-xl bg-foreground px-4 py-2 text-sm font-semibold text-background hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        >
+          Discuss a project
+        </Link>
+      </nav>
     </>
   );
 }

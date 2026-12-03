@@ -1,9 +1,12 @@
+import logging
 from django.core.cache import cache
 from django.core.exceptions import ValidationError
 from django.utils import timezone
 from ninja.errors import HttpError
 from ninja_jwt.authentication import JWTAuth
 from accounts.models import User, UserRole, UserSession, extract_client_ip
+
+logger = logging.getLogger(__name__)
 
 
 def enforce_rate_limit(
@@ -15,13 +18,17 @@ def enforce_rate_limit(
 ) -> None:
     ip = extract_client_ip(request) or "unknown"
     key = f"ratelimit:{scope}:{ip}"
-    if cache.add(key, 1, timeout=window_seconds):
-        return
     try:
-        current = cache.incr(key)
-    except ValueError:
-        cache.set(key, 1, timeout=window_seconds)
-        current = 1
+        if cache.add(key, 1, timeout=window_seconds):
+            return
+        try:
+            current = cache.incr(key)
+        except ValueError:
+            cache.set(key, 1, timeout=window_seconds)
+            current = 1
+    except Exception as exc:  # pragma: no cover
+        logger.warning("Rate-limit cache unavailable (%s); skipping check.", exc)
+        return
     if current > limit:
         raise HttpError(
             429,

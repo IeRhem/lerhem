@@ -203,3 +203,66 @@ export async function revokeOtherSessionsAction(
     };
   }
 }
+
+export async function requestPasswordResetAction(
+  _prev: AuthFormState,
+  formData: FormData,
+): Promise<AuthFormState> {
+  void _prev;
+  const email = String(formData.get("email") ?? "").trim();
+  if (!email || !email.includes("@")) {
+    return { error: "Please enter a valid email address." };
+  }
+  try {
+    const res = await createApiClient().requestPasswordReset(email);
+    return {
+      success:
+        res.detail ||
+        "If an account exists for that email, a password reset link has been sent.",
+    };
+  } catch (error) {
+    return {
+      error:
+        error instanceof ApiError
+          ? error.detail
+          : "Unable to request a password reset right now.",
+    };
+  }
+}
+
+export async function confirmPasswordResetAction(
+  _prev: AuthFormState,
+  formData: FormData,
+): Promise<AuthFormState> {
+  void _prev;
+  const token = String(formData.get("token") ?? "").trim();
+  const newPassword = String(formData.get("new_password") ?? "");
+  const confirmPassword = String(formData.get("confirm_password") ?? "");
+
+  if (!token) {
+    return { error: "Missing password reset token." };
+  }
+  if (newPassword.length < 8) {
+    return { error: "Password must be at least 8 characters." };
+  }
+  if (newPassword !== confirmPassword) {
+    return { error: "Passwords do not match." };
+  }
+
+  try {
+    const res = await createApiClient().confirmPasswordReset({
+      token,
+      new_password: newPassword,
+    });
+    return {
+      success: res.detail || "Password updated. You can now sign in.",
+    };
+  } catch (error) {
+    return {
+      error:
+        error instanceof ApiError
+          ? error.detail
+          : "Could not reset password. The link may have expired.",
+    };
+  }
+}

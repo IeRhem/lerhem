@@ -13,6 +13,7 @@ import {
   getPublishedTestimonials,
 } from "@/lib/content";
 import ContactFooter from "@/components/shared/ContactFooter";
+import { serializeJsonLd } from "@/lib/jsonld";
 
 const availabilityCopy: Record<string, string> = {
   AVAILABLE: "Available for new projects",
@@ -48,8 +49,25 @@ export default async function Home() {
     href: `/journal/${entry.slug}`,
   }));
 
+  const personJsonLd = serializeJsonLd({
+    "@context": "https://schema.org",
+    "@type": "Person",
+    name: "Rhema Joseph",
+    alternateName: "leRhem",
+    jobTitle: "Full-Stack Software Engineer",
+    url: (process.env.NEXT_PUBLIC_SITE_URL || "https://lerhem.dev").replace(
+      /\/$/,
+      "",
+    ),
+    sameAs: ["https://github.com/IeRhem"],
+  });
+
   return (
     <ScrollReveal className="relative isolate flex min-h-screen flex-col gap-10 overflow-x-clip bg-background px-6 pt-24 pb-0 sm:px-10">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: personJsonLd }}
+      />
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-x-0 top-0 h-dvh"

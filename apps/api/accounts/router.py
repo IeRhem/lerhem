@@ -1,4 +1,5 @@
 from datetime import timedelta
+import secrets
 from uuid import UUID
 from django.conf import settings
 from django.contrib.auth import authenticate
@@ -17,6 +18,7 @@ from notifications.dispatcher import send_email_notification
 from .models import (
     AuthMethod,
     MagicLinkInvite,
+    PasswordResetToken,
     User,
     UserRole,
     UserSession,
@@ -25,6 +27,7 @@ from .models import (
 )
 from .schemas import (
     AccountUpdateIn,
+    ActionDetailOut,
     InviteCreateIn,
     InviteListOut,
     InviteOut,
@@ -32,6 +35,8 @@ from .schemas import (
     LogoutIn,
     MagicLinkVerifyIn,
     PasswordChangeIn,
+    PasswordResetConfirmIn,
+    PasswordResetRequestIn,
     RefreshIn,
     RevokeOtherSessionsOut,
     RevokeSessionOut,
@@ -453,3 +458,116 @@ def revoke_invite(request, invite_id: UUID):
     invite = get_object_or_404(MagicLinkInvite, id=invite_id)
     invite.delete()
     return 204, None
+
+
+@router.post(
+    "/invites/{invite_id}/resend",
+    response=InviteOut,
+    auth=admin_auth,
+    operation_id="adminResendInvite",
+)
+def resend_invite(request, invite_id: UUID):
+    invite = get_object_or_404(
+        MagicLinkInvite.objects.select_related("organization"),
+        id=invite_id,
+    )
+    if invite.accepted_at is not None:
+        raise HttpError(400, "This invitation has already been accepted.")
+
+    raw_token = secrets.token_urlsafe(32)
+    invite.token_hash = MagicLinkInvite.hash_token(raw_token)
+    invite.expires_at = timezone.now() + timedelta(hours=72)
+    invite.save(update_fields=["token_hash", "expires_at"])
+
+    magic_link_url = f"{settings.DASHBOARD_PUBLIC_URL}/login?magic={raw_token}"
+    send_email_notification(
+        to_email=invite.email,
+        subject="Your leRhem Client Portal Invitation",
+        body=(
+            f"Hi {invite.full_name or invite.email},\n\n"
+            f"Here is a refreshed link to sign in to the leRhem Client Portal (valid for 72 hours):\n"
+            f"{magic_link_url}\n"
+        ),
+    )
+    return InviteOut(
+        id=invite.id,
+        email=invite.email,
+        full_name=invite.full_name,
+        organization_id=invite.organization_id,
+        expires_at=invite.expires_at,
+        accepted_at=invite.accepted_at,
+        magic_link_url=magic_link_url,
+    )
+
+
+@router.post(
+    "/password-reset/request",
+    response=ActionDetailOut,
+    operation_id="authRequestPasswordReset",
+)
+def request_password_reset(request, payload: PasswordResetRequestIn):
+    enforce_rate_limit(
+        request, scope="auth_password_reset_request", limit=5, window_seconds=60
+    )
+    email = payload.email.strip().lower()
+    user = User.objects.filter(email=email, is_active=True).first()
+    if user is not None:
+        _, raw_token = PasswordResetToken.issue_token(user=user, ttl_minutes=60)
+        reset_url = f"{settings.DASHBOARD_PUBLIC_URL}/login?reset={raw_token}"
+        send_email_notification(
+            to_email=user.email,
+            subject="Reset your leRhem Portal password",
+            body=(
+                f"Hi {user.full_name or user.email},\n\n"
+                f"Use the link below within 60 minutes to choose a new password for your leRhem Portal account:\n"
+                f"{reset_url}\n\n"
+                f"If you did not request a password reset, you can safely ignore this message.\n"
+            ),
+        )
+    return ActionDetailOut(
+        ok=True,
+        detail="If an account exists for that email, a password reset link has been sent.",
+    )
+
+
+@router.post(
+    "/password-reset/confirm",
+    response=ActionDetailOut,
+    operation_id="authConfirmPasswordReset",
+)
+def confirm_password_reset(request, payload: PasswordResetConfirmIn):
+    enforce_rate_limit(
+        request, scope="auth_password_reset_confirm", limit=10, window_seconds=60
+    )
+    token_hash = PasswordResetToken.hash_token(payload.token.strip())
+    with transaction.atomic():
+        now = timezone.now()
+        reset_obj = (
+            PasswordResetToken.objects.select_related("user")
+            .filter(token_hash=token_hash)
+            .first()
+        )
+        if not reset_obj or not reset_obj.is_valid or not reset_obj.user.is_active:
+            raise HttpError(400, "This password reset link is invalid or has expired.")
+
+        claimed = PasswordResetToken.objects.filter(
+            id=reset_obj.id,
+            used_at__isnull=True,
+            expires_at__gt=now,
+        ).update(used_at=now)
+        if claimed != 1:
+            raise HttpError(400, "This password reset link is invalid or has expired.")
+
+        user = reset_obj.user
+        user.set_password(payload.new_password)
+        user.save(update_fields=["password", "updated_at"])
+        UserSession.objects.filter(
+            user=user,
+            revoked_at__isnull=True,
+            expires_at__gt=now,
+        ).update(revoked_at=now)
+
+    return ActionDetailOut(
+        ok=True,
+        detail="Your password has been updated. You can now sign in.",
+    )
