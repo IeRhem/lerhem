@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
-import ProjectCards from "@/components/sections/ProjectCards";
+import ProjectsFilterableGrid from "@/components/sections/ProjectsFilterableGrid";
 import ContactFooter from "@/components/shared/ContactFooter";
 import PageBreadcrumbs from "@/components/shared/PageBreadcrumbs";
 import { getPublishedCaseStudies } from "@/lib/content";
 
 export const metadata: Metadata = {
-  title: "Projects — leRhem",
+  title: "Projects",
   description:
     "Selected production systems and case studies built by Rhema Joseph.",
 };
@@ -20,6 +20,7 @@ export default async function ProjectsIndexPage() {
     category: cs.category,
     image: cs.cover_image_url || undefined,
     imageAlt: cs.cover_image_alt || cs.title,
+    techStack: cs.tech_stack ?? [],
   }));
 
   return (
@@ -41,7 +42,7 @@ export default async function ProjectsIndexPage() {
         </header>
 
         {projects.length > 0 ? (
-          <ProjectCards projects={projects} />
+          <ProjectsFilterableGrid projects={projects} />
         ) : (
           <p className="rounded-2xl border border-border bg-card p-8 text-lg text-muted-foreground">
             Case study writeups are currently being prepared for publication. Need

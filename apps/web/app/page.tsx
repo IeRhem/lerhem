@@ -7,16 +7,27 @@ import AboutSection from "@/components/sections/AboutSection";
 import JournalSection from "@/components/sections/JournalSection";
 
 import {
+  getPublicSiteSettings,
   getPublishedCaseStudies,
   getPublishedJournalEntries,
+  getPublishedTestimonials,
 } from "@/lib/content";
 import ContactFooter from "@/components/shared/ContactFooter";
 
+const availabilityCopy: Record<string, string> = {
+  AVAILABLE: "Available for new projects",
+  LIMITED: "Limited availability",
+  BOOKED: "Currently booked",
+};
+
 export default async function Home() {
-  const [caseStudies, journalList] = await Promise.all([
-    getPublishedCaseStudies(),
-    getPublishedJournalEntries(),
-  ]);
+  const [caseStudies, journalList, testimonials, siteSettings] =
+    await Promise.all([
+      getPublishedCaseStudies(),
+      getPublishedJournalEntries(),
+      getPublishedTestimonials(),
+      getPublicSiteSettings(),
+    ]);
 
   const projects = caseStudies.map((cs) => ({
     id: cs.id,
@@ -68,7 +79,24 @@ export default async function Home() {
               aria-hidden="true"
               className="size-2 rounded-full bg-foreground"
             />
-            <span>Taraba, Nigeria 🇳🇬</span>
+            <span>{siteSettings.location || "Taraba, Nigeria"}</span>
+          </div>
+          <div data-reveal className="flex items-center gap-2">
+            <div
+              aria-hidden="true"
+              className={`size-2 rounded-full ${
+                siteSettings.availability_status === "AVAILABLE"
+                  ? "bg-primary"
+                  : siteSettings.availability_status === "LIMITED"
+                    ? "bg-secondary"
+                    : "bg-muted-foreground"
+              }`}
+            />
+            <span>
+              {siteSettings.availability_note.trim() ||
+                availabilityCopy[siteSettings.availability_status] ||
+                "Available for new projects"}
+            </span>
           </div>
         </div>
         <h1
@@ -104,6 +132,44 @@ export default async function Home() {
       )}
 
       <AboutSection />
+
+      {testimonials.length > 0 && (
+        <section
+          id="testimonials"
+          aria-labelledby="testimonials-heading"
+          className="mt-20"
+        >
+          <h2 data-reveal id="testimonials-heading" className="section-heading">
+            Client Notes
+          </h2>
+          <div className="mt-10 grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
+            {testimonials.map((item) => (
+              <figure
+                key={item.id}
+                data-reveal
+                className="flex flex-col justify-between gap-6 rounded-2xl border border-border bg-card p-6 text-foreground shadow-xs"
+              >
+                <blockquote className="text-base leading-relaxed text-foreground/90">
+                  &ldquo;{item.quote}&rdquo;
+                </blockquote>
+                <figcaption className="border-t border-border pt-4 text-sm">
+                  <p className="font-heading font-semibold text-foreground">
+                    {item.author_name}
+                  </p>
+                  {(item.author_role || item.company || item.project_name) && (
+                    <p className="mt-0.5 text-xs text-muted-foreground">
+                      {[item.author_role, item.company, item.project_name]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </p>
+                  )}
+                </figcaption>
+              </figure>
+            ))}
+          </div>
+        </section>
+      )}
+
       <JournalSection entries={journalEntries} />
       <ContactFooter />
     </ScrollReveal>

@@ -1,25 +1,33 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { ApiError, createApiClient } from "@lerhem/api-client";
+import { ApiError, createApiClient, type InviteListOut } from "@lerhem/api-client";
 import { requireAdminSession } from "@/lib/session";
 
 export interface ActionResult {
   ok: boolean;
   message?: string;
   inviteUrl?: string;
+  paymentUrl?: string;
 }
 
 export async function updateSiteSettingsAction(
   _prev: ActionResult,
   formData: FormData,
 ): Promise<ActionResult> {
+  void _prev;
   const { accessToken } = await requireAdminSession();
   const contact_email = String(formData.get("contact_email") ?? "").trim();
   const whatsapp_number = String(formData.get("whatsapp_number") ?? "").trim();
   const location = String(formData.get("location") ?? "").trim();
   const prefer_whatsapp_on_contact =
     formData.get("prefer_whatsapp_on_contact") === "on";
+  const availability_status = String(
+    formData.get("availability_status") ?? "AVAILABLE",
+  ).trim();
+  const availability_note = String(
+    formData.get("availability_note") ?? "",
+  ).trim();
 
   try {
     await createApiClient({ accessToken }).adminUpdateSiteSettings({
@@ -27,12 +35,14 @@ export async function updateSiteSettingsAction(
       whatsapp_number,
       location,
       prefer_whatsapp_on_contact,
+      availability_status,
+      availability_note,
     });
     revalidatePath("/content");
     return {
       ok: true,
       message:
-        "Saved public contact settings and revalidated lerhem.dev/contact.",
+        "Saved public settings and revalidated lerhem.dev.",
     };
   } catch (error) {
     return {
@@ -144,6 +154,41 @@ export async function markNotificationReadAction(formData: FormData) {
   if (!id) return;
   await createApiClient({ accessToken }).markNotificationRead(id);
   revalidatePath("/overview");
+}
+
+export async function markAllNotificationsReadAction() {
+  const { accessToken } = await requireAdminSession();
+  await createApiClient({ accessToken }).markAllNotificationsRead();
+  revalidatePath("/overview");
+}
+
+export async function draftCaseStudyFromProjectAction(
+  projectId: string,
+): Promise<{ ok: boolean; title?: string; message?: string }> {
+  const { accessToken } = await requireAdminSession();
+  if (!projectId) {
+    return { ok: false, message: "Missing project identifier." };
+  }
+  try {
+    const created = await createApiClient({
+      accessToken,
+    }).adminDraftCaseStudyFromProject(projectId);
+    revalidatePath("/content");
+    revalidatePath("/overview");
+    return {
+      ok: true,
+      title: created.title,
+      message: `Drafted "${created.title}" in Case Studies.`,
+    };
+  } catch (error) {
+    return {
+      ok: false,
+      message:
+        error instanceof ApiError
+          ? error.detail
+          : "Failed to draft case study from project.",
+    };
+  }
 }
 
 function parseCommaList(raw: FormDataEntryValue | null): string[] {
@@ -882,4 +927,264 @@ export async function createAdminTaskCommentAction(formData: FormData) {
   await createApiClient({ accessToken }).portalCreateTaskComment(taskId, body);
   revalidatePath("/projects");
   revalidatePath("/portal");
+}
+
+export async function deleteProjectDocumentAction(formData: FormData) {
+  const { accessToken } = await requireAdminSession();
+  const documentId = String(formData.get("document_id") ?? "").trim();
+  if (!documentId) return;
+  await createApiClient({ accessToken }).adminDeleteDocument(documentId);
+  revalidatePath("/projects");
+  revalidatePath("/portal");
+}
+
+export async function updateClientOrgAction(
+  _prev: ActionResult,
+  formData: FormData,
+): Promise<ActionResult> {
+  void _prev;
+  const { accessToken } = await requireAdminSession();
+  const orgId = String(formData.get("organization_id") ?? "").trim();
+  const name = String(formData.get("name") ?? "").trim();
+  const billing_email = String(formData.get("billing_email") ?? "").trim();
+  const website = String(formData.get("website") ?? "").trim();
+  const currency = String(formData.get("currency") ?? "USD").trim();
+  const internal_notes = String(formData.get("internal_notes") ?? "").trim();
+
+  if (!orgId || name.length < 2) {
+    return { ok: false, message: "Organization name is required." };
+  }
+
+  try {
+    await createApiClient({ accessToken }).updateClient(orgId, {
+      name,
+      billing_email,
+      website,
+      currency,
+      internal_notes,
+    });
+    revalidatePath("/projects");
+    revalidatePath("/overview");
+    revalidatePath("/portal");
+    return { ok: true, message: `Updated organization "${name}".` };
+  } catch (error) {
+    return {
+      ok: false,
+      message:
+        error instanceof ApiError
+          ? error.detail
+          : "Failed to update organization.",
+    };
+  }
+}
+
+export async function deleteClientOrgAction(
+  _prev: ActionResult,
+  formData: FormData,
+): Promise<ActionResult> {
+  void _prev;
+  const { accessToken } = await requireAdminSession();
+  const orgId = String(formData.get("organization_id") ?? "").trim();
+  if (!orgId) {
+    return { ok: false, message: "Missing organization identifier." };
+  }
+  try {
+    await createApiClient({ accessToken }).deleteClient(orgId);
+    revalidatePath("/projects");
+    revalidatePath("/overview");
+    revalidatePath("/portal");
+    return { ok: true, message: "Client organization deleted." };
+  } catch (error) {
+    return {
+      ok: false,
+      message:
+        error instanceof ApiError
+          ? error.detail
+          : "Failed to delete organization.",
+    };
+  }
+}
+
+export async function revokeClientInviteAction(formData: FormData) {
+  const { accessToken } = await requireAdminSession();
+  const inviteId = String(formData.get("invite_id") ?? "").trim();
+  if (!inviteId) return;
+  await createApiClient({ accessToken }).revokeInvite(inviteId);
+  revalidatePath("/projects");
+}
+
+export async function listInvitesPageAction(
+  offset = 0,
+  limit = 50,
+): Promise<{ ok: boolean; data?: InviteListOut; message?: string }> {
+  const { accessToken } = await requireAdminSession();
+  try {
+    const data = await createApiClient({ accessToken }).listInvites({
+      limit,
+      offset,
+    });
+    return { ok: true, data };
+  } catch (error) {
+    return {
+      ok: false,
+      message:
+        error instanceof ApiError
+          ? error.detail
+          : "Failed to load invitations.",
+    };
+  }
+}
+
+export async function createTestimonialAction(
+  _prev: ActionResult,
+  formData: FormData,
+): Promise<ActionResult> {
+  void _prev;
+  const { accessToken } = await requireAdminSession();
+  const author_name = String(formData.get("author_name") ?? "").trim();
+  const author_role = String(formData.get("author_role") ?? "").trim();
+  const company = String(formData.get("company") ?? "").trim();
+  const quote = String(formData.get("quote") ?? "").trim();
+  const status = String(formData.get("status") ?? "DRAFT").trim();
+  const rawOrder = Number.parseInt(
+    String(formData.get("featured_order") ?? "0"),
+    10,
+  );
+  const featured_order = Number.isFinite(rawOrder) ? Math.max(0, rawOrder) : 0;
+
+  if (author_name.length < 2 || quote.length < 10) {
+    return {
+      ok: false,
+      message: "Author name (2+ chars) and quote (10+ chars) are required.",
+    };
+  }
+
+  try {
+    await createApiClient({ accessToken }).adminCreateTestimonial({
+      author_name,
+      author_role,
+      company,
+      quote,
+      status,
+      featured_order,
+    });
+    revalidatePath("/content");
+    return { ok: true, message: `Added testimonial from ${author_name}.` };
+  } catch (error) {
+    return {
+      ok: false,
+      message:
+        error instanceof ApiError
+          ? error.detail
+          : "Failed to create testimonial.",
+    };
+  }
+}
+
+export async function updateTestimonialAction(
+  _prev: ActionResult,
+  formData: FormData,
+): Promise<ActionResult> {
+  void _prev;
+  const { accessToken } = await requireAdminSession();
+  const id = String(formData.get("testimonial_id") ?? "").trim();
+  const author_name = String(formData.get("author_name") ?? "").trim();
+  const author_role = String(formData.get("author_role") ?? "").trim();
+  const company = String(formData.get("company") ?? "").trim();
+  const quote = String(formData.get("quote") ?? "").trim();
+  const status = String(formData.get("status") ?? "DRAFT").trim();
+  const rawOrder = Number.parseInt(
+    String(formData.get("featured_order") ?? "0"),
+    10,
+  );
+  const featured_order = Number.isFinite(rawOrder) ? Math.max(0, rawOrder) : 0;
+
+  if (!id || author_name.length < 2 || quote.length < 10) {
+    return {
+      ok: false,
+      message: "Author name (2+ chars) and quote (10+ chars) are required.",
+    };
+  }
+
+  try {
+    await createApiClient({ accessToken }).adminUpdateTestimonial(id, {
+      author_name,
+      author_role,
+      company,
+      quote,
+      status,
+      featured_order,
+    });
+    revalidatePath("/content");
+    return { ok: true, message: `Updated testimonial from ${author_name}.` };
+  } catch (error) {
+    return {
+      ok: false,
+      message:
+        error instanceof ApiError
+          ? error.detail
+          : "Failed to update testimonial.",
+    };
+  }
+}
+
+export async function toggleTestimonialStatusAction(
+  formData: FormData,
+): Promise<void> {
+  const { accessToken } = await requireAdminSession();
+  const id = String(formData.get("testimonial_id") ?? "").trim();
+  const nextStatus = String(formData.get("next_status") ?? "DRAFT").trim();
+  if (!id) return;
+  await createApiClient({ accessToken }).adminUpdateTestimonial(id, {
+    status: nextStatus,
+  });
+  revalidatePath("/content");
+}
+
+export async function deleteTestimonialAction(
+  id: string,
+): Promise<ActionResult> {
+  const { accessToken } = await requireAdminSession();
+  try {
+    await createApiClient({ accessToken }).adminDeleteTestimonial(id);
+    revalidatePath("/content");
+    return { ok: true, message: "Testimonial deleted." };
+  } catch (error) {
+    return {
+      ok: false,
+      message:
+        error instanceof ApiError
+          ? error.detail
+          : "Failed to delete testimonial.",
+    };
+  }
+}
+
+export async function createMilestoneCheckoutAction(
+  milestoneId: string,
+): Promise<ActionResult> {
+  const { accessToken } = await requireAdminSession();
+  if (!milestoneId) {
+    return { ok: false, message: "Missing milestone identifier." };
+  }
+  try {
+    const updated = await createApiClient({
+      accessToken,
+    }).adminCreateMilestoneCheckout(milestoneId);
+    revalidatePath("/projects");
+    revalidatePath("/portal");
+    return {
+      ok: true,
+      message: "Bachs.io checkout link created and invoice marked Sent.",
+      paymentUrl: updated.payment_url,
+    };
+  } catch (error) {
+    return {
+      ok: false,
+      message:
+        error instanceof ApiError
+          ? error.detail
+          : "Could not create Bachs.io checkout link.",
+    };
+  }
 }

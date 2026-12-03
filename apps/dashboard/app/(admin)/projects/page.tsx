@@ -19,9 +19,10 @@ async function ProjectsData({
     searchParams,
   ]);
   const api = createApiClient({ accessToken });
-  const [clients, projects] = await Promise.all([
+  const [clients, projects, invitesPage] = await Promise.all([
     api.listClients(),
     api.adminListProjects(),
+    api.listInvites({ limit: 50, offset: 0 }),
   ]);
 
   const initialQuery =
@@ -40,6 +41,7 @@ async function ProjectsData({
       <ProjectsManagerClient
         clients={clients}
         projects={projects}
+        initialInvitesPage={invitesPage}
         initialQuery={initialQuery}
       />
     </div>

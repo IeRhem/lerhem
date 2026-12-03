@@ -1,0 +1,14 @@
+.venv/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.turbo/
+.env
+.env.*
+!.env.example
+db.sqlite3
+db.sqlite3-*
+media/
+private_media/
+staticfiles/

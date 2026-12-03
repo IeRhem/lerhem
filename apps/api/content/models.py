@@ -7,6 +7,12 @@ class ContentStatus(models.TextChoices):
     PUBLISHED = "PUBLISHED", "Published"
 
 
+class AvailabilityStatus(models.TextChoices):
+    AVAILABLE = "AVAILABLE", "Available for projects"
+    LIMITED = "LIMITED", "Limited availability"
+    BOOKED = "BOOKED", "Booked"
+
+
 class CaseStudy(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     slug = models.SlugField(max_length=180, unique=True)
@@ -79,6 +85,12 @@ class SiteSettings(models.Model):
         max_length=120, blank=True, default="Taraba, Nigeria"
     )
     prefer_whatsapp_on_contact = models.BooleanField(default=True)
+    availability_status = models.CharField(
+        max_length=16,
+        choices=AvailabilityStatus.choices,
+        default=AvailabilityStatus.AVAILABLE,
+    )
+    availability_note = models.CharField(max_length=160, blank=True, default="")
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
@@ -97,3 +109,32 @@ class SiteSettings(models.Model):
 
     def __str__(self) -> str:
         return "Public Contact & Site Settings"
+
+
+class Testimonial(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    author_name = models.CharField(max_length=120)
+    author_role = models.CharField(max_length=120, blank=True, default="")
+    company = models.CharField(max_length=160, blank=True, default="")
+    quote = models.TextField()
+    project = models.ForeignKey(
+        "projects.Project",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="testimonials",
+    )
+    status = models.CharField(
+        max_length=16,
+        choices=ContentStatus.choices,
+        default=ContentStatus.DRAFT,
+    )
+    featured_order = models.PositiveIntegerField(default=0)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["featured_order", "-created_at"]
+
+    def __str__(self) -> str:
+        return f"{self.author_name} ({self.status})"

@@ -3,6 +3,7 @@
 import { useActionState, useId, useState } from "react";
 import {
   IconBrandWhatsapp,
+  IconCalendarEvent,
   IconCheck,
   IconEye,
   IconMail,
@@ -30,6 +31,12 @@ export default function SettingsFormClient({
     settings.whatsapp_number,
   );
   const [location, setLocation] = useState(settings.location);
+  const [availabilityStatus, setAvailabilityStatus] = useState(
+    settings.availability_status || "AVAILABLE",
+  );
+  const [availabilityNote, setAvailabilityNote] = useState(
+    settings.availability_note || "",
+  );
   const [preferWhatsapp, setPreferWhatsapp] = useState(
     settings.prefer_whatsapp_on_contact,
   );
@@ -109,6 +116,41 @@ export default function SettingsFormClient({
             />
           </div>
 
+          <div className="space-y-3 rounded-xl border border-border bg-muted/20 p-4">
+            <div className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
+              <IconCalendarEvent size={15} stroke={1.75} aria-hidden="true" />
+              <span>Booking Availability (shown on lerhem.dev &amp; contact)</span>
+            </div>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div className="flex flex-col gap-1.5">
+                <label
+                  htmlFor={`${hintId}-avail`}
+                  className="text-sm font-medium text-foreground"
+                >
+                  Availability status
+                </label>
+                <select
+                  id={`${hintId}-avail`}
+                  name="availability_status"
+                  value={availabilityStatus}
+                  onChange={(e) => setAvailabilityStatus(e.currentTarget.value)}
+                  className="form-control rounded-xl border border-input bg-background px-4 py-3 text-foreground"
+                >
+                  <option value="AVAILABLE">Available for new projects</option>
+                  <option value="LIMITED">Limited availability</option>
+                  <option value="BOOKED">Currently booked</option>
+                </select>
+              </div>
+              <Input
+                name="availability_note"
+                label="Custom status note (optional)"
+                value={availabilityNote}
+                onChange={(e) => setAvailabilityNote(e.currentTarget.value)}
+                hint="e.g. Booking January builds"
+              />
+            </div>
+          </div>
+
           <div className="flex items-start gap-3 rounded-xl border border-border bg-muted/30 p-4">
             <input
               type="checkbox"
@@ -170,6 +212,38 @@ export default function SettingsFormClient({
         </div>
 
         <ul className="divide-y divide-border">
+          <li className="flex items-start justify-between gap-3 px-6 py-4">
+            <div className="flex min-w-0 items-start gap-3">
+              <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted text-foreground">
+                <IconCalendarEvent size={16} stroke={1.75} aria-hidden="true" />
+              </span>
+              <div className="min-w-0">
+                <p className="text-xs font-medium text-muted-foreground">
+                  Availability
+                </p>
+                <p className="mt-0.5 text-sm font-medium text-foreground break-words">
+                  {availabilityNote.trim() ||
+                    (availabilityStatus === "AVAILABLE"
+                      ? "Available for new projects"
+                      : availabilityStatus === "LIMITED"
+                        ? "Limited availability"
+                        : "Currently booked")}
+                </p>
+              </div>
+            </div>
+            <StatusBadge
+              tone={
+                availabilityStatus === "AVAILABLE"
+                  ? "primary"
+                  : availabilityStatus === "LIMITED"
+                    ? "secondary"
+                    : "neutral"
+              }
+            >
+              {availabilityStatus}
+            </StatusBadge>
+          </li>
+
           <li className="flex items-start justify-between gap-3 px-6 py-4">
             <div className="flex min-w-0 items-start gap-3">
               <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted text-foreground">

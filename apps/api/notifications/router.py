@@ -21,9 +21,26 @@ class NotificationOut(Schema):
     created_at: datetime
 
 
+class MarkAllReadOut(Schema):
+    marked_count: int
+
+
 @router.get("", response=list[NotificationOut], operation_id="listNotifications")
 def list_notifications(request):
     return list(Notification.objects.filter(recipient=request.auth)[:50])
+
+
+@router.post(
+    "/read-all",
+    response=MarkAllReadOut,
+    operation_id="markAllNotificationsRead",
+)
+def mark_all_notifications_read(request):
+    marked_count = Notification.objects.filter(
+        recipient=request.auth,
+        is_read=False,
+    ).update(is_read=True)
+    return MarkAllReadOut(marked_count=marked_count)
 
 
 @router.post(

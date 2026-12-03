@@ -37,6 +37,16 @@
             "title": "New Inquiries",
             "type": "integer"
           },
+          "outstanding_invoices_count": {
+            "default": 0,
+            "title": "Outstanding Invoices Count",
+            "type": "integer"
+          },
+          "paid_invoices_count": {
+            "default": 0,
+            "title": "Paid Invoices Count",
+            "type": "integer"
+          },
           "published_case_studies": {
             "title": "Published Case Studies",
             "type": "integer"
@@ -67,6 +77,13 @@
       },
       "AdminProjectOut": {
         "properties": {
+          "documents": {
+            "items": {
+              "$ref": "#/components/schemas/ProjectDocumentOut"
+            },
+            "title": "Documents",
+            "type": "array"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -808,6 +825,67 @@
         "title": "ClientOrganizationOut",
         "type": "object"
       },
+      "ClientOrganizationUpdateIn": {
+        "properties": {
+          "billing_email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Billing Email"
+          },
+          "currency": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Currency"
+          },
+          "internal_notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Internal Notes"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "website": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Website"
+          }
+        },
+        "title": "ClientOrganizationUpdateIn",
+        "type": "object"
+      },
       "GitHubRepoListOut": {
         "properties": {
           "authenticated": {
@@ -1208,6 +1286,37 @@
           "email"
         ],
         "title": "InviteCreateIn",
+        "type": "object"
+      },
+      "InviteListOut": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/InviteOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "limit": {
+            "title": "Limit",
+            "type": "integer"
+          },
+          "offset": {
+            "title": "Offset",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "limit",
+          "offset"
+        ],
+        "title": "InviteListOut",
         "type": "object"
       },
       "InviteOut": {
@@ -1670,6 +1779,19 @@
         "title": "MagicLinkVerifyIn",
         "type": "object"
       },
+      "MarkAllReadOut": {
+        "properties": {
+          "marked_count": {
+            "title": "Marked Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "marked_count"
+        ],
+        "title": "MarkAllReadOut",
+        "type": "object"
+      },
       "MediaUploadOut": {
         "properties": {
           "content_type": {
@@ -1774,6 +1896,23 @@
       },
       "MilestoneOut": {
         "properties": {
+          "client_approved_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client Approved At"
+          },
+          "client_approved_by_name": {
+            "default": "",
+            "title": "Client Approved By Name",
+            "type": "string"
+          },
           "completed_at": {
             "anyOf": [
               {
@@ -2030,6 +2169,13 @@
       },
       "PortalProjectOut": {
         "properties": {
+          "documents": {
+            "items": {
+              "$ref": "#/components/schemas/ProjectDocumentOut"
+            },
+            "title": "Documents",
+            "type": "array"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -2196,6 +2342,26 @@
         "title": "PortalTaskOut",
         "type": "object"
       },
+      "PortalTestimonialIn": {
+        "properties": {
+          "author_role": {
+            "default": "",
+            "maxLength": 120,
+            "title": "Author Role",
+            "type": "string"
+          },
+          "quote": {
+            "minLength": 10,
+            "title": "Quote",
+            "type": "string"
+          }
+        },
+        "required": [
+          "quote"
+        ],
+        "title": "PortalTestimonialIn",
+        "type": "object"
+      },
       "ProjectCreateIn": {
         "properties": {
           "name": {
@@ -2259,6 +2425,51 @@
           "slug"
         ],
         "title": "ProjectCreateIn",
+        "type": "object"
+      },
+      "ProjectDocumentOut": {
+        "properties": {
+          "content_type": {
+            "title": "Content Type",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "is_client_visible": {
+            "title": "Is Client Visible",
+            "type": "boolean"
+          },
+          "original_filename": {
+            "title": "Original Filename",
+            "type": "string"
+          },
+          "size_bytes": {
+            "title": "Size Bytes",
+            "type": "integer"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "original_filename",
+          "content_type",
+          "size_bytes",
+          "is_client_visible",
+          "created_at"
+        ],
+        "title": "ProjectDocumentOut",
         "type": "object"
       },
       "ProjectUpdateIn": {
@@ -2453,6 +2664,16 @@
       },
       "SiteSettingsOut": {
         "properties": {
+          "availability_note": {
+            "default": "",
+            "title": "Availability Note",
+            "type": "string"
+          },
+          "availability_status": {
+            "default": "AVAILABLE",
+            "title": "Availability Status",
+            "type": "string"
+          },
           "contact_email": {
             "title": "Contact Email",
             "type": "string"
@@ -2486,6 +2707,18 @@
       },
       "SiteSettingsUpdateIn": {
         "properties": {
+          "availability_note": {
+            "default": "",
+            "maxLength": 160,
+            "title": "Availability Note",
+            "type": "string"
+          },
+          "availability_status": {
+            "default": "AVAILABLE",
+            "maxLength": 16,
+            "title": "Availability Status",
+            "type": "string"
+          },
           "contact_email": {
             "default": "",
             "maxLength": 254,
@@ -2721,6 +2954,279 @@
           }
         },
         "title": "TaskUpdateIn",
+        "type": "object"
+      },
+      "TestimonialAdminOut": {
+        "properties": {
+          "author_name": {
+            "title": "Author Name",
+            "type": "string"
+          },
+          "author_role": {
+            "title": "Author Role",
+            "type": "string"
+          },
+          "company": {
+            "title": "Company",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "featured_order": {
+            "title": "Featured Order",
+            "type": "integer"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "project_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Project Id"
+          },
+          "project_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Project Name"
+          },
+          "quote": {
+            "title": "Quote",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "author_name",
+          "author_role",
+          "company",
+          "quote",
+          "featured_order",
+          "status",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "TestimonialAdminOut",
+        "type": "object"
+      },
+      "TestimonialPatchIn": {
+        "properties": {
+          "author_name": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "minLength": 2,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Author Name"
+          },
+          "author_role": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Author Role"
+          },
+          "company": {
+            "anyOf": [
+              {
+                "maxLength": 160,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Company"
+          },
+          "featured_order": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Featured Order"
+          },
+          "project_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Project Id"
+          },
+          "quote": {
+            "anyOf": [
+              {
+                "minLength": 10,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quote"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          }
+        },
+        "title": "TestimonialPatchIn",
+        "type": "object"
+      },
+      "TestimonialPublicOut": {
+        "properties": {
+          "author_name": {
+            "title": "Author Name",
+            "type": "string"
+          },
+          "author_role": {
+            "title": "Author Role",
+            "type": "string"
+          },
+          "company": {
+            "title": "Company",
+            "type": "string"
+          },
+          "featured_order": {
+            "title": "Featured Order",
+            "type": "integer"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "project_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Project Name"
+          },
+          "quote": {
+            "title": "Quote",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "author_name",
+          "author_role",
+          "company",
+          "quote",
+          "featured_order"
+        ],
+        "title": "TestimonialPublicOut",
+        "type": "object"
+      },
+      "TestimonialWriteIn": {
+        "properties": {
+          "author_name": {
+            "maxLength": 120,
+            "minLength": 2,
+            "title": "Author Name",
+            "type": "string"
+          },
+          "author_role": {
+            "default": "",
+            "maxLength": 120,
+            "title": "Author Role",
+            "type": "string"
+          },
+          "company": {
+            "default": "",
+            "maxLength": 160,
+            "title": "Company",
+            "type": "string"
+          },
+          "featured_order": {
+            "default": 0,
+            "title": "Featured Order",
+            "type": "integer"
+          },
+          "project_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Project Id"
+          },
+          "quote": {
+            "minLength": 10,
+            "title": "Quote",
+            "type": "string"
+          },
+          "status": {
+            "default": "DRAFT",
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "author_name",
+          "quote"
+        ],
+        "title": "TestimonialWriteIn",
         "type": "object"
       },
       "TokenPairOut": {
@@ -3096,6 +3602,114 @@
         "summary": "Create Client",
         "tags": [
           "Admin CRM"
+        ]
+      }
+    },
+    "/api/v1/admin/clients/{org_id}": {
+      "delete": {
+        "operationId": "adminDeleteClient",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "security": [
+          {
+            "AdminJWTAuth": []
+          }
+        ],
+        "summary": "Delete Client",
+        "tags": [
+          "Admin CRM"
+        ]
+      },
+      "patch": {
+        "operationId": "adminUpdateClient",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClientOrganizationUpdateIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientOrganizationOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "AdminJWTAuth": []
+          }
+        ],
+        "summary": "Update Client",
+        "tags": [
+          "Admin CRM"
+        ]
+      }
+    },
+    "/api/v1/admin/documents/{document_id}": {
+      "delete": {
+        "operationId": "adminDeleteProjectDocument",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "document_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Document Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "security": [
+          {
+            "AdminJWTAuth": []
+          }
+        ],
+        "summary": "Admin Delete Project Document",
+        "tags": [
+          "Admin Projects"
         ]
       }
     },
@@ -3532,6 +4146,44 @@
         ]
       }
     },
+    "/api/v1/admin/milestones/{milestone_id}/checkout": {
+      "post": {
+        "operationId": "adminCreateMilestoneCheckout",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "milestone_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Milestone Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MilestoneOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "AdminJWTAuth": []
+          }
+        ],
+        "summary": "Admin Create Milestone Checkout",
+        "tags": [
+          "Admin Projects"
+        ]
+      }
+    },
     "/api/v1/admin/overview": {
       "get": {
         "operationId": "adminGetOverview",
@@ -3699,6 +4351,113 @@
         "summary": "Admin Update Project",
         "tags": [
           "Admin Projects"
+        ]
+      }
+    },
+    "/api/v1/admin/projects/{project_id}/documents": {
+      "post": {
+        "operationId": "adminUploadProjectDocument",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "properties": {
+                  "file": {
+                    "format": "binary",
+                    "title": "File",
+                    "type": "string"
+                  },
+                  "is_client_visible": {
+                    "default": true,
+                    "title": "Is Client Visible",
+                    "type": "boolean"
+                  },
+                  "title": {
+                    "default": "",
+                    "title": "Title",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "file"
+                ],
+                "title": "MultiPartBodyParams",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectDocumentOut"
+                }
+              }
+            },
+            "description": "Created"
+          }
+        },
+        "security": [
+          {
+            "AdminJWTAuth": []
+          }
+        ],
+        "summary": "Admin Upload Project Document",
+        "tags": [
+          "Admin Projects"
+        ]
+      }
+    },
+    "/api/v1/admin/projects/{project_id}/draft-case-study": {
+      "post": {
+        "operationId": "adminDraftCaseStudyFromProject",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CaseStudyAdminOut"
+                }
+              }
+            },
+            "description": "Created"
+          }
+        },
+        "security": [
+          {
+            "AdminJWTAuth": []
+          }
+        ],
+        "summary": "Admin Draft Case Study From Project",
+        "tags": [
+          "Admin Content"
         ]
       }
     },
@@ -3937,6 +4696,149 @@
         ]
       }
     },
+    "/api/v1/admin/testimonials": {
+      "get": {
+        "operationId": "adminListTestimonials",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/TestimonialAdminOut"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "AdminJWTAuth": []
+          }
+        ],
+        "summary": "Admin List Testimonials",
+        "tags": [
+          "Admin Content"
+        ]
+      },
+      "post": {
+        "operationId": "adminCreateTestimonial",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TestimonialWriteIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TestimonialAdminOut"
+                }
+              }
+            },
+            "description": "Created"
+          }
+        },
+        "security": [
+          {
+            "AdminJWTAuth": []
+          }
+        ],
+        "summary": "Admin Create Testimonial",
+        "tags": [
+          "Admin Content"
+        ]
+      }
+    },
+    "/api/v1/admin/testimonials/{testimonial_id}": {
+      "delete": {
+        "operationId": "adminDeleteTestimonial",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "testimonial_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Testimonial Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "security": [
+          {
+            "AdminJWTAuth": []
+          }
+        ],
+        "summary": "Admin Delete Testimonial",
+        "tags": [
+          "Admin Content"
+        ]
+      },
+      "patch": {
+        "operationId": "adminUpdateTestimonial",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "testimonial_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Testimonial Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TestimonialPatchIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TestimonialAdminOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "AdminJWTAuth": []
+          }
+        ],
+        "summary": "Admin Update Testimonial",
+        "tags": [
+          "Admin Content"
+        ]
+      }
+    },
     "/api/v1/auth/change-password": {
       "post": {
         "operationId": "authChangePassword",
@@ -3968,6 +4870,52 @@
       }
     },
     "/api/v1/auth/invites": {
+      "get": {
+        "operationId": "adminListInvites",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InviteListOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "AdminJWTAuth": []
+          }
+        ],
+        "summary": "List Invites",
+        "tags": [
+          "Auth"
+        ]
+      },
       "post": {
         "operationId": "authCreateInvite",
         "parameters": [],
@@ -3999,6 +4947,37 @@
           }
         ],
         "summary": "Create Invite",
+        "tags": [
+          "Auth"
+        ]
+      }
+    },
+    "/api/v1/auth/invites/{invite_id}": {
+      "delete": {
+        "operationId": "adminRevokeInvite",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "invite_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Invite Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "security": [
+          {
+            "AdminJWTAuth": []
+          }
+        ],
+        "summary": "Revoke Invite",
         "tags": [
           "Auth"
         ]
@@ -4428,6 +5407,32 @@
         ]
       }
     },
+    "/api/v1/content/testimonials": {
+      "get": {
+        "operationId": "listPublishedTestimonials",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/TestimonialPublicOut"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "List Published Testimonials",
+        "tags": [
+          "Public Content"
+        ]
+      }
+    },
     "/api/v1/health": {
       "get": {
         "operationId": "healthCheck",
@@ -4513,6 +5518,33 @@
         ]
       }
     },
+    "/api/v1/notifications/read-all": {
+      "post": {
+        "operationId": "markAllNotificationsRead",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MarkAllReadOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "AuthenticatedJWTAuth": []
+          }
+        ],
+        "summary": "Mark All Notifications Read",
+        "tags": [
+          "Notifications"
+        ]
+      }
+    },
     "/api/v1/notifications/{notification_id}/read": {
       "post": {
         "operationId": "markNotificationRead",
@@ -4548,6 +5580,44 @@
         "summary": "Mark Notification Read",
         "tags": [
           "Notifications"
+        ]
+      }
+    },
+    "/api/v1/portal/milestones/{milestone_id}/approve": {
+      "post": {
+        "operationId": "portalApproveMilestone",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "milestone_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Milestone Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MilestoneOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "AuthenticatedJWTAuth": []
+          }
+        ],
+        "summary": "Portal Approve Milestone",
+        "tags": [
+          "Client Portal"
         ]
       }
     },
@@ -4614,6 +5684,53 @@
           }
         ],
         "summary": "Portal Get Project",
+        "tags": [
+          "Client Portal"
+        ]
+      }
+    },
+    "/api/v1/portal/projects/{slug}/testimonial": {
+      "post": {
+        "operationId": "portalSubmitTestimonial",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "slug",
+            "required": true,
+            "schema": {
+              "title": "Slug",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PortalTestimonialIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TestimonialPublicOut"
+                }
+              }
+            },
+            "description": "Created"
+          }
+        },
+        "security": [
+          {
+            "AuthenticatedJWTAuth": []
+          }
+        ],
+        "summary": "Portal Submit Testimonial",
         "tags": [
           "Client Portal"
         ]

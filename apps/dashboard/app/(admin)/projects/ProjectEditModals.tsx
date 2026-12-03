@@ -1,7 +1,7 @@
 "use client";
 
-import { useActionState, useId, useState } from "react";
-import { IconCheck, IconTrash } from "@tabler/icons-react";
+import { useActionState, useId, useState, useTransition } from "react";
+import { IconCheck, IconLinkPlus, IconTrash } from "@tabler/icons-react";
 import type {
   AdminProjectOut,
   AdminTaskOut,
@@ -9,6 +9,7 @@ import type {
 } from "@lerhem/api-client";
 import { Button, Input, ModalDialog, Textarea } from "@lerhem/ui";
 import {
+  createMilestoneCheckoutAction,
   deleteProjectAction,
   updateMilestoneAction,
   updateProjectAction,
@@ -246,6 +247,14 @@ export function MilestoneEditDialog({
   );
 }
 
+function normalizeAmountValue(raw: string): string {
+  const trimmed = raw.trim();
+  if (!trimmed) return "";
+  const parsed = Number(trimmed);
+  if (!Number.isFinite(parsed) || parsed < 0) return trimmed;
+  return parsed.toFixed(2);
+}
+
 function MilestoneEditForm({
   milestone,
   currency,
@@ -257,10 +266,64 @@ function MilestoneEditForm({
 }) {
   const statusId = useId();
   const invStatusId = useId();
+  const initialAmountStr =
+    milestone.invoice_amount !== null &&
+    milestone.invoice_amount !== undefined
+      ? String(milestone.invoice_amount)
+      : "";
+  const [invoiceAmount, setInvoiceAmount] = useState(initialAmountStr);
+  const [paymentUrl, setPaymentUrl] = useState(milestone.payment_url);
+  const [generatedUrl, setGeneratedUrl] = useState<string | null>(null);
+  const [checkoutResult, setCheckoutResult] = useState<ActionResult | null>(
+    null,
+  );
+  const [generatingCheckout, startCheckoutTransition] = useTransition();
+  const savedAmountNormalized = normalizeAmountValue(initialAmountStr);
+  const currentAmountNormalized = normalizeAmountValue(invoiceAmount);
+  const isAmountDirty = currentAmountNormalized !== savedAmountNormalized;
+  const parsedAmount = Number(invoiceAmount);
+  const hasPositiveAmount =
+    invoiceAmount.trim().length > 0 &&
+    Number.isFinite(parsedAmount) &&
+    parsedAmount > 0;
+
   const [state, formAction, pending] = useActionState(
-    updateMilestoneAction,
+    async (prev: ActionResult, formData: FormData) => {
+      const amountChanged = currentAmountNormalized !== savedAmountNormalized;
+      const submittedUrl = String(formData.get("payment_url") ?? "").trim();
+      const res = await updateMilestoneAction(prev, formData);
+      if (res.ok && amountChanged && (!submittedUrl || submittedUrl === milestone.payment_url)) {
+        setPaymentUrl("");
+        setGeneratedUrl(null);
+        setCheckoutResult(null);
+      }
+      return res;
+    },
     initialResult,
   );
+
+  function handleAmountChange(nextValue: string) {
+    setInvoiceAmount(nextValue);
+    if (normalizeAmountValue(nextValue) !== savedAmountNormalized) {
+      setCheckoutResult(null);
+      if (generatedUrl && paymentUrl === generatedUrl) {
+        setPaymentUrl("");
+      }
+    }
+  }
+
+  function handleGenerateCheckout() {
+    if (isAmountDirty || !hasPositiveAmount) return;
+    setCheckoutResult(null);
+    startCheckoutTransition(async () => {
+      const res = await createMilestoneCheckoutAction(milestone.id);
+      setCheckoutResult(res);
+      if (res.ok && res.paymentUrl) {
+        setGeneratedUrl(res.paymentUrl);
+        setPaymentUrl(res.paymentUrl);
+      }
+    });
+  }
 
   return (
     <form action={formAction} className="space-y-4">
@@ -325,9 +388,53 @@ function MilestoneEditForm({
       />
 
       <div className="space-y-3 rounded-xl border border-border bg-muted/25 p-4">
-        <p className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">
-          Milestone Billing ({currency})
-        </p>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">
+            Milestone Billing ({currency})
+          </p>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={
+              generatingCheckout ||
+              pending ||
+              isAmountDirty ||
+              !hasPositiveAmount
+            }
+            onClick={handleGenerateCheckout}
+          >
+            <IconLinkPlus size={14} stroke={1.75} aria-hidden="true" />
+            <span>
+              {generatingCheckout ? "Generating…" : "Generate Bachs Link"}
+            </span>
+          </Button>
+        </div>
+
+        {isAmountDirty && (
+          <p
+            role="status"
+            aria-live="polite"
+            className="text-xs font-medium text-muted-foreground"
+          >
+            Save the updated invoice amount before generating a new Bachs link.
+          </p>
+        )}
+
+        {checkoutResult?.message && (
+          <p
+            role={checkoutResult.ok ? "status" : "alert"}
+            aria-live="polite"
+            className={`rounded-lg px-3 py-2 text-xs font-medium ${
+              checkoutResult.ok
+                ? "bg-primary/20 text-foreground"
+                : "border border-destructive/30 bg-destructive/10 text-destructive"
+            }`}
+          >
+            {checkoutResult.message}
+          </p>
+        )}
+
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Input
             type="number"
@@ -335,12 +442,8 @@ function MilestoneEditForm({
             min="0"
             name="invoice_amount"
             label={`Invoice amount (${currency})`}
-            defaultValue={
-              milestone.invoice_amount !== null &&
-              milestone.invoice_amount !== undefined
-                ? String(milestone.invoice_amount)
-                : ""
-            }
+            value={invoiceAmount}
+            onChange={(e) => handleAmountChange(e.target.value)}
           />
           <div className="flex flex-col gap-1.5">
             <label
@@ -368,7 +471,8 @@ function MilestoneEditForm({
           name="payment_url"
           label="Payment / receipt link (Bachs.io or Stripe)"
           hint="Shown as a Pay Invoice button on the client portal when set."
-          defaultValue={milestone.payment_url}
+          value={paymentUrl}
+          onChange={(e) => setPaymentUrl(e.target.value)}
         />
       </div>
 

@@ -19,18 +19,22 @@ async function ContentData({
     searchParams,
   ]);
   const api = createApiClient({ accessToken });
-  const [caseStudies, journalEntries, settings] = await Promise.all([
-    api.adminListCaseStudies(),
-    api.adminListJournalEntries(),
-    api.adminGetSiteSettings(),
-  ]);
+  const [caseStudies, journalEntries, testimonials, settings] =
+    await Promise.all([
+      api.adminListCaseStudies(),
+      api.adminListJournalEntries(),
+      api.adminListTestimonials(),
+      api.adminGetSiteSettings(),
+    ]);
 
   const initialTab: ContentTab =
     resolvedParams.tab === "contact"
       ? "contact"
       : resolvedParams.tab === "journal"
         ? "journal"
-        : "case-studies";
+        : resolvedParams.tab === "testimonials"
+          ? "testimonials"
+          : "case-studies";
 
   return (
     <div className="space-y-8">
@@ -39,14 +43,15 @@ async function ContentData({
           Portfolio &amp; Journal CMS
         </h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          Publish case studies, journal articles, and public contact channels on
-          lerhem.dev.
+          Publish case studies, journal articles, client testimonials, and
+          public contact channels on lerhem.dev.
         </p>
       </header>
       <ContentManagerClient
         key={initialTab}
         caseStudies={caseStudies}
         journalEntries={journalEntries}
+        testimonials={testimonials}
         settings={settings}
         initialTab={initialTab}
       />

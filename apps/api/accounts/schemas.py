@@ -79,6 +79,13 @@ class InviteOut(Schema):
     magic_link_url: str | None = None
 
 
+class InviteListOut(Schema):
+    items: list[InviteOut]
+    total: int
+    limit: int
+    offset: int
+
+
 class AccountUpdateIn(Schema):
     full_name: str = Field(..., min_length=1, max_length=160)
     email: EmailStr

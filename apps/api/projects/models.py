@@ -93,6 +93,14 @@ class Milestone(models.Model):
         default=InvoiceStatus.NONE,
     )
     payment_url = models.URLField(blank=True, default="")
+    client_approved_at = models.DateTimeField(null=True, blank=True)
+    client_approved_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="approved_milestones",
+    )
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -158,3 +166,32 @@ class TaskComment(models.Model):
 
     class Meta:
         ordering = ["created_at"]
+
+
+class ProjectDocument(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    project = models.ForeignKey(
+        Project,
+        on_delete=models.CASCADE,
+        related_name="documents",
+    )
+    uploaded_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="uploaded_project_documents",
+    )
+    title = models.CharField(max_length=200)
+    file_path = models.CharField(max_length=500)
+    original_filename = models.CharField(max_length=255)
+    content_type = models.CharField(max_length=120, default="application/octet-stream")
+    size_bytes = models.PositiveIntegerField(default=0)
+    is_client_visible = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self) -> str:
+        return f"{self.project.name} — {self.title}"

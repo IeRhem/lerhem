@@ -825,3 +825,598 @@ class LerhemApiTestSuite(TestCase):
         purged = purge_expired_sessions_and_invites()
         self.assertGreaterEqual(purged["deleted_sessions"], 1)
         self.assertGreaterEqual(purged["deleted_invites"], 1)
+
+    def test_live_availability_mark_all_read_invoice_counts_and_project_draft(
+        self,
+    ) -> None:
+        from content.models import AvailabilityStatus
+        from crm.models import ClientOrganization
+        from notifications.models import Notification, NotificationCategory
+        from projects.models import InvoiceStatus, Milestone, Project
+
+        # 1. Live availability round-trip on SiteSettings
+        put_res = self.http.put(
+            "/api/v1/admin/site-settings",
+            data=json.dumps(
+                {
+                    "contact_email": "hello@lerhem.dev",
+                    "whatsapp_number": "+234 801 234 5678",
+                    "location": "Taraba, Nigeria",
+                    "prefer_whatsapp_on_contact": True,
+                    "availability_status": AvailabilityStatus.LIMITED,
+                    "availability_note": "Booking Q1 builds",
+                }
+            ),
+            content_type="application/json",
+            **self.admin_headers,
+        )
+        self.assertEqual(put_res.status_code, 200)
+        self.assertEqual(put_res.json()["availability_status"], "LIMITED")
+        self.assertEqual(put_res.json()["availability_note"], "Booking Q1 builds")
+
+        # 2. Mark all notifications read
+        Notification.objects.create(
+            recipient=self.admin,
+            category=NotificationCategory.PROJECT_UPDATE,
+            title="Test alert 1",
+            body="Body 1",
+        )
+        Notification.objects.create(
+            recipient=self.admin,
+            category=NotificationCategory.BILLING,
+            title="Test alert 2",
+            body="Body 2",
+        )
+        read_all_res = self.http.post(
+            "/api/v1/notifications/read-all", **self.admin_headers
+        )
+        self.assertEqual(read_all_res.status_code, 200)
+        self.assertGreaterEqual(read_all_res.json()["marked_count"], 2)
+
+        # 3. Overview invoice counts & Project -> Draft Case Study
+        org = ClientOrganization.objects.create(name="DeltaCo", slug="deltaco")
+        project = Project.objects.create(
+            organization=org,
+            name="Delta Payout Core",
+            slug="delta-payout-core",
+            summary="Production settlement core and portal.",
+            repo_full_name="IeRhem/delta-payout-core",
+            production_url="https://delta.lerhem.dev",
+        )
+        Milestone.objects.create(
+            project=project,
+            title="Ledger Schema",
+            invoice_amount=1500,
+            invoice_status=InvoiceStatus.SENT,
+        )
+        Milestone.objects.create(
+            project=project,
+            title="Auth Gateway",
+            invoice_amount=800,
+            invoice_status=InvoiceStatus.PAID,
+        )
+        ov_res = self.http.get("/api/v1/admin/overview", **self.admin_headers)
+        self.assertEqual(ov_res.status_code, 200)
+        self.assertEqual(ov_res.json()["outstanding_invoices_count"], 1)
+        self.assertEqual(ov_res.json()["paid_invoices_count"], 1)
+
+        draft_res = self.http.post(
+            f"/api/v1/admin/projects/{project.id}/draft-case-study",
+            **self.admin_headers,
+        )
+        self.assertEqual(draft_res.status_code, 201)
+        cs = draft_res.json()
+        self.assertEqual(cs["status"], "DRAFT")
+        self.assertEqual(cs["linked_project_id"], str(project.id))
+        self.assertEqual(cs["live_url"], "https://delta.lerhem.dev")
+        self.assertIn("Ledger Schema", cs["body_markdown"])
+
+    def test_project_documents_milestone_signoff_and_client_invite_management(
+        self,
+    ) -> None:
+        from accounts.models import MagicLinkInvite
+        from crm.models import ClientMembership, ClientOrganization
+        from projects.models import Milestone, MilestoneStatus, Project
+
+        org_a = ClientOrganization.objects.create(
+            name="Org Alpha", slug="org-alpha", currency="USD"
+        )
+        org_b = ClientOrganization.objects.create(
+            name="Org Beta", slug="org-beta", currency="EUR"
+        )
+        user_a = User.objects.create_user(
+            email="client_a@alpha.test", role=UserRole.CLIENT
+        )
+        user_b = User.objects.create_user(
+            email="client_b@beta.test", role=UserRole.CLIENT
+        )
+        ClientMembership.objects.create(organization=org_a, user=user_a)
+        ClientMembership.objects.create(organization=org_b, user=user_b)
+
+        from accounts.router import _create_session_and_tokens
+        from accounts.models import AuthMethod
+        from django.test import RequestFactory
+
+        req = RequestFactory().get("/")
+        tokens_a = _create_session_and_tokens(
+            req, user_a, auth_method=AuthMethod.MAGIC_LINK
+        )
+        tokens_b = _create_session_and_tokens(
+            req, user_b, auth_method=AuthMethod.MAGIC_LINK
+        )
+        headers_a = {"HTTP_AUTHORIZATION": f"Bearer {tokens_a.access}"}
+        headers_b = {"HTTP_AUTHORIZATION": f"Bearer {tokens_b.access}"}
+
+        proj_a = Project.objects.create(
+            organization=org_a, name="Alpha App", slug="alpha-app"
+        )
+        ms_a = Milestone.objects.create(
+            project=proj_a,
+            title="MVP Release",
+            status=MilestoneStatus.COMPLETED,
+        )
+
+        # Client org update
+        patch_org = self.http.patch(
+            f"/api/v1/admin/clients/{org_a.id}",
+            data=json.dumps(
+                {
+                    "name": "Org Alpha Updated",
+                    "currency": "NGN",
+                    "billing_email": "billing@alpha.test",
+                }
+            ),
+            content_type="application/json",
+            **self.admin_headers,
+        )
+        self.assertEqual(patch_org.status_code, 200)
+        self.assertEqual(patch_org.json()["currency"], "NGN")
+
+        # Invite list pagination & revoke
+        inv, raw_inv_token = MagicLinkInvite.issue_invite(
+            email="pending@alpha.test",
+            full_name="Pending User",
+            organization=org_a,
+            created_by=self.admin,
+        )
+        inv2, _ = MagicLinkInvite.issue_invite(
+            email="pending2@alpha.test",
+            full_name="Second User",
+            organization=org_a,
+            created_by=self.admin,
+        )
+        list_inv = self.http.get("/api/v1/auth/invites", **self.admin_headers)
+        self.assertEqual(list_inv.status_code, 200)
+        self.assertGreaterEqual(list_inv.json()["total"], 2)
+        self.assertTrue(any(i["id"] == str(inv.id) for i in list_inv.json()["items"]))
+
+        paged_inv = self.http.get(
+            "/api/v1/auth/invites?limit=1&offset=1", **self.admin_headers
+        )
+        self.assertEqual(paged_inv.status_code, 200)
+        self.assertEqual(len(paged_inv.json()["items"]), 1)
+        self.assertEqual(paged_inv.json()["offset"], 1)
+
+        self.assertEqual(
+            self.http.delete(
+                f"/api/v1/auth/invites/{inv.id}", **self.admin_headers
+            ).status_code,
+            204,
+        )
+        self.http.delete(f"/api/v1/auth/invites/{inv2.id}", **self.admin_headers)
+
+        # Deleted invite cannot be redeemed
+        redeem_deleted = self.http.post(
+            "/api/v1/auth/magic-link/verify",
+            data=json.dumps({"token": raw_inv_token}),
+            content_type="application/json",
+        )
+        self.assertEqual(redeem_deleted.status_code, 400)
+
+        # Document upload, private storage, org scoping, download headers, and safe delete
+        with tempfile.TemporaryDirectory() as tmp_media:
+            import os
+            from unittest.mock import patch
+
+            private_dir = os.path.join(tmp_media, "private")
+            os.makedirs(private_dir, exist_ok=True)
+            local_storages = {
+                "default": {
+                    "BACKEND": "django.core.files.storage.FileSystemStorage",
+                    "OPTIONS": {"location": tmp_media, "base_url": "/media/"},
+                },
+                "private_documents": {
+                    "BACKEND": "django.core.files.storage.FileSystemStorage",
+                    "OPTIONS": {"location": private_dir, "base_url": None},
+                },
+                "staticfiles": {
+                    "BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage",
+                },
+            }
+            with override_settings(STORAGES=local_storages, R2_ENABLED=False):
+                doc_file = SimpleUploadedFile(
+                    "spec.pdf", b"%PDF-1.4\n%test", content_type="application/pdf"
+                )
+                up_doc = self.http.post(
+                    f"/api/v1/admin/projects/{proj_a.id}/documents",
+                    data={
+                        "title": "Architecture Spec",
+                        "is_client_visible": "true",
+                        "file": doc_file,
+                    },
+                    **self.admin_headers,
+                )
+                self.assertEqual(up_doc.status_code, 201)
+                doc_id = up_doc.json()["id"]
+
+                internal_doc = self.http.post(
+                    f"/api/v1/admin/projects/{proj_a.id}/documents",
+                    data={
+                        "title": "Internal Spec",
+                        "is_client_visible": "false",
+                        "file": SimpleUploadedFile(
+                            "internal.txt", b"secret", content_type="text/html"
+                        ),
+                    },
+                    **self.admin_headers,
+                )
+                self.assertEqual(internal_doc.status_code, 201)
+                internal_id = internal_doc.json()["id"]
+
+                # Admin can download internal docs; canonical MIME type is enforced
+                dl_admin = self.http.get(
+                    f"/api/v1/portal/documents/{internal_id}/download",
+                    **self.admin_headers,
+                )
+                self.assertEqual(dl_admin.status_code, 200)
+                self.assertTrue(dl_admin["Content-Type"].startswith("text/plain"))
+                self.assertIn("sandbox", dl_admin["Content-Security-Policy"])
+
+                # Org A client can download visible doc, not internal; Org B cannot access either
+                dl_a = self.http.get(
+                    f"/api/v1/portal/documents/{doc_id}/download", **headers_a
+                )
+                self.assertEqual(dl_a.status_code, 200)
+                self.assertEqual(dl_a["Content-Type"], "application/pdf")
+
+                self.assertEqual(
+                    self.http.get(
+                        f"/api/v1/portal/documents/{internal_id}/download",
+                        **headers_a,
+                    ).status_code,
+                    404,
+                )
+
+                dl_b = self.http.get(
+                    f"/api/v1/portal/documents/{doc_id}/download", **headers_b
+                )
+                self.assertEqual(dl_b.status_code, 404)
+
+                # Non-404 storage failure retains DB row and returns 502
+                with patch(
+                    "django.core.files.storage.FileSystemStorage.delete",
+                    side_effect=OSError("disk timeout"),
+                ):
+                    fail_del = self.http.delete(
+                        f"/api/v1/admin/documents/{doc_id}", **self.admin_headers
+                    )
+                    self.assertEqual(fail_del.status_code, 502)
+
+                self.assertEqual(
+                    self.http.delete(
+                        f"/api/v1/admin/documents/{doc_id}", **self.admin_headers
+                    ).status_code,
+                    204,
+                )
+
+                # Already-missing storage object still deletes the DB record cleanly
+                with patch(
+                    "django.core.files.storage.FileSystemStorage.delete",
+                    side_effect=FileNotFoundError(),
+                ):
+                    missing_del = self.http.delete(
+                        f"/api/v1/admin/documents/{internal_id}",
+                        **self.admin_headers,
+                    )
+                    self.assertEqual(missing_del.status_code, 204)
+
+        # Milestone sign-off by Org A client
+        app_b = self.http.post(
+            f"/api/v1/portal/milestones/{ms_a.id}/approve", **headers_b
+        )
+        self.assertEqual(app_b.status_code, 404)
+
+        app_a = self.http.post(
+            f"/api/v1/portal/milestones/{ms_a.id}/approve", **headers_a
+        )
+        self.assertEqual(app_a.status_code, 200)
+        self.assertIsNotNone(app_a.json()["client_approved_at"])
+
+    def test_testimonials_bachs_billing_webhook_and_scheduled_tasks(self) -> None:
+        import hashlib
+        import hmac
+        from unittest.mock import MagicMock, patch
+        from django.core.management import call_command
+        from django_q.models import Schedule
+        from accounts.models import AuthMethod
+        from accounts.router import _create_session_and_tokens
+        from django.test import RequestFactory
+        from crm.models import ClientMembership, ClientOrganization
+        from notifications.models import Notification, NotificationCategory
+        from projects.models import InvoiceStatus, Milestone, Project, ProjectStatus
+
+        org = ClientOrganization.objects.create(
+            name="Kora Labs", slug="kora-labs", billing_email="finance@kora.test", currency="USD"
+        )
+        client_user = User.objects.create_user(
+            email="founder@kora.test", full_name="Ada Founder", role=UserRole.CLIENT
+        )
+        ClientMembership.objects.create(organization=org, user=client_user)
+        req = RequestFactory().get("/")
+        client_tokens = _create_session_and_tokens(
+            req, client_user, auth_method=AuthMethod.MAGIC_LINK
+        )
+        client_headers = {"HTTP_AUTHORIZATION": f"Bearer {client_tokens.access}"}
+
+        # 1. Testimonials: admin CRUD, public visibility, and portal gating
+        draft_res = self.http.post(
+            "/api/v1/admin/testimonials",
+            data=json.dumps(
+                {
+                    "author_name": "Kofi Mensah",
+                    "author_role": "CTO",
+                    "company": "FinGrid",
+                    "quote": "Shipping our settlement layer with leRhem was seamless from spec to launch.",
+                    "status": "DRAFT",
+                    "featured_order": 1,
+                }
+            ),
+            content_type="application/json",
+            **self.admin_headers,
+        )
+        self.assertEqual(draft_res.status_code, 201)
+        t_id = draft_res.json()["id"]
+
+        pub_before = self.http.get("/api/v1/content/testimonials")
+        self.assertEqual(pub_before.status_code, 200)
+        self.assertEqual(len(pub_before.json()), 0)
+
+        null_patch = self.http.patch(
+            f"/api/v1/admin/testimonials/{t_id}",
+            data=json.dumps({"author_name": None}),
+            content_type="application/json",
+            **self.admin_headers,
+        )
+        self.assertEqual(null_patch.status_code, 400)
+
+        patch_t = self.http.patch(
+            f"/api/v1/admin/testimonials/{t_id}",
+            data=json.dumps({"status": "PUBLISHED"}),
+            content_type="application/json",
+            **self.admin_headers,
+        )
+        self.assertEqual(patch_t.status_code, 200)
+        self.assertEqual(patch_t.json()["status"], "PUBLISHED")
+        self.assertEqual(patch_t.json()["author_name"], "Kofi Mensah")
+
+        pub_after = self.http.get("/api/v1/content/testimonials")
+        self.assertEqual(len(pub_after.json()), 1)
+        self.assertEqual(pub_after.json()[0]["author_name"], "Kofi Mensah")
+
+        project = Project.objects.create(
+            organization=org,
+            name="Kora Core",
+            slug="kora-core",
+            status=ProjectStatus.ACTIVE,
+        )
+        blocked_portal_t = self.http.post(
+            f"/api/v1/portal/projects/{project.slug}/testimonial",
+            data=json.dumps(
+                {
+                    "author_role": "Founder",
+                    "quote": "Delivered on schedule with great architecture.",
+                }
+            ),
+            content_type="application/json",
+            **client_headers,
+        )
+        self.assertEqual(blocked_portal_t.status_code, 400)
+
+        project.status = ProjectStatus.COMPLETED
+        project.save(update_fields=["status"])
+        portal_t = self.http.post(
+            f"/api/v1/portal/projects/{project.slug}/testimonial",
+            data=json.dumps(
+                {
+                    "author_role": "Founder",
+                    "quote": "Delivered on schedule with great architecture and clean handoff.",
+                }
+            ),
+            content_type="application/json",
+            **client_headers,
+        )
+        self.assertEqual(portal_t.status_code, 201)
+        self.assertEqual(portal_t.json()["project_name"], "Kora Core")
+        # Portal submissions stay DRAFT until admin publishes
+        self.assertEqual(len(self.http.get("/api/v1/content/testimonials").json()), 1)
+
+        del_t = self.http.delete(
+            f"/api/v1/admin/testimonials/{t_id}", **self.admin_headers
+        )
+        self.assertEqual(del_t.status_code, 204)
+
+        # 2. Bachs.io checkout generation & idempotent webhook V2 signature + amount verification
+        import time
+
+        milestone = Milestone.objects.create(
+            project=project,
+            title="Production Handoff",
+            invoice_amount=1250,
+            invoice_status=InvoiceStatus.DRAFT,
+        )
+        mock_response = MagicMock()
+        mock_response.status_code = 200
+        mock_response.json.return_value = {
+            "checkout_url": "https://checkout.bachs.io/sess_abc123"
+        }
+        with (
+            override_settings(
+                BACHS_SECRET_KEY="bk_test_secret",
+                BACHS_WEBHOOK_SECRET="whsec_test_123",
+            ),
+            patch("projects.billing.httpx.post", return_value=mock_response) as post_mock,
+        ):
+            chk_res = self.http.post(
+                f"/api/v1/admin/milestones/{milestone.id}/checkout",
+                **self.admin_headers,
+            )
+            self.assertEqual(chk_res.status_code, 200)
+            self.assertEqual(
+                chk_res.json()["payment_url"], "https://checkout.bachs.io/sess_abc123"
+            )
+            self.assertEqual(chk_res.json()["invoice_status"], "SENT")
+
+            called_url = post_mock.call_args.args[0]
+            called_json = post_mock.call_args.kwargs["json"]
+            self.assertTrue(called_url.endswith("/v1/checkout-sessions"))
+            self.assertEqual(
+                called_json["pricing"], {"amount": "1250.00", "currency": "USD"}
+            )
+            self.assertEqual(called_json["customer"], {"email": "finance@kora.test"})
+            self.assertNotIn("amount", called_json)
+
+            # Updating invoice_amount clears stale checkout link
+            amt_edit = self.http.patch(
+                f"/api/v1/admin/milestones/{milestone.id}",
+                data=json.dumps({"invoice_amount": 1400}),
+                content_type="application/json",
+                **self.admin_headers,
+            )
+            self.assertEqual(amt_edit.status_code, 200)
+            self.assertEqual(amt_edit.json()["payment_url"], "")
+
+            # Restore 1250 and check webhook verification
+            self.http.patch(
+                f"/api/v1/admin/milestones/{milestone.id}",
+                data=json.dumps({"invoice_amount": 1250}),
+                content_type="application/json",
+                **self.admin_headers,
+            )
+
+            now_ts = int(time.time())
+            mismatch_payload = json.dumps(
+                {
+                    "type": "collection.succeeded",
+                    "reference": str(milestone.id),
+                    "data": {"amount": "99.00", "currency": "USD"},
+                }
+            ).encode("utf-8")
+            mismatch_sig = hmac.new(
+                b"whsec_test_123",
+                f"{now_ts}.".encode("utf-8") + mismatch_payload,
+                hashlib.sha256,
+            ).hexdigest()
+            mismatch_wh = self.http.post(
+                "/api/v1/webhooks/bachs",
+                data=mismatch_payload,
+                content_type="application/json",
+                HTTP_X_BACHS_SIGNATURE_V2=f"t={now_ts},v1={mismatch_sig}",
+            )
+            self.assertEqual(mismatch_wh.status_code, 200)
+            self.assertFalse(mismatch_wh.json()["updated"])
+
+            webhook_payload = json.dumps(
+                {
+                    "type": "collection.succeeded",
+                    "reference": str(milestone.id),
+                    "data": {"amount": "1250.00", "currency": "USD"},
+                }
+            ).encode("utf-8")
+
+            bad_sig = self.http.post(
+                "/api/v1/webhooks/bachs",
+                data=webhook_payload,
+                content_type="application/json",
+                HTTP_X_BACHS_SIGNATURE_V2=f"t={now_ts},v1=invalid-sig",
+            )
+            self.assertEqual(bad_sig.status_code, 401)
+
+            expired_ts = now_ts - 600
+            expired_sig = hmac.new(
+                b"whsec_test_123",
+                f"{expired_ts}.".encode("utf-8") + webhook_payload,
+                hashlib.sha256,
+            ).hexdigest()
+            expired_wh = self.http.post(
+                "/api/v1/webhooks/bachs",
+                data=webhook_payload,
+                content_type="application/json",
+                HTTP_X_BACHS_SIGNATURE_V2=f"t={expired_ts},v1={expired_sig}",
+            )
+            self.assertEqual(expired_wh.status_code, 401)
+
+            valid_sig = hmac.new(
+                b"whsec_test_123",
+                f"{now_ts}.".encode("utf-8") + webhook_payload,
+                hashlib.sha256,
+            ).hexdigest()
+            before_billing_notifs = Notification.objects.filter(
+                category=NotificationCategory.BILLING
+            ).count()
+
+            ok_wh = self.http.post(
+                "/api/v1/webhooks/bachs",
+                data=webhook_payload,
+                content_type="application/json",
+                HTTP_X_BACHS_SIGNATURE_V2=f"t={now_ts},v1={valid_sig}",
+            )
+            self.assertEqual(ok_wh.status_code, 200)
+            self.assertTrue(ok_wh.json()["updated"])
+            milestone.refresh_from_db()
+            self.assertEqual(milestone.invoice_status, InvoiceStatus.PAID)
+            self.assertEqual(
+                Notification.objects.filter(category=NotificationCategory.BILLING).count(),
+                before_billing_notifs + 1,
+            )
+
+            # Second identical webhook delivery is idempotent
+            dup_wh = self.http.post(
+                "/api/v1/webhooks/bachs",
+                data=webhook_payload,
+                content_type="application/json",
+                HTTP_X_BACHS_SIGNATURE_V2=f"t={now_ts},v1={valid_sig}",
+            )
+            self.assertEqual(dup_wh.status_code, 200)
+            self.assertFalse(dup_wh.json()["updated"])
+            self.assertEqual(
+                Notification.objects.filter(category=NotificationCategory.BILLING).count(),
+                before_billing_notifs + 1,
+            )
+
+        # 3. Queued email does not mark channels_delivered as delivered "email"
+        from notifications.dispatcher import dispatch_notification
+        from notifications.models import NotificationSeverity
+
+        with (
+            override_settings(ASYNC_BACKGROUND_JOBS=True),
+            patch("django_q.tasks.async_task") as mock_async,
+        ):
+            queued_notif = dispatch_notification(
+                recipient=self.admin,
+                category=NotificationCategory.SECURITY_ALERT,
+                severity=NotificationSeverity.CRITICAL,
+                title="Queued test",
+                body="Testing async email queue tracking.",
+            )
+            self.assertTrue(mock_async.called)
+            self.assertNotIn("email", queued_notif.channels_delivered)
+
+        # 4. Idempotent Django-Q2 scheduled task registration
+        call_command("setup_scheduled_tasks")
+        call_command("setup_scheduled_tasks")
+        self.assertEqual(
+            Schedule.objects.filter(
+                name="purge-expired-sessions-and-invites"
+            ).count(),
+            1,
+        )

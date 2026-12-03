@@ -113,6 +113,8 @@ class SiteSettingsOut(Schema):
     whatsapp_url: str
     location: str
     prefer_whatsapp_on_contact: bool
+    availability_status: str = "AVAILABLE"
+    availability_note: str = ""
 
 
 class SiteSettingsUpdateIn(Schema):
@@ -120,6 +122,8 @@ class SiteSettingsUpdateIn(Schema):
     whatsapp_number: str = Field(default="", max_length=40)
     location: str = Field(default="Taraba, Nigeria", max_length=120)
     prefer_whatsapp_on_contact: bool = True
+    availability_status: str = Field(default="AVAILABLE", max_length=16)
+    availability_note: str = Field(default="", max_length=160)
 
 
 class MediaUploadOut(Schema):
@@ -129,3 +133,45 @@ class MediaUploadOut(Schema):
     content_type: str
     size: int
     storage: str = "local"
+
+
+class TestimonialPublicOut(Schema):
+    id: UUID
+    author_name: str
+    author_role: str
+    company: str
+    quote: str
+    project_name: str | None = None
+    featured_order: int
+
+
+class TestimonialAdminOut(TestimonialPublicOut):
+    project_id: UUID | None = None
+    status: str
+    created_at: datetime
+    updated_at: datetime
+
+
+class TestimonialWriteIn(Schema):
+    author_name: str = Field(..., min_length=2, max_length=120)
+    author_role: str = Field(default="", max_length=120)
+    company: str = Field(default="", max_length=160)
+    quote: str = Field(..., min_length=10)
+    project_id: UUID | None = None
+    status: str = "DRAFT"
+    featured_order: int = 0
+
+
+class TestimonialPatchIn(Schema):
+    author_name: str | None = Field(default=None, min_length=2, max_length=120)
+    author_role: str | None = Field(default=None, max_length=120)
+    company: str | None = Field(default=None, max_length=160)
+    quote: str | None = Field(default=None, min_length=10)
+    project_id: UUID | None = None
+    status: str | None = None
+    featured_order: int | None = None
+
+
+class PortalTestimonialIn(Schema):
+    quote: str = Field(..., min_length=10)
+    author_role: str = Field(default="", max_length=120)

@@ -32,3 +32,46 @@ export async function submitPortalCommentAction(
     };
   }
 }
+
+export async function approveMilestoneAction(formData: FormData) {
+  const { accessToken } = await requireSession();
+  const milestoneId = String(formData.get("milestone_id") ?? "").trim();
+  if (!milestoneId) return;
+  await createApiClient({ accessToken }).portalApproveMilestone(milestoneId);
+  revalidatePath("/portal");
+  revalidatePath("/projects");
+}
+
+export async function submitPortalTestimonialAction(
+  _prev: CommentActionState,
+  formData: FormData,
+): Promise<CommentActionState> {
+  void _prev;
+  const { accessToken } = await requireSession();
+  const slug = String(formData.get("project_slug") ?? "").trim();
+  const author_role = String(formData.get("author_role") ?? "").trim();
+  const quote = String(formData.get("quote") ?? "").trim();
+
+  if (!slug || quote.length < 10) {
+    return {
+      error: "Please write at least 10 characters in your testimonial.",
+    };
+  }
+
+  try {
+    await createApiClient({ accessToken }).portalSubmitTestimonial(slug, {
+      author_role,
+      quote,
+    });
+    revalidatePath("/portal");
+    revalidatePath("/content");
+    return { ok: true };
+  } catch (error) {
+    return {
+      error:
+        error instanceof ApiError
+          ? error.detail
+          : "Could not submit testimonial.",
+    };
+  }
+}

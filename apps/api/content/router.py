@@ -23,7 +23,14 @@ from config.github import (
     rewrite_github_readme_urls,
 )
 from projects.models import Project
-from .models import CaseStudy, ContentStatus, JournalEntry, SiteSettings
+from .models import (
+    AvailabilityStatus,
+    CaseStudy,
+    ContentStatus,
+    JournalEntry,
+    SiteSettings,
+    Testimonial,
+)
 from .schemas import (
     CaseStudyAdminOut,
     CaseStudyGitHubImportIn,
@@ -37,6 +44,10 @@ from .schemas import (
     MediaUploadOut,
     SiteSettingsOut,
     SiteSettingsUpdateIn,
+    TestimonialAdminOut,
+    TestimonialPatchIn,
+    TestimonialPublicOut,
+    TestimonialWriteIn,
 )
 from .services import trigger_web_revalidation
 
@@ -208,10 +219,17 @@ def admin_update_site_settings(request, payload: SiteSettingsUpdateIn):
     email = payload.contact_email.strip().lower()
     if email and "@" not in email:
         raise HttpError(400, "Please provide a valid contact email address.")
+    if payload.availability_status not in AvailabilityStatus.values:
+        raise HttpError(
+            400,
+            f"Invalid availability status '{payload.availability_status}'.",
+        )
     settings_obj.contact_email = email
     settings_obj.whatsapp_number = payload.whatsapp_number.strip()
     settings_obj.location = payload.location.strip()
     settings_obj.prefer_whatsapp_on_contact = payload.prefer_whatsapp_on_contact
+    settings_obj.availability_status = payload.availability_status
+    settings_obj.availability_note = payload.availability_note.strip()
     settings_obj.save()
     trigger_web_revalidation(["site-settings"])
     return settings_obj
@@ -491,6 +509,61 @@ def admin_sync_case_study_github_readme(request, case_study_id: UUID):
     return case_study
 
 
+@admin_content_router.post(
+    "/projects/{project_id}/draft-case-study",
+    response={201: CaseStudyAdminOut},
+    operation_id="adminDraftCaseStudyFromProject",
+)
+def admin_draft_case_study_from_project(request, project_id: UUID):
+    project = get_object_or_404(
+        Project.objects.select_related("organization").prefetch_related("milestones"),
+        id=project_id,
+    )
+    slug = _resolve_unique_slug(
+        CaseStudy,
+        "",
+        project.name,
+        "A case study with this slug already exists.",
+    )
+    summary = (project.summary or "").strip()
+    if len(summary) < 10:
+        summary = f"{project.name} built for {project.organization.name}."
+
+    milestones = list(project.milestones.all())
+    milestone_bullets = (
+        "\n".join(f"- {ms.title}" for ms in milestones)
+        if milestones
+        else "- System architecture and production deployment"
+    )
+    body_markdown = (
+        f"## Overview\n\n{summary}\n\n"
+        f"## Key Deliverables\n\n{milestone_bullets}\n"
+    )
+    repo_url = (
+        f"https://github.com/{project.repo_full_name}"
+        if project.repo_full_name and not project.repo_full_name.startswith("http")
+        else project.repo_full_name
+    )
+
+    case_study = CaseStudy.objects.create(
+        slug=slug,
+        title=project.name[:200],
+        category="Client Build",
+        summary=summary,
+        body_markdown=body_markdown,
+        cover_image_url="",
+        cover_image_alt=project.name[:240],
+        live_url=project.production_url.strip(),
+        repo_url=repo_url.strip(),
+        tech_stack=[],
+        featured_order=0,
+        status=ContentStatus.DRAFT,
+        published_at=None,
+        linked_project=project,
+    )
+    return 201, case_study
+
+
 @admin_content_router.get(
     "/journal",
     response=list[JournalEntryAdminOut],
@@ -580,4 +653,152 @@ def admin_delete_journal_entry(request, entry_id: UUID):
     slug = entry.slug
     entry.delete()
     trigger_web_revalidation(["journal", f"journal:{slug}"])
+    return 204, None
+
+
+def _serialize_testimonial_public(item: Testimonial) -> TestimonialPublicOut:
+    return TestimonialPublicOut(
+        id=item.id,
+        author_name=item.author_name,
+        author_role=item.author_role,
+        company=item.company,
+        quote=item.quote,
+        project_name=item.project.name if item.project_id and item.project else None,
+        featured_order=item.featured_order,
+    )
+
+
+def _serialize_testimonial_admin(item: Testimonial) -> TestimonialAdminOut:
+    return TestimonialAdminOut(
+        id=item.id,
+        author_name=item.author_name,
+        author_role=item.author_role,
+        company=item.company,
+        quote=item.quote,
+        project_name=item.project.name if item.project_id and item.project else None,
+        project_id=item.project_id,
+        featured_order=item.featured_order,
+        status=item.status,
+        created_at=item.created_at,
+        updated_at=item.updated_at,
+    )
+
+
+@public_content_router.get(
+    "/testimonials",
+    response=list[TestimonialPublicOut],
+    operation_id="listPublishedTestimonials",
+)
+def list_published_testimonials(request):
+    qs = Testimonial.objects.select_related("project").filter(
+        status=ContentStatus.PUBLISHED
+    )
+    return [_serialize_testimonial_public(item) for item in qs]
+
+
+@admin_content_router.get(
+    "/testimonials",
+    response=list[TestimonialAdminOut],
+    operation_id="adminListTestimonials",
+)
+def admin_list_testimonials(request):
+    qs = Testimonial.objects.select_related("project").all()
+    return [_serialize_testimonial_admin(item) for item in qs]
+
+
+@admin_content_router.post(
+    "/testimonials",
+    response={201: TestimonialAdminOut},
+    operation_id="adminCreateTestimonial",
+)
+def admin_create_testimonial(request, payload: TestimonialWriteIn):
+    if payload.status not in ContentStatus.values:
+        raise HttpError(400, f"Invalid status '{payload.status}'.")
+    author_name = payload.author_name.strip()
+    quote = payload.quote.strip()
+    if len(author_name) < 2:
+        raise HttpError(400, "Author name must be at least 2 characters.")
+    if len(quote) < 10:
+        raise HttpError(400, "Testimonial quote must be at least 10 characters.")
+
+    project = None
+    if payload.project_id:
+        project = get_object_or_404(Project, id=payload.project_id)
+
+    item = Testimonial.objects.create(
+        author_name=author_name,
+        author_role=payload.author_role.strip(),
+        company=payload.company.strip(),
+        quote=quote,
+        project=project,
+        status=payload.status,
+        featured_order=max(0, payload.featured_order),
+    )
+    trigger_web_revalidation(["testimonials"])
+    return 201, _serialize_testimonial_admin(item)
+
+
+@admin_content_router.patch(
+    "/testimonials/{testimonial_id}",
+    response=TestimonialAdminOut,
+    operation_id="adminUpdateTestimonial",
+)
+def admin_update_testimonial(
+    request, testimonial_id: UUID, payload: TestimonialPatchIn
+):
+    item = get_object_or_404(
+        Testimonial.objects.select_related("project"),
+        id=testimonial_id,
+    )
+    updates = payload.dict(exclude_unset=True)
+    for non_null_field in (
+        "author_name",
+        "author_role",
+        "company",
+        "quote",
+        "status",
+        "featured_order",
+    ):
+        if non_null_field in updates and updates[non_null_field] is None:
+            raise HttpError(400, f"Field '{non_null_field}' cannot be null.")
+
+    if "status" in updates:
+        if updates["status"] not in ContentStatus.values:
+            raise HttpError(400, f"Invalid status '{updates['status']}'.")
+    for str_field in ("author_name", "author_role", "company", "quote"):
+        if str_field in updates:
+            updates[str_field] = updates[str_field].strip()
+    if "author_name" in updates and len(updates["author_name"]) < 2:
+        raise HttpError(400, "Author name must be at least 2 characters.")
+    if "quote" in updates and len(updates["quote"]) < 10:
+        raise HttpError(400, "Testimonial quote must be at least 10 characters.")
+    if "featured_order" in updates:
+        updates["featured_order"] = max(0, updates["featured_order"])
+
+    update_fields: list[str] = []
+    if "project_id" in updates:
+        pid = updates.pop("project_id")
+        item.project = get_object_or_404(Project, id=pid) if pid else None
+        update_fields.append("project")
+
+    for field, value in updates.items():
+        setattr(item, field, value)
+        update_fields.append(field)
+
+    if update_fields:
+        update_fields.append("updated_at")
+        item.save(update_fields=update_fields)
+        trigger_web_revalidation(["testimonials"])
+    return _serialize_testimonial_admin(item)
+
+
+@admin_content_router.delete(
+    "/testimonials/{testimonial_id}",
+    response={204: None},
+    operation_id="adminDeleteTestimonial",
+)
+def admin_delete_testimonial(request, testimonial_id: UUID):
+    item = get_object_or_404(Testimonial, id=testimonial_id)
+    item.delete()
+    trigger_web_revalidation(["testimonials"])
     return 204, None

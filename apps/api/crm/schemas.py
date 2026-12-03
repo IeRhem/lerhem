@@ -47,6 +47,14 @@ class ClientOrganizationCreateIn(Schema):
     internal_notes: str = ""
 
 
+class ClientOrganizationUpdateIn(Schema):
+    name: str | None = None
+    website: str | None = None
+    billing_email: str | None = None
+    currency: str | None = None
+    internal_notes: str | None = None
+
+
 class ClientOrganizationOut(Schema):
     id: UUID
     name: str

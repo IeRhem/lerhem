@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
-import JournalCards from "@/components/sections/JournalCards";
+import JournalFilterableGrid from "@/components/sections/JournalFilterableGrid";
 import ContactFooter from "@/components/shared/ContactFooter";
 import PageBreadcrumbs from "@/components/shared/PageBreadcrumbs";
 import { getPublishedJournalEntries } from "@/lib/content";
 
 export const metadata: Metadata = {
-  title: "Journal — leRhem",
+  title: "Journal",
   description:
     "Notes on backend reliability, accessible UI architecture, and shipping software.",
 };
@@ -19,6 +19,7 @@ export default async function JournalIndexPage() {
     image: entry.cover_image_url || undefined,
     imageAlt: entry.cover_image_alt || entry.title,
     href: `/journal/${entry.slug}`,
+    tags: entry.tags ?? [],
   }));
 
   return (
@@ -41,7 +42,7 @@ export default async function JournalIndexPage() {
         </header>
 
         {entries.length > 0 ? (
-          <JournalCards entries={entries} />
+          <JournalFilterableGrid entries={entries} />
         ) : (
           <p className="rounded-2xl border border-border bg-card p-8 text-lg text-muted-foreground">
             New articles are on the way.

@@ -32,6 +32,10 @@ ALLOWED_HOSTS = [
     for host in os.environ.get("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1,testserver").split(",")
     if host.strip()
 ]
+_railway_public_domain = os.environ.get("RAILWAY_PUBLIC_DOMAIN", "").strip()
+for _extra_host in (_railway_public_domain, "healthcheck.railway.app"):
+    if _extra_host and _extra_host not in ALLOWED_HOSTS:
+        ALLOWED_HOSTS.append(_extra_host)
 
 INSTALLED_APPS = [
     "django.contrib.admin",
@@ -53,6 +57,7 @@ INSTALLED_APPS = [
 MIDDLEWARE = [
     "corsheaders.middleware.CorsMiddleware",
     "django.middleware.security.SecurityMiddleware",
+    "whitenoise.middleware.WhiteNoiseMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
@@ -112,6 +117,7 @@ STATIC_URL = "static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
 
 r2_bucket = os.environ.get("R2_BUCKET_NAME", "").strip()
+r2_private_bucket = os.environ.get("R2_PRIVATE_BUCKET_NAME", "").strip()
 r2_custom_domain = (
     os.environ.get("R2_PUBLIC_CUSTOM_DOMAIN", "")
     .strip()
@@ -122,14 +128,29 @@ r2_custom_domain = (
 R2_ENABLED = bool(r2_bucket)
 R2_PUBLIC_CUSTOM_DOMAIN = r2_custom_domain
 
+_private_local_storage = {
+    "BACKEND": "django.core.files.storage.FileSystemStorage",
+    "OPTIONS": {
+        "location": BASE_DIR / "private_media",
+        "base_url": None,
+    },
+}
+
 if r2_bucket:
     from botocore.config import Config
 
-    STORAGES = {
-        "default": {
+    def _build_r2_storage(
+        bucket: str,
+        *,
+        custom_domain: str | None,
+        querystring_auth: bool,
+        cache_control: str,
+        default_acl: str | None,
+    ) -> dict[str, object]:
+        return {
             "BACKEND": "storages.backends.s3.S3Storage",
             "OPTIONS": {
-                "bucket_name": r2_bucket,
+                "bucket_name": bucket,
                 "access_key": os.environ.get("R2_ACCESS_KEY_ID", "").strip(),
                 "secret_key": os.environ.get("R2_SECRET_ACCESS_KEY", "").strip(),
                 "endpoint_url": os.environ.get("R2_ENDPOINT_URL", "")
@@ -138,12 +159,12 @@ if r2_bucket:
                 "region_name": "auto",
                 "signature_version": "s3v4",
                 "addressing_style": "path",
-                "default_acl": None,
+                "default_acl": default_acl,
                 "file_overwrite": False,
-                "custom_domain": r2_custom_domain or None,
-                "querystring_auth": False,
+                "custom_domain": custom_domain,
+                "querystring_auth": querystring_auth,
                 "object_parameters": {
-                    "CacheControl": "public, max-age=31536000, immutable",
+                    "CacheControl": cache_control,
                 },
                 "client_config": Config(
                     signature_version="s3v4",
@@ -152,9 +173,39 @@ if r2_bucket:
                     response_checksum_validation="when_required",
                 ),
             },
-        },
+        }
+
+    # Never store confidential project documents in a bucket attached to a public custom domain.
+    if r2_private_bucket:
+        private_documents_storage = _build_r2_storage(
+            r2_private_bucket,
+            custom_domain=None,
+            querystring_auth=True,
+            cache_control="private, no-store",
+            default_acl="private",
+        )
+    elif not r2_custom_domain:
+        private_documents_storage = _build_r2_storage(
+            r2_bucket,
+            custom_domain=None,
+            querystring_auth=True,
+            cache_control="private, no-store",
+            default_acl="private",
+        )
+    else:
+        private_documents_storage = _private_local_storage
+
+    STORAGES = {
+        "default": _build_r2_storage(
+            r2_bucket,
+            custom_domain=r2_custom_domain or None,
+            querystring_auth=False,
+            cache_control="public, max-age=31536000, immutable",
+            default_acl=None,
+        ),
+        "private_documents": private_documents_storage,
         "staticfiles": {
-            "BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage",
+            "BACKEND": "whitenoise.storage.CompressedStaticFilesStorage",
         },
     }
     MEDIA_URL = (
@@ -165,6 +216,19 @@ if r2_bucket:
 else:
     MEDIA_URL = "/media/"
     MEDIA_ROOT = BASE_DIR / "media"
+    STORAGES = {
+        "default": {
+            "BACKEND": "django.core.files.storage.FileSystemStorage",
+            "OPTIONS": {
+                "location": MEDIA_ROOT,
+                "base_url": MEDIA_URL,
+            },
+        },
+        "private_documents": _private_local_storage,
+        "staticfiles": {
+            "BACKEND": "whitenoise.storage.CompressedStaticFilesStorage",
+        },
+    }
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
@@ -177,6 +241,22 @@ CORS_ALLOWED_ORIGINS = [
     if origin.strip()
 ]
 CORS_ALLOW_CREDENTIALS = True
+
+SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+USE_X_FORWARDED_HOST = True
+CSRF_TRUSTED_ORIGINS = list(
+    dict.fromkeys(
+        [
+            *[
+                origin.strip()
+                for origin in os.environ.get("DJANGO_CSRF_TRUSTED_ORIGINS", "").split(",")
+                if origin.strip()
+            ],
+            *([f"https://{_railway_public_domain}"] if _railway_public_domain else []),
+            *CORS_ALLOWED_ORIGINS,
+        ]
+    )
+)
 
 NINJA_JWT = {
     "ACCESS_TOKEN_LIFETIME": timedelta(hours=2),
@@ -200,6 +280,12 @@ EMAIL_BACKEND = os.environ.get(
     "django.core.mail.backends.console.EmailBackend",
 )
 DEFAULT_FROM_EMAIL = os.environ.get("DEFAULT_FROM_EMAIL", "portal@lerhem.dev")
+EMAIL_HOST = os.environ.get("EMAIL_HOST", "").strip()
+EMAIL_PORT = int(os.environ.get("EMAIL_PORT", "587"))
+EMAIL_HOST_USER = os.environ.get("EMAIL_HOST_USER", "").strip()
+EMAIL_HOST_PASSWORD = os.environ.get("EMAIL_HOST_PASSWORD", "").strip()
+EMAIL_USE_TLS = os.environ.get("EMAIL_USE_TLS", "true").lower() in {"1", "true", "yes"}
+EMAIL_USE_SSL = os.environ.get("EMAIL_USE_SSL", "false").lower() in {"1", "true", "yes"}
 
 DASHBOARD_PUBLIC_URL = os.environ.get("DASHBOARD_PUBLIC_URL", "http://localhost:3001").rstrip("/")
 WEB_REVALIDATE_URL = os.environ.get("WEB_REVALIDATE_URL", "http://localhost:3000/api/revalidate")
@@ -207,3 +293,12 @@ REVALIDATE_SECRET = os.environ.get("REVALIDATE_SECRET", "dev-revalidate-secret")
 
 GITHUB_USERNAME = os.environ.get("GITHUB_USERNAME", "IeRhem").strip()
 GITHUB_TOKEN = os.environ.get("GITHUB_TOKEN", "").strip()
+
+BACHS_API_BASE_URL = os.environ.get(
+    "BACHS_API_BASE_URL", "https://sandbox-api.bachs.io"
+).rstrip("/")
+BACHS_SECRET_KEY = os.environ.get("BACHS_SECRET_KEY", "").strip()
+BACHS_WEBHOOK_SECRET = os.environ.get("BACHS_WEBHOOK_SECRET", "").strip()
+ASYNC_BACKGROUND_JOBS = (
+    os.environ.get("ASYNC_BACKGROUND_JOBS", "False").lower() == "true"
+)

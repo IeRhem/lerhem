@@ -5,6 +5,7 @@ import {
   type CaseStudyPublicOut,
   type JournalEntryPublicOut,
   type SiteSettingsOut,
+  type TestimonialPublicOut,
 } from "@lerhem/api-client";
 
 const defaultSiteSettings: SiteSettingsOut = {
@@ -13,6 +14,8 @@ const defaultSiteSettings: SiteSettingsOut = {
   whatsapp_url: "",
   location: "Taraba, Nigeria",
   prefer_whatsapp_on_contact: true,
+  availability_status: "AVAILABLE",
+  availability_note: "",
 };
 
 export async function getPublicSiteSettings(): Promise<SiteSettingsOut> {
@@ -78,5 +81,19 @@ export async function getPublishedJournalEntry(
     return await createApiClient().getPublishedJournalEntry(slug);
   } catch {
     return null;
+  }
+}
+
+export async function getPublishedTestimonials(): Promise<
+  TestimonialPublicOut[]
+> {
+  "use cache";
+  cacheLife("hours");
+  cacheTag("testimonials");
+
+  try {
+    return await createApiClient().listPublishedTestimonials();
+  } catch {
+    return [];
   }
 }
