@@ -1013,6 +1013,32 @@ export async function revokeClientInviteAction(formData: FormData) {
   revalidatePath("/projects");
 }
 
+export async function resendClientInviteAction(
+  inviteId: string,
+): Promise<ActionResult> {
+  const { accessToken } = await requireAdminSession();
+  if (!inviteId) {
+    return { ok: false, message: "Missing invitation identifier." };
+  }
+  try {
+    const invite = await createApiClient({ accessToken }).resendInvite(inviteId);
+    revalidatePath("/projects");
+    return {
+      ok: true,
+      message: `Fresh invitation link generated for ${invite.email}.`,
+      inviteUrl: invite.magic_link_url ?? undefined,
+    };
+  } catch (error) {
+    return {
+      ok: false,
+      message:
+        error instanceof ApiError
+          ? error.detail
+          : "Failed to resend invitation.",
+    };
+  }
+}
+
 export async function listInvitesPageAction(
   offset = 0,
   limit = 50,

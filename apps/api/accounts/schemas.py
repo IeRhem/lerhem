@@ -95,3 +95,17 @@ class AccountUpdateIn(Schema):
 class PasswordChangeIn(Schema):
     current_password: str = ""
     new_password: str = Field(..., min_length=8, max_length=128)
+
+
+class PasswordResetRequestIn(Schema):
+    email: EmailStr
+
+
+class PasswordResetConfirmIn(Schema):
+    token: str
+    new_password: str = Field(..., min_length=8, max_length=128)
+
+
+class ActionDetailOut(Schema):
+    ok: bool
+    detail: str = ""

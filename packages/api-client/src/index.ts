@@ -8,6 +8,7 @@ export type RevokeSessionOut = Schemas["RevokeSessionOut"];
 export type RevokeOtherSessionsOut = Schemas["RevokeOtherSessionsOut"];
 export type InviteOut = Schemas["InviteOut"];
 export type InviteListOut = Schemas["InviteListOut"];
+export type ActionDetailOut = Schemas["ActionDetailOut"];
 export type CaseStudyPublicOut = Schemas["CaseStudyPublicOut"];
 export type CaseStudyAdminOut = Schemas["CaseStudyAdminOut"];
 export type CaseStudyWriteIn = Schemas["CaseStudyWriteIn"];
@@ -202,6 +203,20 @@ export function createApiClient(options: ApiClientOptions = {}) {
     revokeInvite: (inviteId: string) =>
       request<void>(`/api/v1/auth/invites/${inviteId}`, {
         method: "DELETE",
+      }),
+    resendInvite: (inviteId: string) =>
+      request<InviteOut>(`/api/v1/auth/invites/${inviteId}/resend`, {
+        method: "POST",
+      }),
+    requestPasswordReset: (email: string) =>
+      request<ActionDetailOut>("/api/v1/auth/password-reset/request", {
+        method: "POST",
+        body: JSON.stringify({ email }),
+      }),
+    confirmPasswordReset: (payload: Schemas["PasswordResetConfirmIn"]) =>
+      request<ActionDetailOut>("/api/v1/auth/password-reset/confirm", {
+        method: "POST",
+        body: JSON.stringify(payload),
       }),
 
     // Public Portfolio & Inquiries

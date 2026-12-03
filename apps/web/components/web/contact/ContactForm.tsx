@@ -3,6 +3,7 @@
 import { IconArrowRight, IconInfoCircle } from "@tabler/icons-react";
 import { useActionState, useEffect, useRef, useState } from "react";
 import { Button, Input, Textarea } from "@lerhem/ui";
+import { captureEvent } from "@/lib/analytics";
 import {
   submitContactInquiry,
   type ContactActionState,
@@ -37,12 +38,16 @@ export default function ContactForm({
   >({});
   const [touched, setTouched] = useState<Record<string, boolean>>({});
   const summaryAlertRef = useRef<HTMLDivElement>(null);
+  const trackedSuccessRef = useRef(false);
 
   useEffect(() => {
     if (state.status === "error") {
       summaryAlertRef.current?.focus();
+    } else if (state.status === "success" && !trackedSuccessRef.current) {
+      trackedSuccessRef.current = true;
+      captureEvent("inquiry_submitted", { prefer_whatsapp: preferWhatsapp });
     }
-  }, [state]);
+  }, [state, preferWhatsapp]);
 
   const validateField = (field: string, value: string): string | undefined => {
     const trimmed = value.trim();

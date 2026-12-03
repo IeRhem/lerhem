@@ -2,6 +2,7 @@ import io
 import json
 import tempfile
 from unittest.mock import MagicMock, patch
+from django.core.cache import cache
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import Client, TestCase, override_settings
 from PIL import Image
@@ -13,6 +14,7 @@ from projects.models import Milestone, MilestoneStatus, Project, Task
 
 class LerhemApiTestSuite(TestCase):
     def setUp(self) -> None:
+        cache.clear()
         self.http = Client()
         self.admin = User.objects.create_superuser(
             email="rhema@lerhem.dev",
@@ -1420,3 +1422,304 @@ class LerhemApiTestSuite(TestCase):
             ).count(),
             1,
         )
+
+    def test_bootstrap_admin_invite_resend_password_reset_and_canonical_media_urls(
+        self,
+    ) -> None:
+        import os
+        from unittest.mock import patch
+        from django.core.management import call_command
+        from accounts.models import MagicLinkInvite, PasswordResetToken, UserSession
+        from content.models import CaseStudy, ContentStatus
+
+        # 1. bootstrap_admin skips when an active admin exists, creates when missing
+        with patch.dict(
+            os.environ,
+            {
+                "ADMIN_BOOTSTRAP_EMAIL": "newadmin@lerhem.test",
+                "ADMIN_BOOTSTRAP_PASSWORD": "StrongPassword123!",
+                "ADMIN_BOOTSTRAP_NAME": "Bootstrap Admin",
+            },
+        ):
+            call_command("bootstrap_admin")
+            self.assertFalse(User.objects.filter(email="newadmin@lerhem.test").exists())
+
+            User.objects.filter(id=self.admin.id).update(is_active=False)
+            call_command("bootstrap_admin")
+            created_admin = User.objects.filter(email="newadmin@lerhem.test").first()
+            self.assertIsNotNone(created_admin)
+            self.assertEqual(created_admin.role, UserRole.ADMIN)
+            User.objects.filter(id=self.admin.id).update(is_active=True)
+            created_admin.delete()
+
+        # 2. Invite resend replaces old token and keeps link redeemable
+        inv, old_token = MagicLinkInvite.issue_invite(
+            email="resend@alpha.test",
+            full_name="Resend User",
+            created_by=self.admin,
+        )
+        resend_res = self.http.post(
+            f"/api/v1/auth/invites/{inv.id}/resend", **self.admin_headers
+        )
+        self.assertEqual(resend_res.status_code, 200)
+        new_url = resend_res.json()["magic_link_url"]
+        self.assertIn("?magic=", new_url)
+        new_token = new_url.split("?magic=", 1)[1]
+        self.assertNotEqual(new_token, old_token)
+
+        old_verify = self.http.post(
+            "/api/v1/auth/magic-link/verify",
+            data=json.dumps({"token": old_token}),
+            content_type="application/json",
+        )
+        self.assertEqual(old_verify.status_code, 400)
+
+        new_verify = self.http.post(
+            "/api/v1/auth/magic-link/verify",
+            data=json.dumps({"token": new_token, "password": "ClientPass123!"}),
+            content_type="application/json",
+        )
+        self.assertEqual(new_verify.status_code, 200)
+
+        already_accepted_resend = self.http.post(
+            f"/api/v1/auth/invites/{inv.id}/resend", **self.admin_headers
+        )
+        self.assertEqual(already_accepted_resend.status_code, 400)
+
+        # 3. Password reset request/confirm rotates password and revokes active sessions
+        reset_user = User.objects.get(email="resend@alpha.test")
+        req_unknown = self.http.post(
+            "/api/v1/auth/password-reset/request",
+            data=json.dumps({"email": "missing-user@example.com"}),
+            content_type="application/json",
+        )
+        self.assertEqual(req_unknown.status_code, 200)
+        self.assertTrue(req_unknown.json()["ok"])
+
+        _, raw_reset = PasswordResetToken.issue_token(user=reset_user)
+        confirm_res = self.http.post(
+            "/api/v1/auth/password-reset/confirm",
+            data=json.dumps(
+                {"token": raw_reset, "new_password": "UpdatedPassword456!"}
+            ),
+            content_type="application/json",
+        )
+        self.assertEqual(confirm_res.status_code, 200)
+        reset_user.refresh_from_db()
+        self.assertTrue(reset_user.check_password("UpdatedPassword456!"))
+        self.assertFalse(
+            UserSession.objects.filter(
+                user=reset_user, revoked_at__isnull=True
+            ).exists()
+        )
+
+        reused_reset = self.http.post(
+            "/api/v1/auth/password-reset/confirm",
+            data=json.dumps(
+                {"token": raw_reset, "new_password": "AnotherPassword789!"}
+            ),
+            content_type="application/json",
+        )
+        self.assertEqual(reused_reset.status_code, 400)
+
+        # 4. Banner media URLs stored canonically & resolved per current host
+        banner_rel = "/api/v1/content/media/content/banners/0123456789abcdef.png"
+        cs_res = self.http.post(
+            "/api/v1/admin/case-studies",
+            data=json.dumps(
+                {
+                    "title": "Domain Portable Banner Study",
+                    "category": "Platform",
+                    "summary": "Case study verifying canonical banner storage across hosts.",
+                    "body_markdown": "## Overview\n\nDomain portable media URL check.",
+                    "cover_image_url": f"http://old-api.example.com:8000{banner_rel}",
+                    "status": ContentStatus.PUBLISHED,
+                }
+            ),
+            content_type="application/json",
+            **self.admin_headers,
+        )
+        self.assertEqual(cs_res.status_code, 201)
+        cs_id = cs_res.json()["id"]
+        saved_cs = CaseStudy.objects.get(id=cs_id)
+        self.assertEqual(saved_cs.cover_image_url, banner_rel)
+        self.assertTrue(cs_res.json()["cover_image_url"].endswith(banner_rel))
+        self.http.delete(
+            f"/api/v1/admin/case-studies/{cs_id}", **self.admin_headers
+        )
+
+    def test_branded_html_emails_and_client_notifications(self) -> None:
+        from unittest.mock import MagicMock, patch
+        from django.core import mail
+        from django.test import override_settings
+        from crm.models import ClientMembership, ClientOrganization
+        from notifications.models import Notification
+        from projects.models import (
+            InvoiceStatus,
+            Milestone,
+            MilestoneStatus,
+            Project,
+            ProjectStatus,
+            Task,
+        )
+
+        # 1. Invite email includes HTML alternative and escapes untrusted characters
+        mail.outbox.clear()
+        invite_res = self.http.post(
+            "/api/v1/auth/invites",
+            data=json.dumps(
+                {
+                    "email": "xss-client@alpha-example.com",
+                    "full_name": "<script>alert(1)</script> Alice",
+                    "ttl_hours": 24,
+                }
+            ),
+            content_type="application/json",
+            **self.admin_headers,
+        )
+        self.assertEqual(invite_res.status_code, 200)
+        self.assertEqual(len(mail.outbox), 1)
+        invite_msg = mail.outbox[0]
+        self.assertEqual(len(invite_msg.alternatives), 1)
+        html_alt, mimetype = invite_msg.alternatives[0]
+        self.assertEqual(mimetype, "text/html")
+        self.assertIn("leRhem", html_alt)
+        self.assertIn("Open Client Portal", html_alt)
+        self.assertIn("&lt;script&gt;alert(1)&lt;/script&gt;", html_alt)
+        self.assertNotIn("<script>alert(1)</script>", html_alt)
+
+        # 2. Password reset email includes branded HTML CTA
+        client_user = User.objects.create_user(
+            email="portal-notif@alpha-example.com",
+            password="StrongPassword123!",
+            full_name="Portal Notice Client",
+            role=UserRole.CLIENT,
+        )
+        mail.outbox.clear()
+        reset_res = self.http.post(
+            "/api/v1/auth/password-reset/request",
+            data=json.dumps({"email": client_user.email}),
+            content_type="application/json",
+        )
+        self.assertEqual(reset_res.status_code, 200)
+        self.assertEqual(len(mail.outbox), 1)
+        reset_html, reset_mime = mail.outbox[0].alternatives[0]
+        self.assertEqual(reset_mime, "text/html")
+        self.assertIn("Reset Password", reset_html)
+
+        # 3. Organization where client email == billing_email avoids duplicate emails
+        #    while delivering in-app notifications on milestone complete, checkout, and reply
+        org = ClientOrganization.objects.create(
+            name="Alpha Studio",
+            slug="alpha-studio-notifs",
+            billing_email="portal-notif@alpha-example.com",
+            currency="USD",
+        )
+        ClientMembership.objects.create(organization=org, user=client_user)
+        project = Project.objects.create(
+            organization=org,
+            name="Alpha Client Portal",
+            slug="alpha-client-portal",
+            status=ProjectStatus.ACTIVE,
+        )
+        milestone = Milestone.objects.create(
+            project=project,
+            title="API <Beta> Handoff",
+            invoice_amount=750,
+            invoice_status=InvoiceStatus.DRAFT,
+        )
+        task = Task.objects.create(
+            project=project,
+            milestone=milestone,
+            title="Auth Verification",
+            is_client_visible=True,
+        )
+
+        # 3a. Milestone completed -> client notification + single branded email
+        mail.outbox.clear()
+        ms_res = self.http.patch(
+            f"/api/v1/admin/milestones/{milestone.id}",
+            data=json.dumps({"status": MilestoneStatus.COMPLETED}),
+            content_type="application/json",
+            **self.admin_headers,
+        )
+        self.assertEqual(ms_res.status_code, 200)
+        self.assertEqual(len(mail.outbox), 1)
+        ms_html, _ = mail.outbox[0].alternatives[0]
+        self.assertIn("&lt;Beta&gt;", ms_html)
+        self.assertIn("Review &amp; Approve in Portal", ms_html)
+        self.assertEqual(
+            Notification.objects.filter(
+                recipient=client_user,
+                title__icontains="Milestone completed",
+            ).count(),
+            1,
+        )
+
+        # 3b. Checkout generated -> BILLING client notification pointing to invoice page
+        mail.outbox.clear()
+        mock_response = MagicMock()
+        mock_response.status_code = 200
+        mock_response.json.return_value = {
+            "checkout_url": "https://checkout.bachs.io/sess_notif_1"
+        }
+        with (
+            override_settings(BACHS_SECRET_KEY="bk_test_secret"),
+            patch("projects.billing.httpx.post", return_value=mock_response),
+        ):
+            chk_res = self.http.post(
+                f"/api/v1/admin/milestones/{milestone.id}/checkout",
+                **self.admin_headers,
+            )
+            self.assertEqual(chk_res.status_code, 200)
+        self.assertEqual(len(mail.outbox), 1)
+        chk_html, _ = mail.outbox[0].alternatives[0]
+        self.assertIn("Pay Invoice", chk_html)
+        billing_notif = Notification.objects.get(
+            recipient=client_user,
+            title__icontains="Invoice ready",
+        )
+        self.assertEqual(
+            billing_notif.action_url,
+            f"/invoices/{project.slug}/{milestone.id}",
+        )
+
+        # 3c. Admin reply on client-visible task -> client in-app notification + single email
+        mail.outbox.clear()
+        reply_res = self.http.post(
+            f"/api/v1/portal/tasks/{task.id}/comments",
+            data=json.dumps({"body": "Deployed staging verification build."}),
+            content_type="application/json",
+            **self.admin_headers,
+        )
+        self.assertEqual(reply_res.status_code, 201)
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(
+            Notification.objects.filter(
+                recipient=client_user,
+                title__icontains="New reply",
+            ).count(),
+            1,
+        )
+
+        # 4. Client can list and mark all notifications read
+        client_login = self.http.post(
+            "/api/v1/auth/login",
+            data=json.dumps(
+                {
+                    "email": "portal-notif@alpha-example.com",
+                    "password": "StrongPassword123!",
+                }
+            ),
+            content_type="application/json",
+        )
+        client_headers = {"HTTP_AUTHORIZATION": f"Bearer {client_login.json()['access']}"}
+        listed = self.http.get("/api/v1/notifications", **client_headers)
+        self.assertEqual(listed.status_code, 200)
+        self.assertEqual(len(listed.json()), 3)
+
+        read_all = self.http.post(
+            "/api/v1/notifications/read-all", **client_headers
+        )
+        self.assertEqual(read_all.status_code, 200)
+        self.assertEqual(read_all.json()["marked_count"], 3)

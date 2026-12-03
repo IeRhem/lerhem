@@ -227,3 +227,42 @@ class MagicLinkInvite(models.Model):
     @property
     def is_valid(self) -> bool:
         return self.accepted_at is None and self.expires_at > timezone.now()
+
+
+class PasswordResetToken(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    user = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        related_name="password_reset_tokens",
+    )
+    token_hash = models.CharField(max_length=64, unique=True, db_index=True)
+    expires_at = models.DateTimeField()
+    used_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    @staticmethod
+    def hash_token(raw_token: str) -> str:
+        return hashlib.sha256(raw_token.encode("utf-8")).hexdigest()
+
+    @classmethod
+    def issue_token(
+        cls,
+        *,
+        user: User,
+        ttl_minutes: int = 60,
+    ) -> tuple["PasswordResetToken", str]:
+        raw_token = secrets.token_urlsafe(32)
+        obj = cls.objects.create(
+            user=user,
+            token_hash=cls.hash_token(raw_token),
+            expires_at=timezone.now() + timedelta(minutes=ttl_minutes),
+        )
+        return obj, raw_token
+
+    @property
+    def is_valid(self) -> bool:
+        return self.used_at is None and self.expires_at > timezone.now()

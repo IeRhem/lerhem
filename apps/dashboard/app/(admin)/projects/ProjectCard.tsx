@@ -46,7 +46,7 @@ import {
 } from "@/app/actions/admin";
 import { StatusBadge, type StatusTone } from "@/components/StatusBadge";
 import SubmitButton from "@/components/SubmitButton";
-import { formatStatusLabel } from "@/lib/formatters";
+import { formatMoney, formatStatusLabel, formatUtcDateTime } from "@/lib/formatters";
 import {
   MilestoneEditDialog,
   ProjectEditDialog,
@@ -111,19 +111,6 @@ function priorityTone(priority: string): StatusTone {
       return "secondary";
     default:
       return "neutral";
-  }
-}
-
-function formatMoney(amount: number | null | undefined, currency: string) {
-  if (amount === null || amount === undefined) return "";
-  try {
-    return new Intl.NumberFormat("en-US", {
-      style: "currency",
-      currency,
-      maximumFractionDigits: 2,
-    }).format(amount);
-  } catch {
-    return `${currency} ${amount.toFixed(2)}`;
   }
 }
 
@@ -376,12 +363,17 @@ export default function ProjectCard({ project }: { project: AdminProjectOut }) {
                                 />
                               }
                             >
-                              Client Approved
+                              Approved
+                              {ms.client_approved_by_name
+                                ? ` by ${ms.client_approved_by_name}`
+                                : ""}
+                              {" · "}
+                              {formatUtcDateTime(ms.client_approved_at)}
                             </StatusBadge>
                           )}
                         </div>
                         {showInvoice && (
-                          <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                          <div className="flex flex-wrap items-center gap-2.5 pt-0.5">
                             <StatusBadge
                               tone={invoiceTone(ms.invoice_status)}
                               icon={
@@ -395,6 +387,21 @@ export default function ProjectCard({ project }: { project: AdminProjectOut }) {
                               {formattedAmount ? `${formattedAmount} · ` : ""}
                               {formatStatusLabel(ms.invoice_status)}
                             </StatusBadge>
+                            <Link
+                              href={`/invoices/${project.slug}/${ms.id}`}
+                              className="inline-flex items-center gap-1 text-xs font-medium text-foreground hover:text-secondary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                            >
+                              <IconReceipt
+                                size={12}
+                                stroke={1.75}
+                                aria-hidden="true"
+                              />
+                              <span>
+                                {ms.invoice_status === "PAID"
+                                  ? "Receipt"
+                                  : "Invoice"}
+                              </span>
+                            </Link>
                             {ms.payment_url && (
                               <a
                                 href={ms.payment_url}

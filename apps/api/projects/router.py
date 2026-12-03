@@ -21,7 +21,7 @@ from config.github import list_github_repositories
 from content.models import CaseStudy, ContentStatus, JournalEntry, Testimonial
 from content.schemas import PortalTestimonialIn, TestimonialPublicOut
 from crm.models import ClientMembership, ClientOrganization, Inquiry, InquiryStatus
-from notifications.dispatcher import notify_admins, send_email_notification
+from notifications.dispatcher import notify_admins, notify_organization_clients
 from notifications.models import Notification, NotificationCategory, NotificationSeverity
 from .billing import create_bachs_checkout_link, verify_bachs_signature
 from .models import (
@@ -459,20 +459,21 @@ def admin_update_milestone(request, milestone_id: UUID, payload: MilestoneUpdate
         setattr(milestone, field, value)
     milestone.save()
 
-    if (
-        not was_completed
-        and milestone.status == MilestoneStatus.COMPLETED
-        and milestone.project.organization.billing_email
-    ):
-        send_email_notification(
-            to_email=milestone.project.organization.billing_email,
-            subject=f"[{milestone.project.name}] Milestone completed: {milestone.title}",
+    if not was_completed and milestone.status == MilestoneStatus.COMPLETED:
+        notify_organization_clients(
+            organization=milestone.project.organization,
+            category=NotificationCategory.PROJECT_UPDATE,
+            severity=NotificationSeverity.INFO,
+            title=f"Milestone completed: {milestone.title}",
+            email_subject=f"[{milestone.project.name}] Milestone completed: {milestone.title}",
             body=(
                 f"Hello {milestone.project.organization.name},\n\n"
                 f"The milestone '{milestone.title}' for {milestone.project.name} "
-                f"has been marked completed.\n"
-                f"Review progress in your Client Portal: {settings.DASHBOARD_PUBLIC_URL}/portal\n"
+                f"has been marked completed and is ready for your review."
             ),
+            action_url="/portal",
+            cta_label="Review & Approve in Portal",
+            cta_url=f"{settings.DASHBOARD_PUBLIC_URL}/portal",
         )
     return _serialize_milestone(milestone)
 
@@ -514,6 +515,25 @@ def admin_create_milestone_checkout(request, milestone_id: UUID):
     milestone = Milestone.objects.select_related(
         "project__organization", "client_approved_by"
     ).get(id=milestone.id)
+    amount_label = (
+        f" ({milestone.project.organization.currency} {milestone.invoice_amount:.2f})"
+        if milestone.invoice_amount is not None
+        else ""
+    )
+    notify_organization_clients(
+        organization=milestone.project.organization,
+        category=NotificationCategory.BILLING,
+        severity=NotificationSeverity.INFO,
+        title=f"Invoice ready: {milestone.title}",
+        email_subject=f"[{milestone.project.name}] Invoice ready: {milestone.title}",
+        body=(
+            f"Hello {milestone.project.organization.name},\n\n"
+            f"A payment link for milestone '{milestone.title}'{amount_label} on {milestone.project.name} is ready."
+        ),
+        action_url=f"/invoices/{milestone.project.slug}/{milestone.id}",
+        cta_label="Pay Invoice",
+        cta_url=checkout_url,
+    )
     return _serialize_milestone(milestone)
 
 
@@ -650,18 +670,20 @@ def portal_create_task_comment(
             body=f"{user.full_name or user.email}: {comment.body[:180]}",
             action_url="/projects",
         )
-    elif (
-        task.is_client_visible
-        and task.project.organization.billing_email
-    ):
-        send_email_notification(
-            to_email=task.project.organization.billing_email,
-            subject=f"[{task.project.name}] New comment on '{task.title}'",
+    elif task.is_client_visible:
+        notify_organization_clients(
+            organization=task.project.organization,
+            category=NotificationCategory.PROJECT_UPDATE,
+            severity=NotificationSeverity.INFO,
+            title=f"New reply on '{task.title}'",
+            email_subject=f"[{task.project.name}] New comment on '{task.title}'",
             body=(
                 f"{user.full_name or user.email} replied on deliverable '{task.title}':\n\n"
-                f"{comment.body}\n\n"
-                f"View in Client Portal: {settings.DASHBOARD_PUBLIC_URL}/portal\n"
+                f"{comment.body}"
             ),
+            action_url="/portal",
+            cta_label="View in Client Portal",
+            cta_url=f"{settings.DASHBOARD_PUBLIC_URL}/portal",
         )
     return 201, _serialize_comment(comment)
 

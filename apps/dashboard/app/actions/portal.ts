@@ -42,6 +42,20 @@ export async function approveMilestoneAction(formData: FormData) {
   revalidatePath("/projects");
 }
 
+export async function markPortalNotificationReadAction(formData: FormData) {
+  const { accessToken } = await requireSession();
+  const notificationId = String(formData.get("notification_id") ?? "").trim();
+  if (!notificationId) return;
+  await createApiClient({ accessToken }).markNotificationRead(notificationId);
+  revalidatePath("/portal");
+}
+
+export async function markAllPortalNotificationsReadAction() {
+  const { accessToken } = await requireSession();
+  await createApiClient({ accessToken }).markAllNotificationsRead();
+  revalidatePath("/portal");
+}
+
 export async function submitPortalTestimonialAction(
   _prev: CommentActionState,
   formData: FormData,

@@ -2,14 +2,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import {
-  IconAlertTriangle,
   IconArrowRight,
   IconArticle,
-  IconBell,
-  IconBolt,
   IconBrandWhatsapp,
   IconBriefcase,
-  IconCheck,
   IconChevronRight,
   IconClock,
   IconExternalLink,
@@ -22,9 +18,8 @@ import {
 } from "@tabler/icons-react";
 import { createApiClient } from "@lerhem/api-client";
 import { OverviewSkeleton } from "@/components/AdminSkeletons";
+import NotificationsInbox from "@/components/NotificationsInbox";
 import { StatusBadge } from "@/components/StatusBadge";
-import SubmitButton from "@/components/SubmitButton";
-import { formatStatusLabel } from "@/lib/formatters";
 import { requireAdminSession } from "@/lib/session";
 import {
   markAllNotificationsReadAction,
@@ -388,157 +383,13 @@ async function OverviewData() {
 
         {/* Right Column: Notification Inbox + Quick Actions */}
         <div className="min-w-0 space-y-6 lg:col-span-5">
-          {/* Notification Inbox */}
-          <section
-            aria-labelledby="notifications-heading"
-            className="overflow-hidden rounded-2xl border border-border bg-card shadow-xs"
-          >
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-6 py-4">
-              <div className="flex items-center gap-2.5">
-                <IconBell
-                  size={18}
-                  stroke={1.75}
-                  className="text-secondary"
-                  aria-hidden="true"
-                />
-                <h2
-                  id="notifications-heading"
-                  className="font-heading text-lg font-bold text-foreground"
-                >
-                  Notifications
-                </h2>
-              </div>
-              <div className="flex items-center gap-2">
-                {overview.unread_notifications > 0 && (
-                  <form action={markAllNotificationsReadAction}>
-                    <SubmitButton
-                      variant="ghost"
-                      size="sm"
-                      pendingLabel="Clearing…"
-                      className="min-h-8 px-2.5 text-xs"
-                    >
-                      <IconCheck size={13} stroke={2} aria-hidden="true" />
-                      <span>Mark all read</span>
-                    </SubmitButton>
-                  </form>
-                )}
-                <StatusBadge
-                  tone={overview.unread_notifications > 0 ? "primary" : "neutral"}
-                  className="tabular-nums"
-                >
-                  {overview.unread_notifications} unread
-                </StatusBadge>
-              </div>
-            </div>
-
-            {notifications.length === 0 ? (
-              <div className="space-y-1 p-6 text-sm text-muted-foreground">
-                <p className="font-medium text-foreground">All caught up</p>
-                <p>
-                  Repo Watchdog alerts, client task comments, and new leads
-                  appear here.
-                </p>
-              </div>
-            ) : (
-              <ul className="divide-y divide-border">
-                {notifications.slice(0, 6).map((item) => {
-                  const isCritical = item.severity === "CRITICAL";
-                  return (
-                    <li
-                      key={item.id}
-                      className={`px-6 py-4 transition-colors ${
-                        item.is_read ? "opacity-70" : "bg-muted/15"
-                      }`}
-                    >
-                      <div className="flex items-start gap-3">
-                        <span
-                          className={`mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted ${
-                            isCritical ? "text-destructive" : "text-secondary"
-                          }`}
-                        >
-                          {isCritical ? (
-                            <IconAlertTriangle
-                              size={16}
-                              stroke={1.75}
-                              aria-hidden="true"
-                            />
-                          ) : (
-                            <IconBolt
-                              size={16}
-                              stroke={1.75}
-                              aria-hidden="true"
-                            />
-                          )}
-                        </span>
-
-                        <div className="min-w-0 flex-1 space-y-1.5">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <StatusBadge
-                              status={item.category}
-                              tone={isCritical ? "destructive" : "neutral"}
-                            >
-                              {formatStatusLabel(item.category)}
-                            </StatusBadge>
-                            {item.channels_delivered.length > 0 && (
-                              <span className="text-xs text-muted-foreground">
-                                via {item.channels_delivered.join(", ")}
-                              </span>
-                            )}
-                          </div>
-                          <h3 className="text-sm font-semibold text-foreground break-words">
-                            {item.action_url ? (
-                              <Link
-                                href={item.action_url}
-                                className="inline-flex items-center gap-1 hover:text-secondary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-                              >
-                                <span>{item.title}</span>
-                                <IconArrowRight
-                                  size={13}
-                                  stroke={1.75}
-                                  aria-hidden="true"
-                                />
-                              </Link>
-                            ) : (
-                              item.title
-                            )}
-                          </h3>
-                          <p className="text-xs text-muted-foreground break-words">
-                            {item.body}
-                          </p>
-                          {!item.is_read && (
-                            <form
-                              action={markNotificationReadAction}
-                              className="pt-1"
-                            >
-                              <input
-                                type="hidden"
-                                name="notification_id"
-                                value={item.id}
-                              />
-                              <SubmitButton
-                                variant="ghost"
-                                size="sm"
-                                pendingLabel="Marking…"
-                                aria-label={`Mark "${item.title}" as read`}
-                                className="min-h-9 px-2.5 text-xs"
-                              >
-                                <IconCheck
-                                  size={14}
-                                  stroke={2}
-                                  aria-hidden="true"
-                                />
-                                <span>Mark read</span>
-                              </SubmitButton>
-                            </form>
-                          )}
-                        </div>
-                      </div>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-          </section>
+          <NotificationsInbox
+            notifications={notifications}
+            unreadCount={overview.unread_notifications}
+            markReadAction={markNotificationReadAction}
+            markAllReadAction={markAllNotificationsReadAction}
+            emptyBody="Repo Watchdog alerts, client task comments, and new leads appear here."
+          />
 
           {/* Quick Operator Actions */}
           <section

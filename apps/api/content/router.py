@@ -70,6 +70,106 @@ EXT_CONTENT_TYPES = {
 MEDIA_OBJECT_PATH_RE = re.compile(
     r"^content/banners/[a-f0-9]+\.(png|jpg|webp|gif)$"
 )
+CANONICAL_MEDIA_URL_RE = re.compile(
+    r"(/api/v1/content/media/content/banners/[a-f0-9]+\.(?:png|jpg|webp|gif))(?:\?.*)?$"
+)
+
+
+def _canonicalize_media_url(raw_url: str) -> str:
+    cleaned = raw_url.strip()
+    if not cleaned:
+        return ""
+    match = CANONICAL_MEDIA_URL_RE.search(cleaned)
+    if match:
+        return match.group(1)
+    return cleaned
+
+
+def _resolve_media_url(request, stored_url: str) -> str:
+    cleaned = stored_url.strip()
+    if not cleaned.startswith("/api/v1/content/media/"):
+        return cleaned
+    r2_enabled = bool(getattr(settings, "R2_ENABLED", False))
+    r2_custom_domain = getattr(settings, "R2_PUBLIC_CUSTOM_DOMAIN", "")
+    if r2_enabled and r2_custom_domain:
+        object_path = cleaned.removeprefix("/api/v1/content/media/")
+        return f"https://{r2_custom_domain}/{object_path}"
+    return request.build_absolute_uri(cleaned)
+
+
+def _serialize_case_study_public(request, cs: CaseStudy) -> CaseStudyPublicOut:
+    return CaseStudyPublicOut(
+        id=cs.id,
+        slug=cs.slug,
+        title=cs.title,
+        category=cs.category,
+        summary=cs.summary,
+        body_markdown=cs.body_markdown,
+        cover_image_url=_resolve_media_url(request, cs.cover_image_url),
+        cover_image_alt=cs.cover_image_alt,
+        live_url=cs.live_url,
+        repo_url=cs.repo_url,
+        tech_stack=cs.tech_stack,
+        featured_order=cs.featured_order,
+        published_at=cs.published_at,
+    )
+
+
+def _serialize_case_study_admin(request, cs: CaseStudy) -> CaseStudyAdminOut:
+    return CaseStudyAdminOut(
+        id=cs.id,
+        slug=cs.slug,
+        title=cs.title,
+        category=cs.category,
+        summary=cs.summary,
+        body_markdown=cs.body_markdown,
+        cover_image_url=_resolve_media_url(request, cs.cover_image_url),
+        cover_image_alt=cs.cover_image_alt,
+        live_url=cs.live_url,
+        repo_url=cs.repo_url,
+        tech_stack=cs.tech_stack,
+        featured_order=cs.featured_order,
+        published_at=cs.published_at,
+        status=cs.status,
+        linked_project_id=cs.linked_project_id,
+        created_at=cs.created_at,
+        updated_at=cs.updated_at,
+    )
+
+
+def _serialize_journal_public(
+    request, entry: JournalEntry
+) -> JournalEntryPublicOut:
+    return JournalEntryPublicOut(
+        id=entry.id,
+        slug=entry.slug,
+        title=entry.title,
+        excerpt=entry.excerpt,
+        body_markdown=entry.body_markdown,
+        cover_image_url=_resolve_media_url(request, entry.cover_image_url),
+        cover_image_alt=entry.cover_image_alt,
+        reading_time_minutes=entry.reading_time_minutes,
+        tags=entry.tags,
+        published_at=entry.published_at,
+    )
+
+
+def _serialize_journal_admin(request, entry: JournalEntry) -> JournalEntryAdminOut:
+    return JournalEntryAdminOut(
+        id=entry.id,
+        slug=entry.slug,
+        title=entry.title,
+        excerpt=entry.excerpt,
+        body_markdown=entry.body_markdown,
+        cover_image_url=_resolve_media_url(request, entry.cover_image_url),
+        cover_image_alt=entry.cover_image_alt,
+        reading_time_minutes=entry.reading_time_minutes,
+        tags=entry.tags,
+        published_at=entry.published_at,
+        status=entry.status,
+        created_at=entry.created_at,
+        updated_at=entry.updated_at,
+    )
 
 
 def _estimate_reading_minutes(markdown_text: str) -> int:
@@ -241,7 +341,10 @@ def admin_update_site_settings(request, payload: SiteSettingsUpdateIn):
     operation_id="listPublishedCaseStudies",
 )
 def list_published_case_studies(request):
-    return list(CaseStudy.objects.filter(status=ContentStatus.PUBLISHED))
+    return [
+        _serialize_case_study_public(request, cs)
+        for cs in CaseStudy.objects.filter(status=ContentStatus.PUBLISHED)
+    ]
 
 
 @public_content_router.get(
@@ -250,11 +353,12 @@ def list_published_case_studies(request):
     operation_id="getPublishedCaseStudy",
 )
 def get_published_case_study(request, slug: str):
-    return get_object_or_404(
+    cs = get_object_or_404(
         CaseStudy,
         slug=slug,
         status=ContentStatus.PUBLISHED,
     )
+    return _serialize_case_study_public(request, cs)
 
 
 @public_content_router.get(
@@ -263,7 +367,10 @@ def get_published_case_study(request, slug: str):
     operation_id="listPublishedJournalEntries",
 )
 def list_published_journal_entries(request):
-    return list(JournalEntry.objects.filter(status=ContentStatus.PUBLISHED))
+    return [
+        _serialize_journal_public(request, entry)
+        for entry in JournalEntry.objects.filter(status=ContentStatus.PUBLISHED)
+    ]
 
 
 @public_content_router.get(
@@ -272,11 +379,12 @@ def list_published_journal_entries(request):
     operation_id="getPublishedJournalEntry",
 )
 def get_published_journal_entry(request, slug: str):
-    return get_object_or_404(
+    entry = get_object_or_404(
         JournalEntry,
         slug=slug,
         status=ContentStatus.PUBLISHED,
     )
+    return _serialize_journal_public(request, entry)
 
 
 @admin_content_router.get(
@@ -285,7 +393,7 @@ def get_published_journal_entry(request, slug: str):
     operation_id="adminListCaseStudies",
 )
 def admin_list_case_studies(request):
-    return list(CaseStudy.objects.all())
+    return [_serialize_case_study_admin(request, cs) for cs in CaseStudy.objects.all()]
 
 
 @admin_content_router.post(
@@ -313,7 +421,7 @@ def admin_create_case_study(request, payload: CaseStudyWriteIn):
         category=payload.category.strip(),
         summary=payload.summary.strip(),
         body_markdown=payload.body_markdown,
-        cover_image_url=payload.cover_image_url.strip(),
+        cover_image_url=_canonicalize_media_url(payload.cover_image_url),
         cover_image_alt=payload.cover_image_alt.strip(),
         live_url=payload.live_url.strip(),
         repo_url=payload.repo_url.strip(),
@@ -324,7 +432,7 @@ def admin_create_case_study(request, payload: CaseStudyWriteIn):
         linked_project=linked_project,
     )
     trigger_web_revalidation(["case-studies", f"case-study:{case_study.slug}"])
-    return 201, case_study
+    return 201, _serialize_case_study_admin(request, case_study)
 
 
 @admin_content_router.post(
@@ -406,7 +514,7 @@ def admin_import_case_study_from_github(
     )
     if payload.status == ContentStatus.PUBLISHED:
         trigger_web_revalidation(["case-studies", f"case-study:{case_study.slug}"])
-    return 201, case_study
+    return 201, _serialize_case_study_admin(request, case_study)
 
 
 @admin_content_router.patch(
@@ -429,7 +537,11 @@ def admin_update_case_study(request, case_study_id: UUID, payload: CaseStudyPatc
         "repo_url",
     ):
         if str_field in updates and isinstance(updates[str_field], str):
-            updates[str_field] = updates[str_field].strip()
+            updates[str_field] = (
+                _canonicalize_media_url(updates[str_field])
+                if str_field == "cover_image_url"
+                else updates[str_field].strip()
+            )
 
     if "slug" in updates:
         updates["slug"] = _resolve_unique_slug(
@@ -457,7 +569,7 @@ def admin_update_case_study(request, case_study_id: UUID, payload: CaseStudyPatc
         )
     )
     trigger_web_revalidation(tags)
-    return case_study
+    return _serialize_case_study_admin(request, case_study)
 
 
 @admin_content_router.delete(
@@ -506,7 +618,7 @@ def admin_sync_case_study_github_readme(request, case_study_id: UUID):
         case_study.tech_stack = list(dict.fromkeys(stack))[:8]
     case_study.save()
     trigger_web_revalidation(["case-studies", f"case-study:{case_study.slug}"])
-    return case_study
+    return _serialize_case_study_admin(request, case_study)
 
 
 @admin_content_router.post(
@@ -561,7 +673,7 @@ def admin_draft_case_study_from_project(request, project_id: UUID):
         published_at=None,
         linked_project=project,
     )
-    return 201, case_study
+    return 201, _serialize_case_study_admin(request, case_study)
 
 
 @admin_content_router.get(
@@ -570,7 +682,10 @@ def admin_draft_case_study_from_project(request, project_id: UUID):
     operation_id="adminListJournalEntries",
 )
 def admin_list_journal_entries(request):
-    return list(JournalEntry.objects.all())
+    return [
+        _serialize_journal_admin(request, entry)
+        for entry in JournalEntry.objects.all()
+    ]
 
 
 @admin_content_router.post(
@@ -592,7 +707,7 @@ def admin_create_journal_entry(request, payload: JournalEntryWriteIn):
         title=payload.title.strip(),
         excerpt=payload.excerpt.strip(),
         body_markdown=payload.body_markdown,
-        cover_image_url=payload.cover_image_url.strip(),
+        cover_image_url=_canonicalize_media_url(payload.cover_image_url),
         cover_image_alt=payload.cover_image_alt.strip(),
         reading_time_minutes=payload.reading_time_minutes
         or _estimate_reading_minutes(payload.body_markdown),
@@ -601,7 +716,7 @@ def admin_create_journal_entry(request, payload: JournalEntryWriteIn):
         published_at=timezone.now() if payload.status == ContentStatus.PUBLISHED else None,
     )
     trigger_web_revalidation(["journal", f"journal:{entry.slug}"])
-    return 201, entry
+    return 201, _serialize_journal_admin(request, entry)
 
 
 @admin_content_router.patch(
@@ -615,7 +730,11 @@ def admin_update_journal_entry(request, entry_id: UUID, payload: JournalEntryPat
     updates = payload.dict(exclude_unset=True)
     for str_field in ("slug", "title", "excerpt", "cover_image_url", "cover_image_alt"):
         if str_field in updates and isinstance(updates[str_field], str):
-            updates[str_field] = updates[str_field].strip()
+            updates[str_field] = (
+                _canonicalize_media_url(updates[str_field])
+                if str_field == "cover_image_url"
+                else updates[str_field].strip()
+            )
 
     if "slug" in updates:
         updates["slug"] = _resolve_unique_slug(
@@ -640,7 +759,7 @@ def admin_update_journal_entry(request, entry_id: UUID, payload: JournalEntryPat
         dict.fromkeys(["journal", f"journal:{old_slug}", f"journal:{entry.slug}"])
     )
     trigger_web_revalidation(tags)
-    return entry
+    return _serialize_journal_admin(request, entry)
 
 
 @admin_content_router.delete(

@@ -1,11 +1,13 @@
 import type { Metadata } from "next";
 import Image from "next/image";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { Badge } from "@lerhem/ui";
 import MarkdownArticle from "@/components/shared/MarkdownArticle";
 import PageBreadcrumbs from "@/components/shared/PageBreadcrumbs";
 import { getPublishedCaseStudy } from "@/lib/content";
+import { serializeJsonLd } from "@/lib/jsonld";
 
 export async function generateMetadata({
   params,
@@ -33,13 +35,13 @@ export async function generateMetadata({
       title: project.title,
       description: project.summary,
       type: "article",
-      images,
+      ...(images ? { images } : {}),
     },
     twitter: {
-      card: images ? "summary_large_image" : "summary",
+      card: "summary_large_image",
       title: project.title,
       description: project.summary,
-      images: images?.map((i) => i.url),
+      ...(images ? { images: images.map((i) => i.url) } : {}),
     },
   };
 }
@@ -54,8 +56,29 @@ async function CaseStudyDetails({
 
   if (!project) notFound();
 
+  const siteUrl = (
+    process.env.NEXT_PUBLIC_SITE_URL || "https://lerhem.dev"
+  ).replace(/\/$/, "");
+  const jsonLd = serializeJsonLd({
+    "@context": "https://schema.org",
+    "@type": "CreativeWork",
+    name: project.title,
+    description: project.summary,
+    url: `${siteUrl}/projects/${project.slug}`,
+    author: { "@type": "Person", name: "Rhema Joseph" },
+    ...(project.published_at ? { datePublished: project.published_at } : {}),
+    ...(project.cover_image_url ? { image: project.cover_image_url } : {}),
+    ...(project.tech_stack.length > 0
+      ? { keywords: project.tech_stack.join(", ") }
+      : {}),
+  });
+
   return (
     <>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: jsonLd }}
+      />
       <PageBreadcrumbs
         items={[
           { label: "Home", href: "/" },
@@ -121,6 +144,32 @@ async function CaseStudyDetails({
       <section className="mx-auto mt-12 max-w-5xl">
         <MarkdownArticle markdown={project.body_markdown} />
       </section>
+
+      <aside className="mx-auto mt-16 flex max-w-5xl flex-col gap-5 rounded-3xl border border-border bg-card p-6 sm:flex-row sm:items-center sm:justify-between sm:p-8">
+        <div className="space-y-1">
+          <h2 className="font-heading text-2xl font-bold text-foreground">
+            Have a similar system in mind?
+          </h2>
+          <p className="text-sm text-muted-foreground">
+            Share your scope or architecture goals and let&apos;s map out a
+            production build.
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-3">
+          <Link
+            href="/contact"
+            className="rounded-xl bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          >
+            Get in touch
+          </Link>
+          <Link
+            href="/projects"
+            className="rounded-xl border border-border bg-background px-5 py-2.5 text-sm font-medium text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          >
+            All Projects
+          </Link>
+        </div>
+      </aside>
     </>
   );
 }

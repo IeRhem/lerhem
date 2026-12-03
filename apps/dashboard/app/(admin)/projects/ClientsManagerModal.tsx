@@ -9,6 +9,7 @@ import {
   IconClock,
   IconMail,
   IconPencil,
+  IconRefresh,
   IconTrash,
   IconUsers,
 } from "@tabler/icons-react";
@@ -17,6 +18,7 @@ import { Button, Input, ModalDialog, Textarea } from "@lerhem/ui";
 import {
   deleteClientOrgAction,
   listInvitesPageAction,
+  resendClientInviteAction,
   revokeClientInviteAction,
   updateClientOrgAction,
   type ActionResult,
@@ -211,12 +213,16 @@ export default function ClientsManagerModal({
 }) {
   const [editingOrgId, setEditingOrgId] = useState<string | null>(null);
   const [modalBanner, setModalBanner] = useState("");
+  const [resentInviteUrl, setResentInviteUrl] = useState("");
   const [tab, setTab] = useState<"orgs" | "invites">("orgs");
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [overrideInvitesPage, setOverrideInvitesPage] =
     useState<InviteListOut | null>(null);
   const [invitesError, setInvitesError] = useState("");
   const [pagePending, startPageTransition] = useTransition();
+  const [resendingInviteId, setResendingInviteId] = useState<string | null>(
+    null,
+  );
 
   useEffect(() => {
     if (!open) return;
@@ -263,6 +269,32 @@ export default function ClientsManagerModal({
     }
   }
 
+  function handleResendInvite(inviteId: string) {
+    setInvitesError("");
+    setModalBanner("");
+    setResentInviteUrl("");
+    setResendingInviteId(inviteId);
+    startPageTransition(async () => {
+      const res = await resendClientInviteAction(inviteId);
+      setResendingInviteId(null);
+      if (res.ok) {
+        setModalBanner(res.message ?? "Fresh invitation issued.");
+        if (res.inviteUrl) {
+          setResentInviteUrl(res.inviteUrl);
+        }
+        const refreshed = await listInvitesPageAction(
+          activeInvitesPage.offset,
+          activeInvitesPage.limit,
+        );
+        if (refreshed.ok && refreshed.data) {
+          setOverrideInvitesPage(refreshed.data);
+        }
+      } else {
+        setInvitesError(res.message ?? "Failed to resend invitation.");
+      }
+    });
+  }
+
   const rangeStart =
     activeInvitesPage.total === 0 ? 0 : activeInvitesPage.offset + 1;
   const rangeEnd = Math.min(
@@ -279,6 +311,7 @@ export default function ClientsManagerModal({
       onClose={() => {
         setEditingOrgId(null);
         setModalBanner("");
+        setResentInviteUrl("");
         setOverrideInvitesPage(null);
         setInvitesError("");
         onClose();
@@ -330,13 +363,18 @@ export default function ClientsManagerModal({
         </div>
 
         {modalBanner && (
-          <p
+          <div
             role="status"
             aria-live="polite"
-            className="rounded-xl bg-primary/20 p-3 text-xs font-medium text-foreground"
+            className="space-y-1.5 rounded-xl bg-primary/20 p-3 text-xs font-medium text-foreground"
           >
-            {modalBanner}
-          </p>
+            <p>{modalBanner}</p>
+            {resentInviteUrl && (
+              <p className="font-mono text-[11px] break-all text-foreground/90 select-all">
+                {resentInviteUrl}
+              </p>
+            )}
+          </div>
         )}
 
         {tab === "orgs" ? (
@@ -468,27 +506,49 @@ export default function ClientsManagerModal({
                         </div>
 
                         {!accepted && (
-                          <form action={handleRevokeInvite}>
-                            <input
-                              type="hidden"
-                              name="invite_id"
-                              value={inv.id}
-                            />
-                            <SubmitButton
-                              variant="ghost"
+                          <div className="flex items-center gap-1.5">
+                            <Button
+                              type="button"
+                              variant="outline"
                               size="sm"
-                              pendingLabel="Revoking…"
-                              className="text-destructive hover:bg-destructive/10 hover:text-destructive"
-                              aria-label={`Revoke invitation for ${inv.email}`}
+                              disabled={pagePending || resendingInviteId === inv.id}
+                              onClick={() => handleResendInvite(inv.id)}
+                              aria-label={`Resend invitation for ${inv.email}`}
                             >
-                              <IconTrash
+                              <IconRefresh
                                 size={14}
                                 stroke={1.75}
                                 aria-hidden="true"
                               />
-                              <span>Revoke</span>
-                            </SubmitButton>
-                          </form>
+                              <span>
+                                {resendingInviteId === inv.id
+                                  ? "Sending…"
+                                  : "Resend"}
+                              </span>
+                            </Button>
+
+                            <form action={handleRevokeInvite}>
+                              <input
+                                type="hidden"
+                                name="invite_id"
+                                value={inv.id}
+                              />
+                              <SubmitButton
+                                variant="ghost"
+                                size="sm"
+                                pendingLabel="Revoking…"
+                                className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+                                aria-label={`Revoke invitation for ${inv.email}`}
+                              >
+                                <IconTrash
+                                  size={14}
+                                  stroke={1.75}
+                                  aria-hidden="true"
+                                />
+                                <span>Revoke</span>
+                              </SubmitButton>
+                            </form>
+                          </div>
                         )}
                       </li>
                     );
