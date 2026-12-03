@@ -7,7 +7,7 @@ import {
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
-import { BrandLogo, BrandMark } from "@lerhem/ui";
+import { BrandLogo, BrandMark, ThemeToggle } from "@lerhem/ui";
 import CTAButton from "@/components/shared/CTAButton";
 
 const navLinks = [
@@ -105,6 +105,10 @@ export default function Navbar() {
               );
             })}
           </nav>
+          <ThemeToggle
+            variant="compact"
+            className="size-11 rounded-xl border-border/60 bg-background/85 backdrop-blur-md"
+          />
           <CTAButton />
         </div>
       </header>
@@ -198,6 +202,12 @@ export default function Navbar() {
                     </Link>
                   );
                 })}
+                <div className="mt-1 border-t border-secondary-foreground/15 pt-1">
+                  <ThemeToggle
+                    variant="compact-label"
+                    className="rounded-xl px-5 py-3 text-sm text-secondary-foreground hover:bg-background/10"
+                  />
+                </div>
               </nav>
             </div>
           </div>

@@ -18,7 +18,7 @@ import {
   IconWorld,
 } from "@tabler/icons-react";
 import { createApiClient } from "@lerhem/api-client";
-import { BrandMark, Button, Card } from "@lerhem/ui";
+import { BrandMark, Button, Card, ThemeToggle } from "@lerhem/ui";
 import { logoutAction } from "@/app/actions/auth";
 import {
   approveMilestoneAction,
@@ -123,6 +123,7 @@ async function ClientPortalContent() {
               <span>Admin OS</span>
             </Link>
           )}
+          <ThemeToggle variant="compact" />
           <PortalSecurityModal user={user} sessions={sessions} />
           <form action={logoutAction}>
             <Button type="submit" variant="ghost" size="sm">

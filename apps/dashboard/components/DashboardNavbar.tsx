@@ -16,7 +16,7 @@ import {
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
-import { BrandLogo } from "@lerhem/ui";
+import { BrandLogo, ThemeToggle } from "@lerhem/ui";
 import { logoutAction } from "@/app/actions/auth";
 
 const navItems = [
@@ -392,6 +392,8 @@ export default function DashboardNavbar({
                       aria-hidden="true"
                     />
                   </Link>
+
+                  <ThemeToggle variant="compact-label" />
 
                   <div className="my-1 border-t border-border" />
 

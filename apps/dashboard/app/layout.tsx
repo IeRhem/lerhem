@@ -6,6 +6,7 @@ import {
   Poppins,
   Raleway,
 } from "next/font/google";
+import { THEME_INIT_SCRIPT } from "@lerhem/ui";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -51,8 +52,13 @@ export default function RootLayout({
   return (
     <html
       lang="en"
+      suppressHydrationWarning
       className={`${geistSans.variable} ${geistMono.variable} ${bitcountGridDouble.variable} ${raleway.variable} ${poppins.variable} h-full antialiased`}
     >
+      <head>
+        <meta name="color-scheme" content="light dark" />
+        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+      </head>
       <body className="min-h-full bg-background text-foreground">{children}</body>
     </html>
   );

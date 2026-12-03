@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono, Bitcount_Grid_Double, Raleway, Poppins } from "next/font/google";
 import { Suspense } from "react";
+import { THEME_INIT_SCRIPT } from "@lerhem/ui";
 import "./globals.css";
 import Navbar from "@/components/web/Navbar";
 
@@ -71,8 +72,13 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="en"
+      suppressHydrationWarning
       className={`${geistSans.variable} ${geistMono.variable} ${bitcountGridDouble.variable} ${raleway.variable} ${poppins.variable} h-full antialiased`}
     >
+      <head>
+        <meta name="color-scheme" content="light dark" />
+        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+      </head>
       <body className="min-h-full flex flex-col">
         <Suspense fallback={null}>
           <Navbar />

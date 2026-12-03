@@ -3,7 +3,7 @@
 import { useActionState, useState } from "react";
 import { IconCheck, IconLock, IconUserCog } from "@tabler/icons-react";
 import type { SessionOut, UserOut } from "@lerhem/api-client";
-import { Button, Card, Input } from "@lerhem/ui";
+import { Button, Card, Input, ThemeToggle } from "@lerhem/ui";
 import {
   changePasswordAction,
   updateAccountProfileAction,
@@ -205,6 +205,19 @@ export default function AccountSettingsClient({
           </form>
         </Card>
       </div>
+
+      <Card className="flex flex-col justify-between gap-4 p-6 sm:flex-row sm:items-center">
+        <div>
+          <h2 className="font-heading text-lg font-bold text-foreground">
+            Appearance
+          </h2>
+          <p className="mt-0.5 text-sm text-muted-foreground">
+            Match your system theme automatically or choose a fixed light or dark
+            mode across the workspace.
+          </p>
+        </div>
+        <ThemeToggle variant="segmented" />
+      </Card>
 
       <ActiveSessionsPanel sessions={sessions} />
     </div>
