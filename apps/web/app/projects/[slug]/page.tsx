@@ -35,13 +35,13 @@ export async function generateMetadata({
       title: project.title,
       description: project.summary,
       type: "article",
-      images,
+      ...(images ? { images } : {}),
     },
     twitter: {
-      card: images ? "summary_large_image" : "summary",
+      card: "summary_large_image",
       title: project.title,
       description: project.summary,
-      images: images?.map((i) => i.url),
+      ...(images ? { images: images.map((i) => i.url) } : {}),
     },
   };
 }

@@ -16,7 +16,12 @@ export default function CTAButton({
   onClick,
 }: CTAButtonProps) {
   return (
-    <Link href="/contact" className={className} onClick={onClick}>
+    <Link
+      href="/contact"
+      className={className}
+      onClick={onClick}
+      data-analytics-event="cta_get_in_touch"
+    >
       {children}
       <div className={iconClassName}>
         <IconChevronRight stroke={2} />

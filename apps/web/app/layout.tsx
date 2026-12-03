@@ -3,6 +3,7 @@ import { Geist, Geist_Mono, Bitcount_Grid_Double, Raleway, Poppins } from "next/
 import { Suspense } from "react";
 import { THEME_INIT_SCRIPT } from "@lerhem/ui";
 import "./globals.css";
+import AnalyticsTracker from "@/components/shared/AnalyticsTracker";
 import Navbar from "@/components/web/Navbar";
 
 const geistSans = Geist({
@@ -82,6 +83,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="min-h-full flex flex-col">
         <Suspense fallback={null}>
           <Navbar />
+        </Suspense>
+        <Suspense fallback={null}>
+          <AnalyticsTracker />
         </Suspense>
         {children}
       </body>
