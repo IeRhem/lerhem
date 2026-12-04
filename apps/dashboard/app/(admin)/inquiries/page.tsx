@@ -12,9 +12,18 @@ export const metadata: Metadata = {
   title: "Project Inquiries | leRhem Portal",
 };
 
-async function InquiriesContent() {
-  const { accessToken } = await requireAdminSession();
+async function InquiriesContent({
+  searchParams,
+}: {
+  searchParams: Promise<{ selected?: string }>;
+}) {
+  const [{ accessToken }, resolved] = await Promise.all([
+    requireAdminSession(),
+    searchParams,
+  ]);
   const inquiries = await createApiClient({ accessToken }).listInquiries();
+  const initialSelectedId =
+    typeof resolved.selected === "string" ? resolved.selected.trim() : undefined;
 
   return (
     <div className="space-y-8">
@@ -50,16 +59,23 @@ async function InquiriesContent() {
           </div>
         </Card>
       ) : (
-        <InquiriesClient inquiries={inquiries} />
+        <InquiriesClient
+          inquiries={inquiries}
+          initialSelectedId={initialSelectedId}
+        />
       )}
     </div>
   );
 }
 
-export default function InquiriesPage() {
+export default function InquiriesPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ selected?: string }>;
+}) {
   return (
     <Suspense fallback={<TablePageSkeleton label="Loading inquiries" />}>
-      <InquiriesContent />
+      <InquiriesContent searchParams={searchParams} />
     </Suspense>
   );
 }
