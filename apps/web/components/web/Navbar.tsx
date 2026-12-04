@@ -105,10 +105,6 @@ export default function Navbar() {
               );
             })}
           </nav>
-          <ThemeToggle
-            variant="compact"
-            className="size-11 rounded-xl border-border/60 bg-background/85 backdrop-blur-md"
-          />
           <CTAButton />
         </div>
       </header>
