@@ -18,8 +18,15 @@ export default function ProposalRespondForm({
   defaultName: string;
 }) {
   const [decision, setDecision] = useState<"ACCEPTED" | "DECLINED">("ACCEPTED");
+  const [signerName, setSignerName] = useState(defaultName);
+  const [feedback, setFeedback] = useState("");
+  const [errorDismissed, setErrorDismissed] = useState(false);
+
   const [state, action, pending] = useActionState(
-    respondToProposalAction,
+    async (prev: BillingActionResult, formData: FormData) => {
+      setErrorDismissed(false);
+      return respondToProposalAction(prev, formData);
+    },
     initialState,
   );
 
@@ -34,12 +41,18 @@ export default function ProposalRespondForm({
     );
   }
 
+  const showError = Boolean(state.message) && !errorDismissed && !pending;
+
   return (
-    <form action={action} className="space-y-4">
+    <form
+      action={action}
+      onSubmit={() => setErrorDismissed(true)}
+      className="space-y-4"
+    >
       <input type="hidden" name="public_token" value={publicToken} />
       <input type="hidden" name="decision" value={decision} />
 
-      {state.message && (
+      {showError && (
         <div
           role="alert"
           className="rounded-xl border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive"
@@ -48,11 +61,20 @@ export default function ProposalRespondForm({
         </div>
       )}
 
-      <div className="flex flex-wrap gap-2">
+      <div
+        role="group"
+        aria-label="Proposal decision"
+        className="flex flex-wrap gap-2"
+      >
         <button
           type="button"
-          onClick={() => setDecision("ACCEPTED")}
-          className={`inline-flex min-h-10 items-center gap-1.5 rounded-xl border px-4 py-2 text-sm font-medium transition-colors ${
+          disabled={pending}
+          aria-pressed={decision === "ACCEPTED"}
+          onClick={() => {
+            setDecision("ACCEPTED");
+            setErrorDismissed(true);
+          }}
+          className={`inline-flex min-h-10 items-center gap-1.5 rounded-xl border px-4 py-2 text-sm font-medium transition-colors disabled:opacity-50 ${
             decision === "ACCEPTED"
               ? "border-foreground bg-foreground text-background"
               : "border-border bg-background text-muted-foreground hover:text-foreground"
@@ -63,15 +85,20 @@ export default function ProposalRespondForm({
         </button>
         <button
           type="button"
-          onClick={() => setDecision("DECLINED")}
-          className={`inline-flex min-h-10 items-center gap-1.5 rounded-xl border px-4 py-2 text-sm font-medium transition-colors ${
+          disabled={pending}
+          aria-pressed={decision === "DECLINED"}
+          onClick={() => {
+            setDecision("DECLINED");
+            setErrorDismissed(true);
+          }}
+          className={`inline-flex min-h-10 items-center gap-1.5 rounded-xl border px-4 py-2 text-sm font-medium transition-colors disabled:opacity-50 ${
             decision === "DECLINED"
               ? "border-destructive bg-destructive text-destructive-foreground"
               : "border-border bg-background text-muted-foreground hover:text-foreground"
           }`}
         >
           <IconX size={16} aria-hidden="true" />
-          <span>Request Changes / Decline</span>
+          <span>Decline Proposal</span>
         </button>
       </div>
 
@@ -79,7 +106,12 @@ export default function ProposalRespondForm({
         <Input
           name="signer_name"
           label="Full name (electronic signature)"
-          defaultValue={defaultName}
+          value={signerName}
+          disabled={pending}
+          onChange={(e) => {
+            setSignerName(e.currentTarget.value);
+            setErrorDismissed(true);
+          }}
           required
         />
       )}
@@ -89,8 +121,14 @@ export default function ProposalRespondForm({
         label={
           decision === "ACCEPTED"
             ? "Notes or kickoff preferences (optional)"
-            : "Feedback or requested changes"
+            : "Reason for declining or feedback (optional)"
         }
+        value={feedback}
+        disabled={pending}
+        onChange={(e) => {
+          setFeedback(e.currentTarget.value);
+          setErrorDismissed(true);
+        }}
         rows={3}
       />
 
@@ -99,7 +137,7 @@ export default function ProposalRespondForm({
           ? "Submitting…"
           : decision === "ACCEPTED"
             ? "Sign & Accept Proposal"
-            : "Submit Response"}
+            : "Decline Proposal"}
       </Button>
     </form>
   );

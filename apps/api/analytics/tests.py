@@ -50,7 +50,16 @@ class AnalyticsTestSuite(TestCase):
             content_type="application/json",
         )
         self.assertEqual(pv_res.status_code, 202)
-        self.assertEqual(PageViewEvent.objects.count(), 1)
+        # Malformed referrer must not fail pageview recording
+        bad_ref_res = self.http.post(
+            "/api/v1/analytics/pageview",
+            data=json.dumps(
+                {"path": "/work/gamma-app", "referrer": "https://[invalid-ipv6"}
+            ),
+            content_type="application/json",
+        )
+        self.assertEqual(bad_ref_res.status_code, 202)
+        self.assertEqual(PageViewEvent.objects.count(), 2)
 
         summary_res = self.http.get(
             "/api/v1/admin/analytics/summary?days=30", **self.admin_headers
@@ -60,5 +69,5 @@ class AnalyticsTestSuite(TestCase):
         self.assertEqual(body["revenue_by_currency"][0]["currency"], "USD")
         self.assertEqual(body["revenue_by_currency"][0]["collected"], 4000.0)
         self.assertEqual(body["delivery"]["done_tasks"], 1)
-        self.assertEqual(body["traffic"]["total_views"], 1)
+        self.assertEqual(body["traffic"]["total_views"], 2)
         self.assertEqual(body["traffic"]["top_referrers"][0]["label"], "github.com")

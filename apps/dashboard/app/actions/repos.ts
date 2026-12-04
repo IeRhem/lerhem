@@ -62,7 +62,9 @@ export async function scanAllTrackedReposAction(): Promise<RepoActionResult> {
     revalidatePath("/overview");
     return {
       ok: true,
-      message: `Scanned ${res.scanned_count} repos (${res.failed_count} failed, ${res.total_new_alerts} new alerts).`,
+      message: res.queued
+        ? "Background scan queued for all monitored repositories. Refresh shortly for updated results."
+        : `Scanned ${res.scanned_count} repos (${res.failed_count} failed, ${res.total_new_alerts} new alerts).`,
     };
   } catch (err) {
     return {

@@ -1,5 +1,5 @@
 from collections import defaultdict
-from datetime import timedelta
+from datetime import datetime, time, timedelta
 from decimal import Decimal
 import hashlib
 from urllib.parse import urlparse
@@ -124,7 +124,10 @@ def track_pageview(request, payload: PageViewIn):
     referrer_host = ""
     raw_ref = payload.referrer.strip()
     if raw_ref.startswith(("http://", "https://")):
-        host = (urlparse(raw_ref).hostname or "").lower()
+        try:
+            host = (urlparse(raw_ref).hostname or "").lower()
+        except ValueError:
+            host = ""
         if host and host not in {"lerhem.dev", "www.lerhem.dev", "localhost", "127.0.0.1"}:
             referrer_host = host[:160]
 
@@ -152,7 +155,11 @@ def track_pageview(request, payload: PageViewIn):
 def get_analytics_summary(request, days: int = 30):
     window_days = max(7, min(days, 90))
     today = timezone.localdate()
-    since = timezone.now() - timedelta(days=window_days)
+    start_date = today - timedelta(days=window_days - 1)
+    since = timezone.make_aware(
+        datetime.combine(start_date, time.min),
+        timezone.get_current_timezone(),
+    )
 
     # 1. Revenue by currency (Milestone + Standalone)
     rev_map: dict[str, dict[str, Decimal]] = defaultdict(

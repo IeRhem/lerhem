@@ -2,15 +2,20 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime, timezone as dt_timezone
+import ipaddress
 import json
 import logging
+import math
 import re
 import socket
 import ssl
 import time
 import tomllib
-from urllib.parse import urlparse
+from urllib.parse import urljoin, urlparse
 import httpx
+from django.conf import settings
+from django.db import transaction
+from django.db.models import F, Q
 from django.utils import timezone
 
 from config.github import (
@@ -60,10 +65,21 @@ SEVERITY_RANK = {
     AlertSeverity.CRITICAL: 4,
 }
 
-_SEMVER_RE = re.compile(r"(\d+)(?:\.(\d+))?(?:\.(\d+))?")
+_EXACT_SEMVER_RE = re.compile(
+    r"^(?:==\s*|v)?(\d+)(?:\.(\d+))?(?:\.(\d+))?(?:([-+a-zA-Z0-9.]+))?$"
+)
+_CORE_SEMVER_RE = re.compile(r"(\d+)(?:\.(\d+))?(?:\.(\d+))?")
 _PEP508_RE = re.compile(
     r"^\s*([A-Za-z0-9][A-Za-z0-9._-]*)(?:\[[^\]]*\])?\s*(?:([><=!~]+)\s*([^;,\s]+))?"
 )
+
+# CVSS v3.0 / v3.1 metric weights
+_CVSS3_AV = {"N": 0.85, "A": 0.62, "L": 0.55, "P": 0.20}
+_CVSS3_AC = {"L": 0.77, "H": 0.44}
+_CVSS3_PR_U = {"N": 0.85, "L": 0.62, "H": 0.27}
+_CVSS3_PR_C = {"N": 0.85, "L": 0.68, "H": 0.50}
+_CVSS3_UI = {"N": 0.85, "R": 0.62}
+_CVSS3_CIA = {"N": 0.0, "L": 0.22, "H": 0.56}
 
 
 @dataclass
@@ -73,31 +89,65 @@ class ParsedDependency:
     name: str
     current_version: str
     is_dev: bool
+    is_exact: bool = True
+
+
+@dataclass
+class ManifestFetchResult:
+    dependencies: list[ParsedDependency]
+    incomplete: bool = False
+
+
+def parse_version_spec(raw: str) -> tuple[str, bool]:
+    """Return (version_string, is_exact_pin). Preserves prerelease suffixes on exact pins."""
+    cleaned = (raw or "").strip()
+    if not cleaned:
+        return "", False
+    # Multiple constraints or range operators are not exact pins
+    if "," in cleaned or "||" in cleaned or " " in cleaned.strip("="):
+        first = cleaned.split(",")[0].strip()
+        is_exact = False
+    else:
+        first = cleaned
+        is_exact = not first.startswith(("^", "~", ">", "<", "!="))
+
+    if is_exact:
+        m = _EXACT_SEMVER_RE.match(first)
+        if m:
+            major = int(m.group(1))
+            minor = int(m.group(2) or 0)
+            patch = int(m.group(3) or 0)
+            suffix = (m.group(4) or "").strip()
+            return f"{major}.{minor}.{patch}{suffix}", True
+        return first[:80], False
+
+    return cleaned[:80], False
 
 
 def normalize_version_string(raw: str) -> str:
-    cleaned = (raw or "").strip()
-    if not cleaned:
-        return ""
-    cleaned = cleaned.split(",")[0].strip()
-    cleaned = re.sub(r"^[~^=<>!v\s]+", "", cleaned).strip()
-    match = _SEMVER_RE.match(cleaned)
+    """Extract core or exact version string (preserving prerelease if exact)."""
+    ver, is_exact = parse_version_spec(raw)
+    if is_exact and ver:
+        return ver
+    cleaned = re.sub(r"^[~^=<>!v\s]+", "", (raw or "").split(",")[0].strip()).strip()
+    match = _CORE_SEMVER_RE.match(cleaned)
     if not match:
         return ""
-    major = int(match.group(1))
-    minor = int(match.group(2) or 0)
-    patch = int(match.group(3) or 0)
-    return f"{major}.{minor}.{patch}"
+    return f"{int(match.group(1))}.{int(match.group(2) or 0)}.{int(match.group(3) or 0)}"
 
 
-def parse_semver_tuple(version: str) -> tuple[int, int, int] | None:
-    match = _SEMVER_RE.search(version or "")
-    if not match:
+def parse_semver_tuple(version: str) -> tuple[int, int, int, int] | None:
+    """Return (major, minor, patch, is_release) where prerelease < release."""
+    m = _CORE_SEMVER_RE.search(version or "")
+    if not m:
         return None
+    tail = (version or "")[m.end() :]
+    is_release = 0 if (tail.startswith("-") or re.match(r"^(?:a|b|rc|alpha|beta|dev)", tail, re.I)) else 1
     return (
-        int(match.group(1)),
-        int(match.group(2) or 0),
-        int(match.group(3) or 0),
+        int(m.group(1)),
+        int(m.group(2) or 0),
+        int(m.group(3) or 0),
+        is_release,
     )
 
 
@@ -116,12 +166,9 @@ def classify_update(current: str, latest: str) -> str:
 
 
 def parse_package_json(content: str, manifest_path: str) -> list[ParsedDependency]:
-    try:
-        data = json.loads(content)
-    except json.JSONDecodeError:
-        return []
+    data = json.loads(content)
     if not isinstance(data, dict):
-        return []
+        raise ValueError("package.json root must be a JSON object.")
 
     deps: list[ParsedDependency] = []
     for section, is_dev in (("dependencies", False), ("devDependencies", True)):
@@ -134,19 +181,21 @@ def parse_package_json(content: str, manifest_path: str) -> list[ParsedDependenc
             spec = raw_spec.strip()
             if spec.startswith(("workspace:", "file:", "link:", "git+", "http://", "https://")):
                 continue
+            ver, is_exact = parse_version_spec(spec)
             deps.append(
                 ParsedDependency(
                     ecosystem=PackageEcosystem.NPM,
                     manifest_path=manifest_path,
                     name=pkg_name.strip(),
-                    current_version=normalize_version_string(spec) or spec[:60],
+                    current_version=ver if is_exact else spec[:80],
                     is_dev=is_dev,
+                    is_exact=is_exact,
                 )
             )
     return deps
 
 
-def _parse_pep508_item(raw: str) -> tuple[str, str] | None:
+def _parse_pep508_item(raw: str) -> tuple[str, str, bool] | None:
     line = raw.split("#", 1)[0].strip()
     if not line or line.startswith(("-", "git+", "http://", "https://")):
         return None
@@ -154,15 +203,17 @@ def _parse_pep508_item(raw: str) -> tuple[str, str] | None:
     if not match:
         return None
     name = match.group(1).strip().lower()
+    op = (match.group(2) or "").strip()
     raw_ver = (match.group(3) or "").strip()
-    return name, normalize_version_string(raw_ver) or raw_ver[:60]
+    full_spec = f"{op}{raw_ver}" if raw_ver else ""
+    if op == "==" and raw_ver and "*" not in raw_ver:
+        ver, is_exact = parse_version_spec(f"=={raw_ver}")
+        return name, ver, is_exact
+    return name, full_spec[:80], False
 
 
 def parse_pyproject_toml(content: str, manifest_path: str) -> list[ParsedDependency]:
-    try:
-        data = tomllib.loads(content)
-    except Exception:
-        return []
+    data = tomllib.loads(content)
     deps: list[ParsedDependency] = []
     project_block = data.get("project") if isinstance(data.get("project"), dict) else {}
     for item in project_block.get("dependencies") or []:
@@ -176,6 +227,7 @@ def parse_pyproject_toml(content: str, manifest_path: str) -> list[ParsedDepende
                         name=parsed[0],
                         current_version=parsed[1],
                         is_dev=False,
+                        is_exact=parsed[2],
                     )
                 )
     opt_deps = project_block.get("optional-dependencies")
@@ -194,6 +246,7 @@ def parse_pyproject_toml(content: str, manifest_path: str) -> list[ParsedDepende
                                 name=parsed[0],
                                 current_version=parsed[1],
                                 is_dev=True,
+                                is_exact=parsed[2],
                             )
                         )
     return deps
@@ -212,6 +265,7 @@ def parse_requirements_txt(content: str, manifest_path: str) -> list[ParsedDepen
                     name=parsed[0],
                     current_version=parsed[1],
                     is_dev=is_dev,
+                    is_exact=parsed[2],
                 )
             )
     return deps
@@ -229,10 +283,26 @@ def _is_manifest_path(path: str) -> bool:
     return False
 
 
-def fetch_repo_manifests(full_name: str, default_branch: str) -> list[ParsedDependency]:
+def fetch_repo_manifests(full_name: str, default_branch: str) -> ManifestFetchResult:
     branch = (default_branch or "main").strip()
+
+    # Resolve branch to a single consistent commit SHA before discovery & reads
+    ref_sha = branch
+    try:
+        commit_resp = httpx.get(
+            f"{GITHUB_API_BASE}/repos/{full_name}/commits/{branch}",
+            headers=_github_headers(),
+            timeout=10.0,
+        )
+        if commit_resp.status_code == 200:
+            sha = str(commit_resp.json().get("sha") or "").strip()
+            if sha:
+                ref_sha = sha
+    except httpx.HTTPError:
+        pass
+
     tree_resp = httpx.get(
-        f"{GITHUB_API_BASE}/repos/{full_name}/git/trees/{branch}",
+        f"{GITHUB_API_BASE}/repos/{full_name}/git/trees/{ref_sha}",
         params={"recursive": "1"},
         headers=_github_headers(),
         timeout=12.0,
@@ -240,37 +310,115 @@ def fetch_repo_manifests(full_name: str, default_branch: str) -> list[ParsedDepe
     _raise_for_github_status(tree_resp, f"repository tree for {full_name}")
     tree_payload = tree_resp.json()
     entries = tree_payload.get("tree") if isinstance(tree_payload, dict) else []
-    manifest_paths = [
+    incomplete = bool(tree_payload.get("truncated")) if isinstance(tree_payload, dict) else False
+
+    all_manifest_paths = sorted(
         item["path"]
         for item in entries
         if isinstance(item, dict)
         and item.get("type") == "blob"
         and isinstance(item.get("path"), str)
         and _is_manifest_path(item["path"])
-    ][:25]
+    )
+    if len(all_manifest_paths) > 40:
+        incomplete = True
+    manifest_paths = all_manifest_paths[:40]
 
     all_deps: list[ParsedDependency] = []
     for mpath in manifest_paths:
-        raw_resp = httpx.get(
-            f"{GITHUB_API_BASE}/repos/{full_name}/contents/{mpath}",
-            params={"ref": branch},
-            headers=_github_headers(accept="application/vnd.github.raw+json"),
-            timeout=10.0,
-        )
+        try:
+            raw_resp = httpx.get(
+                f"{GITHUB_API_BASE}/repos/{full_name}/contents/{mpath}",
+                params={"ref": ref_sha},
+                headers=_github_headers(accept="application/vnd.github.raw+json"),
+                timeout=10.0,
+            )
+        except httpx.HTTPError:
+            incomplete = True
+            continue
         if raw_resp.status_code != 200:
+            incomplete = True
             continue
         text = raw_resp.text
         lower_name = mpath.rsplit("/", 1)[-1].lower()
-        if lower_name == "package.json":
-            all_deps.extend(parse_package_json(text, mpath))
-        elif lower_name == "pyproject.toml":
-            all_deps.extend(parse_pyproject_toml(text, mpath))
-        else:
-            all_deps.extend(parse_requirements_txt(text, mpath))
-    return all_deps
+        try:
+            if lower_name == "package.json":
+                all_deps.extend(parse_package_json(text, mpath))
+            elif lower_name == "pyproject.toml":
+                all_deps.extend(parse_pyproject_toml(text, mpath))
+            else:
+                all_deps.extend(parse_requirements_txt(text, mpath))
+        except Exception as exc:
+            logger.warning("Failed to parse manifest %s in %s: %s", mpath, full_name, exc)
+            incomplete = True
+
+    return ManifestFetchResult(dependencies=all_deps, incomplete=incomplete)
+
+
+def _compute_cvss3_base_score(vector: str) -> float | None:
+    if not vector.startswith(("CVSS:3.0/", "CVSS:3.1/")):
+        return None
+    metrics: dict[str, str] = {}
+    for part in vector.split("/")[1:]:
+        if ":" in part:
+            k, v = part.split(":", 1)
+            metrics[k] = v
+    try:
+        av = _CVSS3_AV[metrics["AV"]]
+        ac = _CVSS3_AC[metrics["AC"]]
+        scope = metrics["S"]
+        pr = (_CVSS3_PR_C if scope == "C" else _CVSS3_PR_U)[metrics["PR"]]
+        ui = _CVSS3_UI[metrics["UI"]]
+        c = _CVSS3_CIA[metrics["C"]]
+        i = _CVSS3_CIA[metrics["I"]]
+        a = _CVSS3_CIA[metrics["A"]]
+    except KeyError:
+        return None
+
+    iss = 1.0 - ((1.0 - c) * (1.0 - i) * (1.0 - a))
+    if scope == "U":
+        impact = 6.42 * iss
+    else:
+        impact = 7.52 * (iss - 0.029) - 3.25 * ((iss - 0.02) ** 15)
+    if impact <= 0:
+        return 0.0
+    exploitability = 8.22 * av * ac * pr * ui
+    raw = (
+        min(impact + exploitability, 10.0)
+        if scope == "U"
+        else min(1.08 * (impact + exploitability), 10.0)
+    )
+    return math.ceil(raw * 10.0) / 10.0
+
+
+def _score_to_severity(score: float) -> str:
+    if score >= 9.0:
+        return AlertSeverity.CRITICAL
+    if score >= 7.0:
+        return AlertSeverity.HIGH
+    if score >= 4.0:
+        return AlertSeverity.MODERATE
+    return AlertSeverity.LOW
 
 
 def _extract_osv_severity(vuln: dict) -> str:
+    best_score: float | None = None
+    for sev_item in vuln.get("severity") or []:
+        if not isinstance(sev_item, dict):
+            continue
+        score_str = str(sev_item.get("score") or "").strip()
+        if not score_str:
+            continue
+        parsed_score: float | None = None
+        try:
+            parsed_score = float(score_str)
+        except ValueError:
+            parsed_score = _compute_cvss3_base_score(score_str)
+        if parsed_score is not None and (best_score is None or parsed_score > best_score):
+            best_score = parsed_score
+    if best_score is not None:
+        return _score_to_severity(best_score)
+
     db_specific = vuln.get("database_specific")
     if isinstance(db_specific, dict):
         sev = str(db_specific.get("severity") or "").upper()
@@ -278,28 +426,25 @@ def _extract_osv_severity(vuln: dict) -> str:
             return sev
         if sev == "MEDIUM":
             return AlertSeverity.MODERATE
-    for sev_item in vuln.get("severity") or []:
-        if not isinstance(sev_item, dict):
-            continue
-        score_str = str(sev_item.get("score") or "")
-        try:
-            score = float(score_str)
-            if score >= 9.0:
-                return AlertSeverity.CRITICAL
-            if score >= 7.0:
-                return AlertSeverity.HIGH
-            if score >= 4.0:
-                return AlertSeverity.MODERATE
-            return AlertSeverity.LOW
-        except ValueError:
-            pass
     return AlertSeverity.MODERATE
 
 
-def _extract_fixed_version(vuln: dict) -> str:
+def _extract_fixed_version(vuln: dict, ecosystem: str, package_name: str) -> str:
+    target_eco = ecosystem.lower()
+    target_name = package_name.lower() if target_eco == "pypi" else package_name
     for affected in vuln.get("affected") or []:
         if not isinstance(affected, dict):
             continue
+        pkg = affected.get("package")
+        if isinstance(pkg, dict):
+            aff_eco = str(pkg.get("ecosystem") or "").lower()
+            aff_name = str(pkg.get("name") or "")
+            if aff_eco and aff_eco != target_eco:
+                continue
+            if aff_name:
+                cmp_name = aff_name.lower() if target_eco == "pypi" else aff_name
+                if cmp_name != target_name:
+                    continue
         for rng in affected.get("ranges") or []:
             if not isinstance(rng, dict):
                 continue
@@ -318,14 +463,28 @@ def _extract_reference_url(vuln: dict, advisory_id: str) -> str:
     return f"https://osv.dev/vulnerability/{advisory_id}"
 
 
+def _is_private_package_excluded(name: str, is_private_repo: bool) -> bool:
+    if not is_private_repo:
+        return False
+    prefixes = getattr(settings, "PRIVATE_PACKAGE_PREFIXES", ())
+    return any(name.startswith(p) for p in prefixes)
+
+
 def query_osv_vulnerabilities(
     deps: list[ParsedDependency],
-) -> dict[tuple[str, str], list[dict]]:
-    """Query OSV.dev batch API for unique (ecosystem, name, version) tuples."""
+    *,
+    is_private_repo: bool = False,
+) -> tuple[dict[tuple[str, str, str], list[dict]], set[tuple[str, str, str]], bool]:
+    """Query OSV.dev batch API keyed by (ecosystem, name, version).
+
+    Returns (findings_map, successfully_queried_keys, all_queries_complete).
+    """
     unique_queries: list[tuple[str, str, str]] = []
     seen: set[tuple[str, str, str]] = set()
     for dep in deps:
-        ver = normalize_version_string(dep.current_version)
+        if _is_private_package_excluded(dep.name, is_private_repo):
+            continue
+        ver = dep.current_version if dep.is_exact else normalize_version_string(dep.current_version)
         if not ver:
             continue
         key = (dep.ecosystem, dep.name, ver)
@@ -333,69 +492,99 @@ def query_osv_vulnerabilities(
             seen.add(key)
             unique_queries.append(key)
 
-    findings: dict[tuple[str, str], list[dict]] = {}
+    findings: dict[tuple[str, str, str], list[dict]] = {}
+    queried_keys: set[tuple[str, str, str]] = set()
+    complete = True
     if not unique_queries:
-        return findings
+        return findings, queried_keys, complete
 
     for start in range(0, len(unique_queries), 100):
         chunk = unique_queries[start : start + 100]
-        payload = {
-            "queries": [
-                {
-                    "package": {"name": name, "ecosystem": eco},
-                    "version": ver,
-                }
-                for eco, name, ver in chunk
-            ]
-        }
-        try:
-            resp = httpx.post(
-                "https://api.osv.dev/v1/querybatch",
-                json=payload,
-                timeout=12.0,
-            )
-            if resp.status_code != 200:
-                continue
-            results = resp.json().get("results") or []
-        except Exception as exc:
-            logger.warning("OSV.dev querybatch failed: %s", exc)
-            continue
-
-        for (eco, name, ver), res_item in zip(chunk, results):
-            vulns = res_item.get("vulns") if isinstance(res_item, dict) else None
-            if not vulns:
-                continue
-            pkg_findings = findings.setdefault((eco, name), [])
-            for stub in vulns[:5]:
-                advisory_id = str(stub.get("id") or "").strip()
-                if not advisory_id:
-                    continue
-                detail = stub
-                if not detail.get("summary") and not detail.get("affected"):
-                    try:
-                        d_resp = httpx.get(
-                            f"https://api.osv.dev/v1/vulns/{advisory_id}",
-                            timeout=6.0,
-                        )
-                        if d_resp.status_code == 200:
-                            detail = d_resp.json()
-                    except Exception:
-                        pass
-                pkg_findings.append(
+        pending_items: list[tuple[tuple[str, str, str], str | None]] = [
+            (key, None) for key in chunk
+        ]
+        while pending_items:
+            payload = {
+                "queries": [
                     {
-                        "advisory_id": advisory_id,
-                        "severity": _extract_osv_severity(detail),
-                        "title": (
-                            str(detail.get("summary") or "").strip()
-                            or f"Vulnerability {advisory_id} in {name}"
-                        )[:280],
-                        "summary": str(detail.get("details") or detail.get("summary") or "")[:1500],
-                        "affected_version": ver,
-                        "fixed_version": _extract_fixed_version(detail),
-                        "reference_url": _extract_reference_url(detail, advisory_id),
+                        "package": {"name": name, "ecosystem": eco},
+                        "version": ver,
+                        **({"page_token": token} if token else {}),
                     }
+                    for (eco, name, ver), token in pending_items
+                ]
+            }
+            try:
+                resp = httpx.post(
+                    "https://api.osv.dev/v1/querybatch",
+                    json=payload,
+                    timeout=12.0,
                 )
-    return findings
+                if resp.status_code != 200:
+                    complete = False
+                    break
+                results = resp.json().get("results") or []
+            except Exception as exc:
+                logger.warning("OSV.dev querybatch failed: %s", exc)
+                complete = False
+                break
+
+            next_round: list[tuple[tuple[str, str, str], str | None]] = []
+            for (key, _tok), res_item in zip(pending_items, results):
+                eco, name, ver = key
+                if not isinstance(res_item, dict):
+                    complete = False
+                    continue
+                next_tok = res_item.get("next_page_token")
+                if isinstance(next_tok, str) and next_tok:
+                    next_round.append((key, next_tok))
+                else:
+                    queried_keys.add(key)
+
+                vulns = res_item.get("vulns") or []
+                if not vulns:
+                    continue
+                pkg_findings = findings.setdefault(key, [])
+                for stub in vulns:
+                    advisory_id = str(stub.get("id") or "").strip()
+                    if not advisory_id:
+                        continue
+                    detail = stub
+                    enriched = bool(detail.get("summary") or detail.get("affected"))
+                    if not enriched:
+                        try:
+                            d_resp = httpx.get(
+                                f"https://api.osv.dev/v1/vulns/{advisory_id}",
+                                timeout=6.0,
+                            )
+                            if d_resp.status_code == 200:
+                                detail = d_resp.json()
+                                enriched = True
+                        except Exception:
+                            pass
+                    pkg_findings.append(
+                        {
+                            "advisory_id": advisory_id,
+                            "severity": _extract_osv_severity(detail),
+                            "title": (
+                                str(detail.get("summary") or "").strip()
+                                or f"Vulnerability {advisory_id} in {name}"
+                            )[:280],
+                            "summary": str(
+                                detail.get("details") or detail.get("summary") or ""
+                            )[:1500],
+                            "affected_version": ver,
+                            "fixed_version": _extract_fixed_version(detail, eco, name),
+                            "reference_url": _extract_reference_url(detail, advisory_id),
+                            "enriched": enriched,
+                        }
+                    )
+            pending_items = next_round
+            if len(next_round) > 0 and len(findings) > 500:
+                complete = False
+                break
+
+    return findings, queried_keys, complete
 
 
 def fetch_latest_registry_version(ecosystem: str, package_name: str) -> str:
@@ -426,23 +615,31 @@ def sync_tracked_repositories(*, include_forks: bool = False) -> list[TrackedRep
     )
     synced: list[TrackedRepository] = []
     for item in raw_repos:
-        repo, _created = TrackedRepository.objects.update_or_create(
-            full_name=item["full_name"],
-            defaults={
-                "github_id": item["id"],
-                "name": item["name"],
-                "description": item["description"],
-                "html_url": item["html_url"],
-                "homepage": item["homepage"],
-                "default_branch": item["default_branch"] or "main",
-                "primary_language": item["language"],
-                "is_private": item["private"],
-                "is_archived": item["archived"],
-                "stargazers_count": item["stargazers_count"],
-                "pushed_at": item["pushed_at"],
-            },
+        defaults = {
+            "github_id": item["id"],
+            "full_name": item["full_name"],
+            "name": item["name"],
+            "description": item["description"],
+            "html_url": item["html_url"],
+            "homepage": item["homepage"],
+            "default_branch": item["default_branch"] or "main",
+            "primary_language": item["language"],
+            "is_private": item["private"],
+            "is_archived": item["archived"],
+            "stargazers_count": item["stargazers_count"],
+            "pushed_at": item["pushed_at"],
+        }
+        existing = (
+            TrackedRepository.objects.filter(github_id=item["id"]).first()
+            or TrackedRepository.objects.filter(full_name=item["full_name"]).first()
         )
-        synced.append(repo)
+        if existing is not None:
+            for field, val in defaults.items():
+                setattr(existing, field, val)
+            existing.save()
+            synced.append(existing)
+        else:
+            synced.append(TrackedRepository.objects.create(**defaults))
     return synced
 
 
@@ -453,118 +650,276 @@ def scan_repository(
     check_vulns: bool = True,
 ) -> dict[str, int]:
     now = timezone.now()
+    # Claim a monotonically increasing generation for stale-scan protection
+    TrackedRepository.objects.filter(id=repo.id).update(
+        scan_generation=F("scan_generation") + 1
+    )
+    repo.refresh_from_db(fields=["scan_generation", "last_scanned_at"])
+    my_generation = repo.scan_generation
+
     try:
-        parsed_deps = fetch_repo_manifests(repo.full_name, repo.default_branch)
+        fetch_res = fetch_repo_manifests(repo.full_name, repo.default_branch)
+        if isinstance(fetch_res, list):
+            # Support tests or callers mocking fetch_repo_manifests with a plain list
+            parsed_deps = fetch_res
+            manifest_incomplete = False
+        else:
+            parsed_deps = fetch_res.dependencies
+            manifest_incomplete = fetch_res.incomplete
+
+        if check_vulns:
+            osv_ret = query_osv_vulnerabilities(
+                parsed_deps, is_private_repo=repo.is_private
+            )
+            if isinstance(osv_ret, tuple):
+                osv_map, queried_keys, osv_complete = osv_ret
+            else:
+                # Support tests mocking query_osv_vulnerabilities with a dict
+                osv_map = osv_ret
+                queried_keys = {
+                    (d.ecosystem, d.name, d.current_version if d.is_exact else normalize_version_string(d.current_version))
+                    for d in parsed_deps
+                }
+                osv_complete = True
+        else:
+            osv_map = {}
+            queried_keys = set()
+            osv_complete = False
+
+        latest_cache: dict[tuple[str, str], str] = {}
+        if check_versions:
+            unique_pkgs = sorted(
+                {
+                    (d.ecosystem, d.name)
+                    for d in parsed_deps
+                    if not _is_private_package_excluded(d.name, repo.is_private)
+                }
+            )[:60]
+            for eco, name in unique_pkgs:
+                latest_cache[(eco, name)] = fetch_latest_registry_version(eco, name)
+
+        new_critical_or_high: list[SecurityAlert] = []
+        seen_notify_alert_ids: set = set()
+        major_upgrades: list[str] = []
+        created_alerts_count = 0
+        was_never_scanned = repo.last_scanned_at is None
+
+        with transaction.atomic():
+            locked_repo = TrackedRepository.objects.select_for_update().get(id=repo.id)
+            if locked_repo.scan_generation != my_generation:
+                return {
+                    "dependencies_found": len(parsed_deps),
+                    "new_alerts": 0,
+                    "major_upgrades": 0,
+                }
+
+            existing_deps = {
+                (d.ecosystem, d.manifest_path, d.name): d
+                for d in locked_repo.dependencies.all()
+            }
+            seen_dep_keys: set[tuple[str, str, str]] = set()
+            active_alert_keys: set[tuple[str, str]] = set()
+            checked_packages: set[str] = set()
+
+            for dep in parsed_deps:
+                key = (dep.ecosystem, dep.manifest_path, dep.name)
+                seen_dep_keys.add(key)
+                prev_dep = existing_deps.get(key)
+
+                latest = latest_cache.get((dep.ecosystem, dep.name), "")
+                if latest:
+                    update_type = classify_update(dep.current_version, latest)
+                elif prev_dep and prev_dep.latest_version:
+                    latest = prev_dep.latest_version
+                    update_type = prev_dep.update_type
+                else:
+                    update_type = UpdateType.UNKNOWN
+
+                query_ver = (
+                    dep.current_version
+                    if dep.is_exact
+                    else normalize_version_string(dep.current_version)
+                )
+                osv_key = (dep.ecosystem, dep.name, query_ver)
+                was_vuln_checked = check_vulns and osv_key in queried_keys
+                pkg_vulns = (
+                    osv_map.get(osv_key)
+                    or osv_map.get((dep.ecosystem, dep.name))
+                    or []
+                )
+                if was_vuln_checked:
+                    checked_packages.add(dep.name)
+
+                if was_vuln_checked:
+                    highest_sev = AlertSeverity.NONE
+                    for v in pkg_vulns:
+                        sev = v["severity"]
+                        if SEVERITY_RANK.get(sev, 0) > SEVERITY_RANK.get(highest_sev, 0):
+                            highest_sev = sev
+                    is_vuln_flag = bool(pkg_vulns)
+                elif prev_dep:
+                    highest_sev = prev_dep.highest_severity
+                    is_vuln_flag = prev_dep.is_vulnerable
+                else:
+                    highest_sev = AlertSeverity.NONE
+                    is_vuln_flag = False
+
+                dep_obj, _ = PackageDependency.objects.update_or_create(
+                    repository=locked_repo,
+                    ecosystem=dep.ecosystem,
+                    manifest_path=dep.manifest_path,
+                    name=dep.name,
+                    defaults={
+                        "current_version": dep.current_version,
+                        "latest_version": latest,
+                        "update_type": update_type,
+                        "is_dev": dep.is_dev,
+                        "is_vulnerable": is_vuln_flag,
+                        "highest_severity": highest_sev,
+                        "last_checked_at": now,
+                    },
+                )
+                if update_type == UpdateType.MAJOR and not dep.is_dev:
+                    major_upgrades.append(
+                        f"{dep.name} ({dep.current_version} → {latest})"
+                    )
+
+                for v in pkg_vulns:
+                    alert_key = (v["advisory_id"], dep.name)
+                    active_alert_keys.add(alert_key)
+                    alert_obj, created = SecurityAlert.objects.get_or_create(
+                        repository=locked_repo,
+                        advisory_id=v["advisory_id"],
+                        package_name=dep.name,
+                        defaults={
+                            "dependency": dep_obj,
+                            "source": AlertSource.OSV,
+                            "ecosystem": dep.ecosystem,
+                            "severity": v["severity"],
+                            "title": v["title"],
+                            "summary": v["summary"],
+                            "affected_version": v["affected_version"],
+                            "fixed_version": v["fixed_version"],
+                            "reference_url": v["reference_url"],
+                            "status": AlertStatus.OPEN,
+                        },
+                    )
+                    if created:
+                        created_alerts_count += 1
+                    else:
+                        changed_fields: list[str] = []
+                        if alert_obj.dependency_id != dep_obj.id:
+                            alert_obj.dependency = dep_obj
+                            changed_fields.append("dependency")
+                        if v.get("enriched", True):
+                            for meta_field in (
+                                "severity",
+                                "title",
+                                "summary",
+                                "affected_version",
+                                "fixed_version",
+                                "reference_url",
+                            ):
+                                new_val = v.get(meta_field)
+                                if new_val and getattr(alert_obj, meta_field) != new_val:
+                                    setattr(alert_obj, meta_field, new_val)
+                                    changed_fields.append(meta_field)
+                        if alert_obj.status == AlertStatus.RESOLVED:
+                            alert_obj.status = AlertStatus.OPEN
+                            alert_obj.resolved_at = None
+                            changed_fields.extend(["status", "resolved_at"])
+                        elif (
+                            alert_obj.status == AlertStatus.SNOOZED
+                            and alert_obj.snoozed_until
+                            and alert_obj.snoozed_until <= now
+                        ):
+                            alert_obj.status = AlertStatus.OPEN
+                            alert_obj.snoozed_until = None
+                            changed_fields.extend(["status", "snoozed_until"])
+                        if changed_fields:
+                            alert_obj.save(
+                                update_fields=[*set(changed_fields), "updated_at"]
+                            )
+
+                    if (
+                        alert_obj.status == AlertStatus.OPEN
+                        and alert_obj.notified_at is None
+                        and alert_obj.severity
+                        in {AlertSeverity.CRITICAL, AlertSeverity.HIGH}
+                        and alert_obj.id not in seen_notify_alert_ids
+                    ):
+                        seen_notify_alert_ids.add(alert_obj.id)
+                        new_critical_or_high.append(alert_obj)
+
+            # Prune removed dependencies only when manifest discovery was complete
+            if not manifest_incomplete:
+                for dep_key, existing in existing_deps.items():
+                    if dep_key not in seen_dep_keys:
+                        existing.delete()
+
+            # Auto-resolve OPEN or expired SNOOZED alerts only when coverage is complete
+            if check_vulns and osv_complete and not manifest_incomplete:
+                reconcile_qs = locked_repo.alerts.filter(
+                    Q(status=AlertStatus.OPEN)
+                    | Q(status=AlertStatus.SNOOZED, snoozed_until__lte=now)
+                )
+                for existing_alert in reconcile_qs:
+                    if (
+                        existing_alert.advisory_id,
+                        existing_alert.package_name,
+                    ) not in active_alert_keys and (
+                        existing_alert.package_name in checked_packages
+                        or not any(
+                            d.name == existing_alert.package_name for d in parsed_deps
+                        )
+                    ):
+                        existing_alert.status = AlertStatus.RESOLVED
+                        existing_alert.snoozed_until = None
+                        existing_alert.resolved_at = now
+                        existing_alert.save(
+                            update_fields=[
+                                "status",
+                                "snoozed_until",
+                                "resolved_at",
+                                "updated_at",
+                            ]
+                        )
+
+            locked_repo.last_scanned_at = now
+            locked_repo.last_scan_status = (
+                RepoScanStatus.ERROR
+                if (manifest_incomplete or (check_vulns and not osv_complete))
+                else RepoScanStatus.OK
+            )
+            locked_repo.last_scan_error = (
+                "Incomplete manifest or advisory coverage; skipped pruning."
+                if locked_repo.last_scan_status == RepoScanStatus.ERROR
+                else ""
+            )
+            locked_repo.save(
+                update_fields=[
+                    "last_scanned_at",
+                    "last_scan_status",
+                    "last_scan_error",
+                    "updated_at",
+                ]
+            )
     except Exception as exc:
-        repo.last_scanned_at = now
-        repo.last_scan_status = RepoScanStatus.ERROR
-        repo.last_scan_error = str(exc)[:500]
-        repo.save(update_fields=["last_scanned_at", "last_scan_status", "last_scan_error", "updated_at"])
+        TrackedRepository.objects.filter(
+            id=repo.id, scan_generation=my_generation
+        ).update(
+            last_scanned_at=now,
+            last_scan_status=RepoScanStatus.ERROR,
+            last_scan_error=str(exc)[:500],
+            updated_at=now,
+        )
         raise
 
-    osv_map = query_osv_vulnerabilities(parsed_deps) if check_vulns else {}
-
-    latest_cache: dict[tuple[str, str], str] = {}
-    if check_versions:
-        unique_pkgs = list({(d.ecosystem, d.name) for d in parsed_deps})[:60]
-        for eco, name in unique_pkgs:
-            latest_cache[(eco, name)] = fetch_latest_registry_version(eco, name)
-
-    seen_dep_keys: set[tuple[str, str, str]] = set()
-    active_alert_keys: set[tuple[str, str]] = set()
-    new_critical_or_high: list[SecurityAlert] = []
-    major_upgrades: list[str] = []
-
-    for dep in parsed_deps:
-        key = (dep.ecosystem, dep.manifest_path, dep.name)
-        seen_dep_keys.add(key)
-
-        latest = latest_cache.get((dep.ecosystem, dep.name), "")
-        update_type = classify_update(dep.current_version, latest) if latest else UpdateType.UNKNOWN
-        pkg_vulns = osv_map.get((dep.ecosystem, dep.name), [])
-        highest_sev = AlertSeverity.NONE
-        for v in pkg_vulns:
-            sev = v["severity"]
-            if SEVERITY_RANK.get(sev, 0) > SEVERITY_RANK.get(highest_sev, 0):
-                highest_sev = sev
-
-        dep_obj, _ = PackageDependency.objects.update_or_create(
-            repository=repo,
-            ecosystem=dep.ecosystem,
-            manifest_path=dep.manifest_path,
-            name=dep.name,
-            defaults={
-                "current_version": dep.current_version,
-                "latest_version": latest,
-                "update_type": update_type,
-                "is_dev": dep.is_dev,
-                "is_vulnerable": bool(pkg_vulns),
-                "highest_severity": highest_sev,
-                "last_checked_at": now,
-            },
-        )
-        if update_type == UpdateType.MAJOR and not dep.is_dev:
-            major_upgrades.append(f"{dep.name} ({dep.current_version} → {latest})")
-
-        for v in pkg_vulns:
-            alert_key = (v["advisory_id"], dep.name)
-            active_alert_keys.add(alert_key)
-            alert_obj, created = SecurityAlert.objects.get_or_create(
-                repository=repo,
-                advisory_id=v["advisory_id"],
-                package_name=dep.name,
-                defaults={
-                    "dependency": dep_obj,
-                    "source": AlertSource.OSV,
-                    "ecosystem": dep.ecosystem,
-                    "severity": v["severity"],
-                    "title": v["title"],
-                    "summary": v["summary"],
-                    "affected_version": v["affected_version"],
-                    "fixed_version": v["fixed_version"],
-                    "reference_url": v["reference_url"],
-                    "status": AlertStatus.OPEN,
-                },
-            )
-            if not created:
-                changed_fields = []
-                if alert_obj.dependency_id != dep_obj.id:
-                    alert_obj.dependency = dep_obj
-                    changed_fields.append("dependency")
-                if alert_obj.status == AlertStatus.RESOLVED:
-                    alert_obj.status = AlertStatus.OPEN
-                    alert_obj.resolved_at = None
-                    changed_fields.extend(["status", "resolved_at"])
-                elif (
-                    alert_obj.status == AlertStatus.SNOOZED
-                    and alert_obj.snoozed_until
-                    and alert_obj.snoozed_until <= now
-                ):
-                    alert_obj.status = AlertStatus.OPEN
-                    alert_obj.snoozed_until = None
-                    changed_fields.extend(["status", "snoozed_until"])
-                if changed_fields:
-                    alert_obj.save(update_fields=[*changed_fields, "updated_at"])
-
-            if alert_obj.status == AlertStatus.OPEN and alert_obj.notified_at is None:
-                if alert_obj.severity in {AlertSeverity.CRITICAL, AlertSeverity.HIGH}:
-                    new_critical_or_high.append(alert_obj)
-
-    # Prune dependencies removed from repo manifests
-    for existing in repo.dependencies.all():
-        if (existing.ecosystem, existing.manifest_path, existing.name) not in seen_dep_keys:
-            existing.delete()
-
-    # Auto-resolve alerts no longer present
-    for existing_alert in repo.alerts.filter(status=AlertStatus.OPEN):
-        if (existing_alert.advisory_id, existing_alert.package_name) not in active_alert_keys:
-            existing_alert.status = AlertStatus.RESOLVED
-            existing_alert.resolved_at = now
-            existing_alert.save(update_fields=["status", "resolved_at", "updated_at"])
-
-    # Deduplicated security notifications
+    # Deduplicated security notifications (after transaction commits)
     if new_critical_or_high:
-        has_critical = any(a.severity == AlertSeverity.CRITICAL for a in new_critical_or_high)
+        has_critical = any(
+            a.severity == AlertSeverity.CRITICAL for a in new_critical_or_high
+        )
         lines = [
             f"• [{a.severity}] {a.package_name} ({a.advisory_id})"
             + (f" — fix: {a.fixed_version}" if a.fixed_version else "")
@@ -585,7 +940,7 @@ def scan_repository(
             id__in=[a.id for a in new_critical_or_high]
         ).update(notified_at=now)
 
-    if major_upgrades and repo.last_scanned_at is None:
+    if major_upgrades and was_never_scanned:
         notify_admins(
             category=NotificationCategory.DEPENDENCY_UPGRADE,
             severity=NotificationSeverity.INFO,
@@ -594,16 +949,34 @@ def scan_repository(
             action_url="/repos",
         )
 
-    repo.last_scanned_at = now
-    repo.last_scan_status = RepoScanStatus.OK
-    repo.last_scan_error = ""
-    repo.save(update_fields=["last_scanned_at", "last_scan_status", "last_scan_error", "updated_at"])
-
     return {
         "dependencies_found": len(parsed_deps),
-        "new_alerts": len(new_critical_or_high),
+        "new_alerts": created_alerts_count,
         "major_upgrades": len(major_upgrades),
     }
+
+
+def _assert_public_url(url: str) -> tuple[str, int, str]:
+    """Validate URL format and deny private/loopback/link-local targets unless explicitly allowed."""
+    parsed = urlparse(url)
+    if parsed.scheme not in {"http", "https"} or not parsed.hostname:
+        raise ValueError("Invalid URL: missing scheme or hostname.")
+    port = parsed.port or (443 if parsed.scheme == "https" else 80)
+    hostname = parsed.hostname
+
+    if not getattr(settings, "ALLOW_PRIVATE_UPTIME_TARGETS", False):
+        try:
+            infos = socket.getaddrinfo(hostname, port, type=socket.SOCK_STREAM)
+        except OSError:
+            infos = []
+        for _fam, _type, _proto, _canon, sockaddr in infos:
+            ip_str = sockaddr[0]
+            ip_obj = ipaddress.ip_address(ip_str)
+            if not ip_obj.is_global:
+                raise ValueError(
+                    f"Blocked non-public target address ({ip_str}) for uptime check."
+                )
+    return hostname, port, parsed.scheme
 
 
 def _check_ssl_days_remaining(hostname: str, port: int = 443) -> int | None:
@@ -631,87 +1004,120 @@ def sync_project_uptime_monitors() -> list[EndpointMonitor]:
             (project.production_url.strip(), EndpointEnvironment.PRODUCTION, "Production"),
             (project.staging_url.strip(), EndpointEnvironment.STAGING, "Staging"),
         ):
-            if not url_value:
-                continue
-            monitor, _ = EndpointMonitor.objects.update_or_create(
-                url=url_value,
-                defaults={
-                    "project": project,
-                    "label": f"{project.name} ({suffix})"[:180],
-                    "environment": env,
-                },
-            )
-            synced.append(monitor)
+            if url_value:
+                monitor, _ = EndpointMonitor.objects.update_or_create(
+                    project=project,
+                    environment=env,
+                    defaults={
+                        "url": url_value,
+                        "label": f"{project.name} ({suffix})"[:180],
+                        "is_active": True,
+                    },
+                )
+                synced.append(monitor)
+            else:
+                # Retire old project-managed monitor when URL is cleared; never touch custom monitors
+                EndpointMonitor.objects.filter(
+                    project=project, environment=env, is_active=True
+                ).update(is_active=False)
     return synced
 
 
 def check_endpoint_monitor(monitor: EndpointMonitor) -> EndpointMonitor:
-    now = timezone.now()
-    was_up = monitor.is_up
-    start = time.monotonic()
+    started_at = timezone.now()
+    start_mono = time.monotonic()
     status_code: int | None = None
     is_up = False
     error_msg = ""
     ssl_days: int | None = None
 
     try:
-        resp = httpx.get(
-            monitor.url,
-            follow_redirects=True,
-            timeout=8.0,
-            headers={"User-Agent": "leRhem-Uptime-Watchdog/1.0"},
-        )
+        current_url = monitor.url
+        hostname, port, scheme = _assert_public_url(current_url)
+        resp = None
+        for _hop in range(5):
+            resp = httpx.get(
+                current_url,
+                follow_redirects=False,
+                timeout=8.0,
+                headers={"User-Agent": "leRhem-Uptime-Watchdog/1.0"},
+            )
+            if resp.status_code in {301, 302, 303, 307, 308} and resp.headers.get("location"):
+                current_url = urljoin(current_url, resp.headers["location"])
+                hostname, port, scheme = _assert_public_url(current_url)
+                continue
+            break
+        assert resp is not None
         status_code = resp.status_code
         is_up = 200 <= resp.status_code < 400
         if not is_up:
             error_msg = f"HTTP {resp.status_code}"
+        if scheme == "https":
+            ssl_days = _check_ssl_days_remaining(hostname, port)
     except Exception as exc:
         error_msg = str(exc)[:280]
         is_up = False
 
-    latency_ms = max(1, int((time.monotonic() - start) * 1000))
+    latency_ms = max(1, int((time.monotonic() - start_mono) * 1000))
+    should_notify_down = False
+    should_notify_ssl = False
 
-    parsed_url = urlparse(monitor.url)
-    if parsed_url.scheme == "https" and parsed_url.hostname:
-        ssl_days = _check_ssl_days_remaining(
-            parsed_url.hostname, parsed_url.port or 443
+    with transaction.atomic():
+        locked = EndpointMonitor.objects.select_for_update().get(id=monitor.id)
+        if locked.last_checked_at and locked.last_checked_at > started_at:
+            return locked
+
+        locked.last_status_code = status_code
+        locked.last_latency_ms = latency_ms
+        locked.is_up = is_up
+        locked.ssl_days_remaining = ssl_days
+        locked.last_error = error_msg
+        if is_up:
+            locked.consecutive_failures = 0
+            locked.down_notified_at = None
+        else:
+            locked.consecutive_failures = locked.consecutive_failures + 1
+            if locked.down_notified_at is None:
+                should_notify_down = True
+        locked.last_checked_at = started_at
+        locked.save(
+            update_fields=[
+                "last_status_code",
+                "last_latency_ms",
+                "is_up",
+                "ssl_days_remaining",
+                "last_error",
+                "consecutive_failures",
+                "down_notified_at",
+                "last_checked_at",
+                "updated_at",
+            ]
         )
+        if is_up and ssl_days is not None and ssl_days <= 14:
+            should_notify_ssl = True
 
-    monitor.last_status_code = status_code
-    monitor.last_latency_ms = latency_ms
-    monitor.is_up = is_up
-    monitor.ssl_days_remaining = ssl_days
-    monitor.last_error = error_msg
-    monitor.consecutive_failures = 0 if is_up else monitor.consecutive_failures + 1
-    monitor.last_checked_at = now
-    monitor.save(
-        update_fields=[
-            "last_status_code",
-            "last_latency_ms",
-            "is_up",
-            "ssl_days_remaining",
-            "last_error",
-            "consecutive_failures",
-            "last_checked_at",
-            "updated_at",
-        ]
-    )
-
-    if not is_up and (was_up is True or monitor.consecutive_failures == 1):
-        notify_admins(
-            category=NotificationCategory.SECURITY_ALERT,
-            severity=NotificationSeverity.CRITICAL,
-            title=f"Endpoint DOWN: {monitor.label}",
-            body=f"{monitor.url} failed health check ({error_msg or 'unreachable'}).",
-            action_url="/repos?tab=uptime",
-        )
-    elif ssl_days is not None and ssl_days <= 14:
+    if should_notify_down:
+        try:
+            notify_admins(
+                category=NotificationCategory.SECURITY_ALERT,
+                severity=NotificationSeverity.CRITICAL,
+                title=f"Endpoint DOWN: {locked.label}",
+                body=f"{locked.url} failed health check ({error_msg or 'unreachable'}).",
+                action_url="/repos?tab=uptime",
+            )
+            EndpointMonitor.objects.filter(id=locked.id, is_up=False).update(
+                down_notified_at=timezone.now()
+            )
+        except Exception as exc:
+            logger.warning("Failed to dispatch DOWN notification for %s: %s", locked.url, exc)
+    elif should_notify_ssl:
         notify_admins(
             category=NotificationCategory.SECURITY_ALERT,
             severity=NotificationSeverity.WARNING,
-            title=f"SSL expiring soon: {monitor.label}",
-            body=f"TLS certificate for {monitor.url} expires in {ssl_days} day(s).",
+            title=f"SSL expiring soon: {locked.label}",
+            body=f"TLS certificate for {locked.url} expires in {ssl_days} day(s).",
             action_url="/repos?tab=uptime",
         )
 
-    return monitor
+    locked.refresh_from_db()
+    return locked

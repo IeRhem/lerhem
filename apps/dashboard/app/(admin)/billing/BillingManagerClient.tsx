@@ -524,6 +524,25 @@ export default function BillingManagerClient({
                             </Link>
                           )}
                           {inv.source === "STANDALONE" &&
+                            inv.status === "DRAFT" && (
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                disabled={pending}
+                                onClick={() =>
+                                  runAction(() =>
+                                    updateStandaloneInvoiceStatusAction(
+                                      inv.id,
+                                      "SENT",
+                                    ),
+                                  )
+                                }
+                              >
+                                <IconSend size={13} aria-hidden="true" />
+                                <span>Send</span>
+                              </Button>
+                            )}
+                          {inv.source === "STANDALONE" &&
                             inv.status !== "PAID" && (
                               <Button
                                 variant="secondary"
@@ -832,7 +851,7 @@ export default function BillingManagerClient({
               name="amount"
               type="number"
               step="0.01"
-              min="1"
+              min="0.01"
               label="Amount"
               required
             />

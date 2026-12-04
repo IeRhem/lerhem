@@ -2804,6 +2804,62 @@ export interface components {
             /** Valid Until */
             valid_until?: string | null;
         };
+        /** PublicProposalOut */
+        PublicProposalOut: {
+            /** Accepted At */
+            accepted_at: string | null;
+            /** Accepted By Name */
+            accepted_by_name: string;
+            /** Client Email */
+            client_email: string;
+            /** Client Feedback */
+            client_feedback: string;
+            /** Client Name */
+            client_name: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Currency */
+            currency: string;
+            /** Declined At */
+            declined_at: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Items */
+            items: components["schemas"]["ProposalLineItemOut"][];
+            /** Organization Name */
+            organization_name: string;
+            /** Public Token */
+            public_token: string;
+            /** Public Url */
+            public_url: string;
+            /** Scope Markdown */
+            scope_markdown: string;
+            /** Sent At */
+            sent_at: string | null;
+            /** Slug */
+            slug: string;
+            /** Status */
+            status: string;
+            /** Summary */
+            summary: string;
+            /** Title */
+            title: string;
+            /** Total Amount */
+            total_amount: number;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Valid Until */
+            valid_until: string | null;
+        };
         /** RefreshIn */
         RefreshIn: {
             /** Refresh */
@@ -2848,6 +2904,11 @@ export interface components {
         ScanAllReposOut: {
             /** Failed Count */
             failed_count: number;
+            /**
+             * Queued
+             * @default false
+             */
+            queued: boolean;
             /** Scanned Count */
             scanned_count: number;
             /** Total New Alerts */
@@ -5597,7 +5658,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ProposalOut"];
+                    "application/json": components["schemas"]["PublicProposalOut"];
                 };
             };
         };
@@ -5623,7 +5684,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ProposalOut"];
+                    "application/json": components["schemas"]["PublicProposalOut"];
                 };
             };
         };

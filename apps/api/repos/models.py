@@ -1,5 +1,6 @@
 import uuid
 from django.db import models
+from django.db.models import Q
 
 
 class RepoScanStatus(models.TextChoices):
@@ -70,6 +71,7 @@ class TrackedRepository(models.Model):
         default=RepoScanStatus.IDLE,
     )
     last_scan_error = models.TextField(blank=True, default="")
+    scan_generation = models.PositiveIntegerField(default=0)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -183,7 +185,7 @@ class EndpointMonitor(models.Model):
         related_name="endpoint_monitors",
     )
     label = models.CharField(max_length=180)
-    url = models.URLField(unique=True)
+    url = models.URLField()
     environment = models.CharField(
         max_length=20,
         choices=EndpointEnvironment.choices,
@@ -196,12 +198,25 @@ class EndpointMonitor(models.Model):
     ssl_days_remaining = models.IntegerField(null=True, blank=True)
     last_error = models.CharField(max_length=280, blank=True, default="")
     consecutive_failures = models.PositiveIntegerField(default=0)
+    down_notified_at = models.DateTimeField(null=True, blank=True)
     last_checked_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
         ordering = ["label"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["project", "environment"],
+                condition=Q(project__isnull=False),
+                name="unique_project_environment_monitor",
+            ),
+            models.UniqueConstraint(
+                fields=["url"],
+                condition=Q(project__isnull=True),
+                name="unique_custom_monitor_url",
+            ),
+        ]
 
     def __str__(self) -> str:
         return f"{self.label} ({self.url})"

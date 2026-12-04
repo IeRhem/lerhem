@@ -1,7 +1,11 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { ApiError, createApiClient, type ProposalOut } from "@lerhem/api-client";
+import {
+  ApiError,
+  createApiClient,
+  type PublicProposalOut,
+} from "@lerhem/api-client";
 import { BrandLogo, Card } from "@lerhem/ui";
 import { StatusBadge } from "@/components/StatusBadge";
 import { formatMoney, formatStatusLabel, formatUtcDateTime } from "@/lib/formatters";
@@ -17,7 +21,7 @@ async function ProposalDocument({
   params: Promise<{ token: string }>;
 }) {
   const { token } = await params;
-  let proposal: ProposalOut;
+  let proposal: PublicProposalOut;
   try {
     proposal = await createApiClient().publicGetProposal(token);
   } catch (err) {

@@ -58,23 +58,29 @@ class ReposWatchdogTestSuite(TestCase):
         )
         self.assertEqual(len(pkg_deps), 2)
         self.assertEqual(pkg_deps[0].name, "next")
-        self.assertEqual(pkg_deps[0].current_version, "16.4.5")
+        self.assertEqual(pkg_deps[0].current_version, "^16.4.5")
+        self.assertFalse(pkg_deps[0].is_exact)
         self.assertFalse(pkg_deps[0].is_dev)
         self.assertTrue(pkg_deps[1].is_dev)
 
         py_deps = parse_pyproject_toml(
-            '[project]\ndependencies = ["django>=5.2,<6.0", "httpx>=0.28.1"]\n',
+            '[project]\ndependencies = ["django>=5.2,<6.0", "httpx==0.28.1"]\n',
             "apps/api/pyproject.toml",
         )
         self.assertEqual(len(py_deps), 2)
         self.assertEqual(py_deps[0].name, "django")
-        self.assertEqual(py_deps[0].current_version, "5.2.0")
+        self.assertFalse(py_deps[0].is_exact)
+        self.assertEqual(py_deps[1].name, "httpx")
+        self.assertEqual(py_deps[1].current_version, "0.28.1")
+        self.assertTrue(py_deps[1].is_exact)
 
         req_deps = parse_requirements_txt(
             "requests==2.31.0\n# comment\n", "requirements.txt"
         )
         self.assertEqual(len(req_deps), 1)
         self.assertEqual(req_deps[0].name, "requests")
+        self.assertEqual(req_deps[0].current_version, "2.31.0")
+        self.assertTrue(req_deps[0].is_exact)
 
         self.assertEqual(classify_update("1.2.3", "2.0.0"), UpdateType.MAJOR)
         self.assertEqual(classify_update("1.2.3", "1.3.0"), UpdateType.MINOR)

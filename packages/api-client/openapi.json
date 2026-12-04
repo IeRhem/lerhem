@@ -3733,6 +3733,162 @@
         "title": "ProposalUpdateIn",
         "type": "object"
       },
+      "PublicProposalOut": {
+        "properties": {
+          "accepted_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Accepted At"
+          },
+          "accepted_by_name": {
+            "title": "Accepted By Name",
+            "type": "string"
+          },
+          "client_email": {
+            "title": "Client Email",
+            "type": "string"
+          },
+          "client_feedback": {
+            "title": "Client Feedback",
+            "type": "string"
+          },
+          "client_name": {
+            "title": "Client Name",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "declined_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Declined At"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ProposalLineItemOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "organization_name": {
+            "title": "Organization Name",
+            "type": "string"
+          },
+          "public_token": {
+            "title": "Public Token",
+            "type": "string"
+          },
+          "public_url": {
+            "title": "Public Url",
+            "type": "string"
+          },
+          "scope_markdown": {
+            "title": "Scope Markdown",
+            "type": "string"
+          },
+          "sent_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sent At"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "summary": {
+            "title": "Summary",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "total_amount": {
+            "title": "Total Amount",
+            "type": "number"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          },
+          "valid_until": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Valid Until"
+          }
+        },
+        "required": [
+          "id",
+          "slug",
+          "public_token",
+          "public_url",
+          "organization_name",
+          "title",
+          "client_name",
+          "client_email",
+          "summary",
+          "scope_markdown",
+          "currency",
+          "total_amount",
+          "valid_until",
+          "status",
+          "sent_at",
+          "accepted_at",
+          "declined_at",
+          "accepted_by_name",
+          "client_feedback",
+          "items",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "PublicProposalOut",
+        "type": "object"
+      },
       "RefreshIn": {
         "properties": {
           "refresh": {
@@ -3837,6 +3993,11 @@
           "failed_count": {
             "title": "Failed Count",
             "type": "integer"
+          },
+          "queued": {
+            "default": false,
+            "title": "Queued",
+            "type": "boolean"
           },
           "scanned_count": {
             "title": "Scanned Count",
@@ -8698,7 +8859,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ProposalOut"
+                  "$ref": "#/components/schemas/PublicProposalOut"
                 }
               }
             },
@@ -8740,7 +8901,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ProposalOut"
+                  "$ref": "#/components/schemas/PublicProposalOut"
                 }
               }
             },

@@ -60,9 +60,12 @@ class ProposalsAndBillingTestSuite(TestCase):
         self.assertEqual(proposal["total_amount"], 7500.0)
         token = proposal["public_token"]
 
-        # Public client views and accepts proposal
+        # Public client views and accepts proposal (omits internal IDs)
         pub_get = self.http.get(f"/api/v1/proposals/{token}")
         self.assertEqual(pub_get.status_code, 200)
+        self.assertNotIn("inquiry_id", pub_get.json())
+        self.assertNotIn("organization_id", pub_get.json())
+        self.assertNotIn("converted_project_id", pub_get.json())
 
         respond_res = self.http.post(
             f"/api/v1/proposals/{token}/respond",

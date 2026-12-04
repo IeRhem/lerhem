@@ -350,6 +350,33 @@ async function AnalyticsData({
                 );
               })}
             </svg>
+            <details className="pt-2 text-xs">
+              <summary className="cursor-pointer font-medium text-muted-foreground hover:text-foreground">
+                View daily counts table ({data.traffic.daily_views.length} days)
+              </summary>
+              <div className="mt-2 max-h-56 overflow-y-auto rounded-xl border border-border">
+                <table className="w-full text-left text-xs">
+                  <thead className="border-b border-border bg-muted/40 text-muted-foreground">
+                    <tr>
+                      <th className="px-3 py-2 font-medium">Date</th>
+                      <th className="px-3 py-2 font-medium text-right">Views</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-border/70">
+                    {data.traffic.daily_views.map((point) => (
+                      <tr key={`row-${point.date}`}>
+                        <td className="px-3 py-1.5 font-mono text-foreground tabular-nums">
+                          {point.date}
+                        </td>
+                        <td className="px-3 py-1.5 text-right font-mono text-muted-foreground tabular-nums">
+                          {point.views}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </details>
           </div>
         </Card>
 

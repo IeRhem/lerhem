@@ -71,13 +71,34 @@ export default function TasksBoardClient({
   const [selectedCreateProject, setSelectedCreateProject] = useState(
     projects[0]?.id ?? "",
   );
+  const [taskTitle, setTaskTitle] = useState("");
+  const [taskDescription, setTaskDescription] = useState("");
+  const [taskMilestoneId, setTaskMilestoneId] = useState("");
+  const [taskStatus, setTaskStatus] = useState<ColumnId>("BACKLOG");
+  const [taskPriority, setTaskPriority] = useState("MEDIUM");
+  const [taskDueDate, setTaskDueDate] = useState("");
+  const [taskInternalNotes, setTaskInternalNotes] = useState("");
+  const [taskClientVisible, setTaskClientVisible] = useState(false);
   const [draggedTaskId, setDraggedTaskId] = useState<string | null>(null);
   const [dragOverColumn, setDragOverColumn] = useState<ColumnId | null>(null);
   const [pending, startTransition] = useTransition();
   const [errorMsg, setErrorMsg] = useState("");
 
   const [createState, createFormAction] = useActionState(
-    createBoardTaskAction,
+    async (prev: TaskBoardActionResult, formData: FormData) => {
+      const res = await createBoardTaskAction(prev, formData);
+      if (res.ok) {
+        setTaskTitle("");
+        setTaskDescription("");
+        setTaskMilestoneId("");
+        setTaskStatus("BACKLOG");
+        setTaskPriority("MEDIUM");
+        setTaskDueDate("");
+        setTaskInternalNotes("");
+        setTaskClientVisible(false);
+      }
+      return res;
+    },
     initialCreateState,
   );
 
@@ -577,7 +598,8 @@ export default function TasksBoardClient({
               <select
                 id="board-task-ms"
                 name="milestone_id"
-                defaultValue=""
+                value={taskMilestoneId}
+                onChange={(e) => setTaskMilestoneId(e.currentTarget.value)}
                 className="form-control rounded-xl border border-input bg-background px-3 py-2.5 text-sm text-foreground"
               >
                 <option value="">Unassigned</option>
@@ -589,8 +611,20 @@ export default function TasksBoardClient({
               </select>
             </div>
           </div>
-          <Input name="title" label="Task title" required />
-          <Textarea name="description" label="Description (optional)" rows={2} />
+          <Input
+            name="title"
+            label="Task title"
+            value={taskTitle}
+            onChange={(e) => setTaskTitle(e.currentTarget.value)}
+            required
+          />
+          <Textarea
+            name="description"
+            label="Description (optional)"
+            value={taskDescription}
+            onChange={(e) => setTaskDescription(e.currentTarget.value)}
+            rows={2}
+          />
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <div className="flex flex-col gap-1.5">
               <label
@@ -602,7 +636,10 @@ export default function TasksBoardClient({
               <select
                 id="board-task-status"
                 name="status"
-                defaultValue="BACKLOG"
+                value={taskStatus}
+                onChange={(e) =>
+                  setTaskStatus(e.currentTarget.value as ColumnId)
+                }
                 className="form-control rounded-xl border border-input bg-background px-3 py-2.5 text-sm text-foreground"
               >
                 {COLUMNS.map((c) => (
@@ -622,7 +659,8 @@ export default function TasksBoardClient({
               <select
                 id="board-task-prio"
                 name="priority"
-                defaultValue="MEDIUM"
+                value={taskPriority}
+                onChange={(e) => setTaskPriority(e.currentTarget.value)}
                 className="form-control rounded-xl border border-input bg-background px-3 py-2.5 text-sm text-foreground"
               >
                 <option value="LOW">Low</option>
@@ -631,16 +669,26 @@ export default function TasksBoardClient({
                 <option value="URGENT">Urgent</option>
               </select>
             </div>
-            <Input name="due_date" type="date" label="Due date" />
+            <Input
+              name="due_date"
+              type="date"
+              label="Due date"
+              value={taskDueDate}
+              onChange={(e) => setTaskDueDate(e.currentTarget.value)}
+            />
           </div>
           <Input
             name="internal_notes"
             label="Private engineering note (never shown to clients)"
+            value={taskInternalNotes}
+            onChange={(e) => setTaskInternalNotes(e.currentTarget.value)}
           />
           <label className="inline-flex cursor-pointer items-center gap-2 text-sm font-medium text-foreground">
             <input
               type="checkbox"
               name="is_client_visible"
+              checked={taskClientVisible}
+              onChange={(e) => setTaskClientVisible(e.currentTarget.checked)}
               className="size-4 accent-secondary"
             />
             <span>Visible on Client Portal</span>

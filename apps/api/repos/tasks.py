@@ -31,8 +31,12 @@ def check_all_uptime_monitors() -> dict[str, int]:
     checked = 0
     down = 0
     for monitor in monitors:
-        check_endpoint_monitor(monitor)
-        checked += 1
-        if monitor.is_up is False:
+        try:
+            updated = check_endpoint_monitor(monitor)
+            checked += 1
+            if updated.is_up is False:
+                down += 1
+        except Exception as exc:
+            logger.warning("Uptime check failed for %s: %s", monitor.url, exc)
             down += 1
     return {"checked": checked, "down": down}

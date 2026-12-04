@@ -1,17 +1,23 @@
 from datetime import date, datetime
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
+import math
 import uuid
 from uuid import UUID
 from django.conf import settings
+from django.db import IntegrityError, transaction
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from django.utils.text import slugify
 from ninja import Router, Schema
 from ninja.errors import HttpError
-from pydantic import EmailStr, Field
+from pydantic import EmailStr, Field, field_validator
 
 from config.auth import admin_auth, enforce_rate_limit
-from notifications.dispatcher import notify_admins, send_email_notification
+from notifications.dispatcher import (
+    EmailDispatchOutcome,
+    notify_admins,
+    send_email_notification,
+)
 from notifications.email_templates import build_email_content
 from notifications.models import NotificationCategory, NotificationSeverity
 from projects.models import (
@@ -36,12 +42,38 @@ from .models import (
 admin_billing_router = Router(tags=["Admin Proposals & Billing"], auth=admin_auth)
 public_proposals_router = Router(tags=["Public Proposals"])
 
+MAX_MONETARY_AMOUNT = Decimal("9999999999.99")
+
+
+def _validate_money_value(value: float, *, allow_zero: bool) -> float:
+    if not math.isfinite(value):
+        raise ValueError("Amount must be a finite number.")
+    try:
+        dec = Decimal(str(value))
+    except InvalidOperation as exc:
+        raise ValueError("Invalid monetary amount.") from exc
+    if dec < 0:
+        raise ValueError("Amount cannot be negative.")
+    if dec > MAX_MONETARY_AMOUNT:
+        raise ValueError("Amount exceeds maximum supported value (9,999,999,999.99).")
+    exponent = dec.as_tuple().exponent
+    if isinstance(exponent, int) and exponent < -2:
+        raise ValueError("Amount cannot have more than 2 decimal places.")
+    if not allow_zero and dec < Decimal("0.01"):
+        raise ValueError("Amount must be at least 0.01.")
+    return float(dec.quantize(Decimal("0.01")))
+
 
 class ProposalLineItemIn(Schema):
     title: str = Field(..., min_length=2, max_length=200)
     description: str = ""
     amount: float = Field(..., ge=0)
     due_date: date | None = None
+
+    @field_validator("amount")
+    @classmethod
+    def validate_amount(cls, v: float) -> float:
+        return _validate_money_value(v, allow_zero=True)
 
 
 class ProposalLineItemOut(Schema):
@@ -86,6 +118,31 @@ class ProposalOut(Schema):
     inquiry_id: UUID | None
     converted_project_id: UUID | None
     converted_project_slug: str
+    title: str
+    client_name: str
+    client_email: str
+    summary: str
+    scope_markdown: str
+    currency: str
+    total_amount: float
+    valid_until: date | None
+    status: str
+    sent_at: datetime | None
+    accepted_at: datetime | None
+    declined_at: datetime | None
+    accepted_by_name: str
+    client_feedback: str
+    items: list[ProposalLineItemOut]
+    created_at: datetime
+    updated_at: datetime
+
+
+class PublicProposalOut(Schema):
+    id: UUID
+    slug: str
+    public_token: str
+    public_url: str
+    organization_name: str
     title: str
     client_name: str
     client_email: str
@@ -150,6 +207,11 @@ class StandaloneInvoiceCreateIn(Schema):
     due_date: date | None = None
     payment_url: str = ""
 
+    @field_validator("amount")
+    @classmethod
+    def validate_amount(cls, v: float) -> float:
+        return _validate_money_value(v, allow_zero=False)
+
 
 class StandaloneInvoiceUpdateIn(Schema):
     title: str | None = None
@@ -159,15 +221,37 @@ class StandaloneInvoiceUpdateIn(Schema):
     due_date: date | None = None
     payment_url: str | None = None
 
+    @field_validator("amount")
+    @classmethod
+    def validate_amount(cls, v: float | None) -> float | None:
+        if v is None:
+            return None
+        return _validate_money_value(v, allow_zero=False)
 
-def _unique_slug(model_cls, seed: str, fallback: str) -> str:
-    base = slugify(seed)[:150] or fallback
-    candidate = base
+
+def _unique_slug(model_cls, seed: str, fallback: str, extra_suffix: str = "") -> str:
+    base = slugify(seed)[:140] or fallback
+    candidate = f"{base}-{extra_suffix}" if extra_suffix else base
     suffix = 2
     while model_cls.objects.filter(slug=candidate).exists():
-        candidate = f"{base[:140]}-{suffix}"
+        candidate = f"{base[:132]}-{suffix}"
         suffix += 1
     return candidate
+
+
+def _create_with_unique_slug(model_cls, seed: str, fallback: str, create_kwargs: dict):
+    for attempt in range(5):
+        extra = uuid.uuid4().hex[:6] if attempt > 0 else ""
+        slug = _unique_slug(model_cls, seed, fallback, extra_suffix=extra)
+        try:
+            with transaction.atomic():
+                return model_cls.objects.create(slug=slug, **create_kwargs)
+        except IntegrityError as exc:
+            if "slug" not in str(exc).lower():
+                raise
+            if attempt == 4:
+                raise HttpError(409, "Could not allocate a unique slug; please retry.") from exc
+    raise HttpError(409, "Could not allocate a unique slug; please retry.")
 
 
 def _serialize_proposal(proposal: Proposal) -> ProposalOut:
@@ -221,7 +305,35 @@ def _serialize_proposal(proposal: Proposal) -> ProposalOut:
     )
 
 
-def _send_proposal_email(proposal: Proposal) -> None:
+def _serialize_public_proposal(proposal: Proposal) -> PublicProposalOut:
+    full = _serialize_proposal(proposal)
+    return PublicProposalOut(
+        id=full.id,
+        slug=full.slug,
+        public_token=full.public_token,
+        public_url=full.public_url,
+        organization_name=full.organization_name,
+        title=full.title,
+        client_name=full.client_name,
+        client_email=full.client_email,
+        summary=full.summary,
+        scope_markdown=full.scope_markdown,
+        currency=full.currency,
+        total_amount=full.total_amount,
+        valid_until=full.valid_until,
+        status=full.status,
+        sent_at=full.sent_at,
+        accepted_at=full.accepted_at,
+        declined_at=full.declined_at,
+        accepted_by_name=full.accepted_by_name,
+        client_feedback=full.client_feedback,
+        items=full.items,
+        created_at=full.created_at,
+        updated_at=full.updated_at,
+    )
+
+
+def _send_proposal_email(proposal: Proposal) -> EmailDispatchOutcome:
     public_url = f"{settings.DASHBOARD_PUBLIC_URL}/proposals/{proposal.public_token}"
     plain_body, html_body = build_email_content(
         subject=f"Proposal Ready: {proposal.title}",
@@ -234,7 +346,7 @@ def _send_proposal_email(proposal: Proposal) -> None:
         cta_label="Review Proposal",
         cta_url=public_url,
     )
-    send_email_notification(
+    return send_email_notification(
         to_email=proposal.client_email,
         subject=f"Proposal Ready: {proposal.title}",
         body=plain_body,
@@ -274,27 +386,33 @@ def create_proposal(request, payload: ProposalCreateIn):
     if payload.inquiry_id:
         inquiry = get_object_or_404(Inquiry, id=payload.inquiry_id)
 
-    proposal = Proposal.objects.create(
-        slug=_unique_slug(Proposal, payload.title, "proposal"),
-        organization=org,
-        inquiry=inquiry,
-        title=payload.title.strip(),
-        client_name=payload.client_name.strip(),
-        client_email=str(payload.client_email).strip().lower(),
-        summary=payload.summary.strip(),
-        scope_markdown=payload.scope_markdown.strip(),
-        currency=currency,
-        valid_until=payload.valid_until,
-    )
-    for idx, item in enumerate(payload.items):
-        ProposalLineItem.objects.create(
-            proposal=proposal,
-            order=idx,
-            title=item.title.strip(),
-            description=item.description.strip(),
-            amount=Decimal(str(item.amount)).quantize(Decimal("0.01")),
-            due_date=item.due_date,
+    with transaction.atomic():
+        proposal = _create_with_unique_slug(
+            Proposal,
+            payload.title,
+            "proposal",
+            {
+                "organization": org,
+                "inquiry": inquiry,
+                "title": payload.title.strip(),
+                "client_name": payload.client_name.strip(),
+                "client_email": str(payload.client_email).strip().lower(),
+                "summary": payload.summary.strip(),
+                "scope_markdown": payload.scope_markdown.strip(),
+                "currency": currency,
+                "valid_until": payload.valid_until,
+            },
         )
+        for idx, item in enumerate(payload.items):
+            ProposalLineItem.objects.create(
+                proposal=proposal,
+                order=idx,
+                title=item.title.strip(),
+                description=item.description.strip(),
+                amount=Decimal(str(item.amount)).quantize(Decimal("0.01")),
+                due_date=item.due_date,
+            )
+
     proposal = (
         Proposal.objects.select_related("organization", "converted_project")
         .prefetch_related("items")
@@ -309,13 +427,9 @@ def create_proposal(request, payload: ProposalCreateIn):
     operation_id="adminUpdateProposal",
 )
 def update_proposal(request, proposal_id: UUID, payload: ProposalUpdateIn):
-    proposal = get_object_or_404(
-        Proposal.objects.select_related("organization", "converted_project").prefetch_related("items"),
-        id=proposal_id,
-    )
-    prev_status = proposal.status
     updates = payload.dict(exclude_unset=True)
     items_payload = updates.pop("items", None)
+    term_fields = {"title", "summary", "scope_markdown", "currency", "valid_until"}
 
     if "status" in updates:
         if updates["status"] not in ProposalStatus.values:
@@ -324,37 +438,72 @@ def update_proposal(request, proposal_id: UUID, payload: ProposalUpdateIn):
         if updates["currency"] not in CurrencyChoice.values:
             raise HttpError(400, f"Invalid currency '{updates['currency']}'.")
 
-    for field, value in updates.items():
-        if value is not None or field == "valid_until":
-            setattr(proposal, field, value.strip() if isinstance(value, str) else value)
+    with transaction.atomic():
+        proposal = get_object_or_404(
+            Proposal.objects.select_for_update(),
+            id=proposal_id,
+        )
+        prev_status = proposal.status
 
-    if proposal.status == ProposalStatus.SENT and prev_status != ProposalStatus.SENT:
-        proposal.sent_at = timezone.now()
-        if proposal.inquiry_id and proposal.inquiry and proposal.inquiry.status in {
-            InquiryStatus.NEW,
-            InquiryStatus.IN_REVIEW,
-        }:
-            proposal.inquiry.status = InquiryStatus.PROPOSAL_SENT
-            proposal.inquiry.save(update_fields=["status", "updated_at"])
-
-    proposal.save()
-
-    if items_payload is not None:
-        proposal.items.all().delete()
-        for idx, item in enumerate(items_payload):
-            ProposalLineItem.objects.create(
-                proposal=proposal,
-                order=idx,
-                title=item["title"].strip(),
-                description=item.get("description", "").strip(),
-                amount=Decimal(str(item["amount"])).quantize(Decimal("0.01")),
-                due_date=item.get("due_date"),
+        editing_terms = bool(term_fields.intersection(updates.keys())) or (
+            items_payload is not None
+        )
+        if prev_status != ProposalStatus.DRAFT and editing_terms:
+            raise HttpError(
+                400,
+                "Cannot edit terms of a proposal that has already been sent or finalized.",
             )
 
-    if proposal.status == ProposalStatus.SENT and prev_status != ProposalStatus.SENT:
-        _send_proposal_email(proposal)
+        for field, value in updates.items():
+            if value is not None or field == "valid_until":
+                setattr(
+                    proposal,
+                    field,
+                    value.strip() if isinstance(value, str) else value,
+                )
 
-    proposal.refresh_from_db()
+        transitioning_to_sent = (
+            proposal.status == ProposalStatus.SENT
+            and prev_status != ProposalStatus.SENT
+        )
+        if transitioning_to_sent:
+            proposal.sent_at = timezone.now()
+            if proposal.inquiry_id:
+                inquiry = Inquiry.objects.filter(id=proposal.inquiry_id).first()
+                if inquiry and inquiry.status in {
+                    InquiryStatus.NEW,
+                    InquiryStatus.IN_REVIEW,
+                }:
+                    inquiry.status = InquiryStatus.PROPOSAL_SENT
+                    inquiry.save(update_fields=["status", "updated_at"])
+
+        proposal.save()
+
+        if items_payload is not None:
+            proposal.items.all().delete()
+            for idx, item in enumerate(items_payload):
+                ProposalLineItem.objects.create(
+                    proposal=proposal,
+                    order=idx,
+                    title=item["title"].strip(),
+                    description=item.get("description", "").strip(),
+                    amount=Decimal(str(item["amount"])).quantize(Decimal("0.01")),
+                    due_date=item.get("due_date"),
+                )
+
+        if transitioning_to_sent:
+            outcome = _send_proposal_email(proposal)
+            if outcome == "failed":
+                raise HttpError(
+                    502,
+                    "Failed to deliver proposal email. Proposal remains in draft so you can retry.",
+                )
+
+    proposal = (
+        Proposal.objects.select_related("organization", "converted_project")
+        .prefetch_related("items")
+        .get(id=proposal.id)
+    )
     return _serialize_proposal(proposal)
 
 
@@ -375,71 +524,98 @@ def delete_proposal(request, proposal_id: UUID):
     operation_id="adminConvertProposalToProject",
 )
 def convert_proposal_to_project(request, proposal_id: UUID):
-    proposal = get_object_or_404(
-        Proposal.objects.select_related("organization", "inquiry", "converted_project").prefetch_related("items"),
-        id=proposal_id,
-    )
-    if proposal.converted_project_id and proposal.converted_project:
-        return 201, ProposalConvertOut(
-            proposal_id=proposal.id,
-            project_id=proposal.converted_project.id,
-            project_slug=proposal.converted_project.slug,
-            project_name=proposal.converted_project.name,
-            milestones_created=proposal.converted_project.milestones.count(),
+    with transaction.atomic():
+        # Lock only the Proposal row (no nullable outer joins in FOR UPDATE)
+        proposal = get_object_or_404(
+            Proposal.objects.select_for_update(),
+            id=proposal_id,
         )
+        if proposal.converted_project_id:
+            existing_proj = Project.objects.filter(
+                id=proposal.converted_project_id
+            ).first()
+            if existing_proj is not None:
+                return 201, ProposalConvertOut(
+                    proposal_id=proposal.id,
+                    project_id=existing_proj.id,
+                    project_slug=existing_proj.slug,
+                    project_name=existing_proj.name,
+                    milestones_created=existing_proj.milestones.count(),
+                )
 
-    org = proposal.organization
-    if org is None:
-        org = ClientOrganization.objects.filter(
-            billing_email__iexact=proposal.client_email
-        ).first()
-    if org is None:
-        org = ClientOrganization.objects.create(
-            name=proposal.client_name[:160],
-            slug=_unique_slug(ClientOrganization, proposal.client_name, "client"),
-            billing_email=proposal.client_email,
-            currency=proposal.currency,
+        org = (
+            ClientOrganization.objects.filter(id=proposal.organization_id).first()
+            if proposal.organization_id
+            else None
         )
+        if org is None:
+            org = ClientOrganization.objects.filter(
+                billing_email__iexact=proposal.client_email
+            ).first()
+        if org is None:
+            org = _create_with_unique_slug(
+                ClientOrganization,
+                proposal.client_name,
+                "client",
+                {
+                    "name": proposal.client_name[:160],
+                    "billing_email": proposal.client_email,
+                    "currency": proposal.currency,
+                },
+            )
+
+        if (org.currency or "USD").upper() != (proposal.currency or "USD").upper():
+            raise HttpError(
+                400,
+                f"Currency mismatch: proposal uses {proposal.currency} but organization '{org.name}' is billed in {org.currency}.",
+            )
+
         proposal.organization = org
 
-    project = Project.objects.create(
-        organization=org,
-        name=proposal.title[:180],
-        slug=_unique_slug(Project, proposal.title, "project"),
-        summary=proposal.summary or proposal.scope_markdown[:500],
-        status=ProjectStatus.ACTIVE,
-    )
-
-    items = list(proposal.items.all())
-    for idx, item in enumerate(items):
-        Milestone.objects.create(
-            project=project,
-            title=item.title[:180],
-            description=item.description,
-            order=idx,
-            status=MilestoneStatus.PENDING,
-            due_date=item.due_date,
-            invoice_amount=item.amount,
-            invoice_status=InvoiceStatus.DRAFT,
+        project = _create_with_unique_slug(
+            Project,
+            proposal.title,
+            "project",
+            {
+                "organization": org,
+                "name": proposal.title[:180],
+                "summary": proposal.summary or proposal.scope_markdown[:500],
+                "status": ProjectStatus.ACTIVE,
+            },
         )
 
-    proposal.converted_project = project
-    if proposal.status != ProposalStatus.ACCEPTED:
-        proposal.status = ProposalStatus.ACCEPTED
-        proposal.accepted_at = proposal.accepted_at or timezone.now()
-    proposal.save(
-        update_fields=[
-            "organization",
-            "converted_project",
-            "status",
-            "accepted_at",
-            "updated_at",
-        ]
-    )
+        items = list(proposal.items.all())
+        for idx, item in enumerate(items):
+            Milestone.objects.create(
+                project=project,
+                title=item.title[:180],
+                description=item.description,
+                order=idx,
+                status=MilestoneStatus.PENDING,
+                due_date=item.due_date,
+                invoice_amount=item.amount,
+                invoice_status=InvoiceStatus.DRAFT,
+            )
 
-    if proposal.inquiry_id and proposal.inquiry:
-        proposal.inquiry.status = InquiryStatus.CONVERTED
-        proposal.inquiry.save(update_fields=["status", "updated_at"])
+        proposal.converted_project = project
+        if proposal.status != ProposalStatus.ACCEPTED:
+            proposal.status = ProposalStatus.ACCEPTED
+            proposal.accepted_at = proposal.accepted_at or timezone.now()
+        proposal.save(
+            update_fields=[
+                "organization",
+                "converted_project",
+                "status",
+                "accepted_at",
+                "updated_at",
+            ]
+        )
+
+        if proposal.inquiry_id:
+            Inquiry.objects.filter(id=proposal.inquiry_id).update(
+                status=InquiryStatus.CONVERTED,
+                updated_at=timezone.now(),
+            )
 
     return 201, ProposalConvertOut(
         proposal_id=proposal.id,
@@ -452,7 +628,7 @@ def convert_proposal_to_project(request, proposal_id: UUID):
 
 @public_proposals_router.get(
     "/{public_token}",
-    response=ProposalOut,
+    response=PublicProposalOut,
     operation_id="publicGetProposal",
 )
 def public_get_proposal(request, public_token: str):
@@ -460,40 +636,67 @@ def public_get_proposal(request, public_token: str):
         Proposal.objects.select_related("organization", "converted_project").prefetch_related("items"),
         public_token=public_token,
     )
-    return _serialize_proposal(proposal)
+    return _serialize_public_proposal(proposal)
 
 
 @public_proposals_router.post(
     "/{public_token}/respond",
-    response=ProposalOut,
+    response=PublicProposalOut,
     operation_id="publicRespondProposal",
 )
 def public_respond_proposal(request, public_token: str, payload: ProposalRespondIn):
     enforce_rate_limit(request, scope="proposal_respond", limit=10, window_seconds=60)
-    proposal = get_object_or_404(
-        Proposal.objects.select_related("organization", "converted_project").prefetch_related("items"),
-        public_token=public_token,
-    )
-    if proposal.status in {ProposalStatus.ACCEPTED, ProposalStatus.DECLINED}:
-        raise HttpError(400, f"This proposal has already been {proposal.status.lower()}.")
 
     decision = payload.decision.strip().upper()
     if decision not in {ProposalStatus.ACCEPTED, ProposalStatus.DECLINED}:
         raise HttpError(400, "Decision must be ACCEPTED or DECLINED.")
 
-    now = timezone.now()
-    xff = request.META.get("HTTP_X_FORWARDED_FOR", "")
-    client_ip = (xff.split(",")[0].strip() if xff else request.META.get("REMOTE_ADDR", ""))[:64]
+    signer = payload.signer_name.strip()
+    if decision == ProposalStatus.ACCEPTED and len(signer) < 2:
+        raise HttpError(400, "Please enter your full name to accept the proposal.")
 
+    now = timezone.now()
+    today = timezone.localdate()
+    xff = request.META.get("HTTP_X_FORWARDED_FOR", "")
+    client_ip = (
+        xff.split(",")[0].strip() if xff else request.META.get("REMOTE_ADDR", "")
+    )[:64]
+
+    with transaction.atomic():
+        proposal = get_object_or_404(
+            Proposal.objects.select_for_update(),
+            public_token=public_token,
+        )
+        if proposal.status in {
+            ProposalStatus.ACCEPTED,
+            ProposalStatus.DECLINED,
+            ProposalStatus.EXPIRED,
+        }:
+            raise HttpError(
+                400,
+                f"This proposal has already been {proposal.status.lower()}.",
+            )
+        if proposal.valid_until is not None and proposal.valid_until < today:
+            raise HttpError(
+                400,
+                "This proposal has expired and can no longer be accepted or declined.",
+            )
+
+        if decision == ProposalStatus.ACCEPTED:
+            proposal.status = ProposalStatus.ACCEPTED
+            proposal.accepted_at = now
+            proposal.accepted_by_name = signer[:160]
+            proposal.accepted_ip = client_ip
+            proposal.client_feedback = payload.feedback.strip()
+        else:
+            proposal.status = ProposalStatus.DECLINED
+            proposal.declined_at = now
+            proposal.client_feedback = payload.feedback.strip()
+
+        proposal.save()
+
+    # Notify admins only after the atomic transition commits
     if decision == ProposalStatus.ACCEPTED:
-        signer = payload.signer_name.strip()
-        if len(signer) < 2:
-            raise HttpError(400, "Please enter your full name to accept the proposal.")
-        proposal.status = ProposalStatus.ACCEPTED
-        proposal.accepted_at = now
-        proposal.accepted_by_name = signer[:160]
-        proposal.accepted_ip = client_ip
-        proposal.client_feedback = payload.feedback.strip()
         notify_admins(
             category=NotificationCategory.BILLING,
             severity=NotificationSeverity.WARNING,
@@ -502,9 +705,6 @@ def public_respond_proposal(request, public_token: str, payload: ProposalRespond
             action_url="/billing",
         )
     else:
-        proposal.status = ProposalStatus.DECLINED
-        proposal.declined_at = now
-        proposal.client_feedback = payload.feedback.strip()
         notify_admins(
             category=NotificationCategory.BILLING,
             severity=NotificationSeverity.INFO,
@@ -513,8 +713,12 @@ def public_respond_proposal(request, public_token: str, payload: ProposalRespond
             action_url="/billing",
         )
 
-    proposal.save()
-    return _serialize_proposal(proposal)
+    proposal = (
+        Proposal.objects.select_related("organization", "converted_project")
+        .prefetch_related("items")
+        .get(id=proposal.id)
+    )
+    return _serialize_public_proposal(proposal)
 
 
 @admin_billing_router.get(
@@ -603,6 +807,11 @@ def create_standalone_invoice(request, payload: StandaloneInvoiceCreateIn):
     project = None
     if payload.project_id:
         project = get_object_or_404(Project, id=payload.project_id)
+        if project.organization_id != org.id:
+            raise HttpError(
+                400,
+                "Selected project does not belong to the chosen client organization.",
+            )
     currency = (
         payload.currency
         if payload.currency in CurrencyChoice.values
@@ -613,20 +822,37 @@ def create_standalone_invoice(request, payload: StandaloneInvoiceCreateIn):
         if payload.status in StandaloneInvoiceStatus.values
         else StandaloneInvoiceStatus.DRAFT
     )
-    inv_num = f"RET-{uuid.uuid4().hex[:6].upper()}"
-    inv = StandaloneInvoice.objects.create(
-        organization=org,
-        project=project,
-        invoice_number=inv_num,
-        title=payload.title.strip(),
-        description=payload.description.strip(),
-        amount=Decimal(str(payload.amount)).quantize(Decimal("0.01")),
-        currency=currency,
-        status=status,
-        due_date=payload.due_date,
-        payment_url=payload.payment_url.strip(),
-        paid_at=timezone.now() if status == StandaloneInvoiceStatus.PAID else None,
-    )
+
+    inv: StandaloneInvoice | None = None
+    for attempt in range(5):
+        inv_num = f"RET-{uuid.uuid4().hex[:10].upper()}"
+        try:
+            with transaction.atomic():
+                inv = StandaloneInvoice.objects.create(
+                    organization=org,
+                    project=project,
+                    invoice_number=inv_num,
+                    title=payload.title.strip(),
+                    description=payload.description.strip(),
+                    amount=Decimal(str(payload.amount)).quantize(Decimal("0.01")),
+                    currency=currency,
+                    status=status,
+                    due_date=payload.due_date,
+                    payment_url=payload.payment_url.strip(),
+                    paid_at=timezone.now()
+                    if status == StandaloneInvoiceStatus.PAID
+                    else None,
+                )
+            break
+        except IntegrityError as exc:
+            if "invoice_number" not in str(exc).lower():
+                raise
+            if attempt == 4:
+                raise HttpError(
+                    409, "Could not allocate a unique invoice number; please retry."
+                ) from exc
+
+    assert inv is not None
     today = timezone.localdate()
     return 201, BillingInvoiceItemOut(
         id=inv.id,

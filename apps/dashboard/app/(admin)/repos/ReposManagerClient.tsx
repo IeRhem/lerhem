@@ -89,8 +89,16 @@ export default function ReposManagerClient({
     () => alerts.filter((a) => a.status === "OPEN"),
     [alerts],
   );
+  const healthyMonitors = useMemo(
+    () => monitors.filter((m) => m.is_up === true),
+    [monitors],
+  );
   const downMonitors = useMemo(
     () => monitors.filter((m) => m.is_up === false),
+    [monitors],
+  );
+  const pendingMonitors = useMemo(
+    () => monitors.filter((m) => m.is_up === null || m.is_up === undefined),
     [monitors],
   );
   const totalOutdated = useMemo(
@@ -179,12 +187,16 @@ export default function ReposManagerClient({
             Endpoint Uptime
           </p>
           <p className="mt-2 font-heading text-3xl font-bold text-foreground tabular-nums">
-            {monitors.length - downMonitors.length}/{monitors.length}
+            {healthyMonitors.length}/{monitors.length}
           </p>
           <p className="mt-1 text-xs text-muted-foreground tabular-nums">
-            {downMonitors.length > 0
-              ? `${downMonitors.length} endpoint(s) down`
-              : "All monitored endpoints healthy"}
+            {monitors.length === 0
+              ? "No endpoints configured"
+              : downMonitors.length > 0
+                ? `${downMonitors.length} down${pendingMonitors.length > 0 ? ` · ${pendingMonitors.length} pending` : ""}`
+                : pendingMonitors.length > 0
+                  ? `${pendingMonitors.length} pending first check`
+                  : "All monitored endpoints healthy"}
           </p>
         </Card>
       </div>

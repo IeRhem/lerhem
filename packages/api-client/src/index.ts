@@ -47,17 +47,46 @@ export type SecurityAlertOut = Schemas["SecurityAlertOut"];
 export type RepoSyncOut = Schemas["RepoSyncOut"];
 export type RepoScanResultOut = Schemas["RepoScanResultOut"];
 export type ScanAllReposOut = Schemas["ScanAllReposOut"];
+type WithOptional<T, K extends keyof T> = Omit<T, K> & Partial<Pick<T, K>>;
+
 export type EndpointMonitorOut = Schemas["EndpointMonitorOut"];
-export type EndpointMonitorCreateIn = Schemas["EndpointMonitorCreateIn"];
+export type EndpointMonitorCreateIn = WithOptional<
+  Schemas["EndpointMonitorCreateIn"],
+  "environment" | "project_id"
+>;
 export type ProposalOut = Schemas["ProposalOut"];
-export type ProposalCreateIn = Schemas["ProposalCreateIn"];
+export type PublicProposalOut = Schemas["PublicProposalOut"];
+export type ProposalLineItemIn = WithOptional<
+  Schemas["ProposalLineItemIn"],
+  "description" | "due_date"
+>;
+export type ProposalCreateIn = Omit<
+  WithOptional<
+    Schemas["ProposalCreateIn"],
+    | "organization_id"
+    | "inquiry_id"
+    | "summary"
+    | "scope_markdown"
+    | "currency"
+    | "valid_until"
+    | "items"
+  >,
+  "items"
+> & { items?: ProposalLineItemIn[] };
 export type ProposalUpdateIn = Schemas["ProposalUpdateIn"];
-export type ProposalRespondIn = Schemas["ProposalRespondIn"];
+export type ProposalRespondIn = WithOptional<
+  Schemas["ProposalRespondIn"],
+  "signer_name" | "feedback"
+>;
 export type ProposalConvertOut = Schemas["ProposalConvertOut"];
 export type BillingInvoiceItemOut = Schemas["BillingInvoiceItemOut"];
-export type StandaloneInvoiceCreateIn = Schemas["StandaloneInvoiceCreateIn"];
+export type StandaloneInvoiceCreateIn = WithOptional<
+  Schemas["StandaloneInvoiceCreateIn"],
+  "project_id" | "description" | "currency" | "status" | "due_date" | "payment_url"
+>;
 export type StandaloneInvoiceUpdateIn = Schemas["StandaloneInvoiceUpdateIn"];
 export type AnalyticsSummaryOut = Schemas["AnalyticsSummaryOut"];
+export type PageViewIn = WithOptional<Schemas["PageViewIn"], "referrer">;
 
 export class ApiError extends Error {
   readonly status: number;
@@ -537,11 +566,11 @@ export function createApiClient(options: ApiClientOptions = {}) {
         { method: "POST" },
       ),
     publicGetProposal: (publicToken: string) =>
-      request<ProposalOut>(
+      request<PublicProposalOut>(
         `/api/v1/proposals/${encodeURIComponent(publicToken)}`,
       ),
     publicRespondProposal: (publicToken: string, payload: ProposalRespondIn) =>
-      request<ProposalOut>(
+      request<PublicProposalOut>(
         `/api/v1/proposals/${encodeURIComponent(publicToken)}/respond`,
         {
           method: "POST",

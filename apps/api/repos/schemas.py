@@ -97,6 +97,7 @@ class ScanAllReposOut(Schema):
     scanned_count: int
     failed_count: int
     total_new_alerts: int
+    queued: bool = False
 
 
 class EndpointMonitorCreateIn(Schema):

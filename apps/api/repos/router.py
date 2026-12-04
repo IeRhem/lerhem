@@ -1,5 +1,8 @@
 from datetime import timedelta
+from urllib.parse import urlparse
 from uuid import UUID
+from django.conf import settings
+from django.db.models import Count, Q
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from ninja import Router
@@ -47,6 +50,46 @@ def _linked_projects_map() -> dict[str, list[str]]:
     return mapping
 
 
+def _annotated_repos_queryset():
+    return TrackedRepository.objects.annotate(
+        total_dependencies_agg=Count("dependencies", distinct=True),
+        outdated_dependencies_agg=Count(
+            "dependencies",
+            filter=Q(
+                dependencies__update_type__in=[
+                    UpdateType.PATCH,
+                    UpdateType.MINOR,
+                    UpdateType.MAJOR,
+                ]
+            ),
+            distinct=True,
+        ),
+        major_upgrades_agg=Count(
+            "dependencies",
+            filter=Q(dependencies__update_type=UpdateType.MAJOR),
+            distinct=True,
+        ),
+        vulnerable_dependencies_agg=Count(
+            "dependencies",
+            filter=Q(dependencies__is_vulnerable=True),
+            distinct=True,
+        ),
+        open_alerts_agg=Count(
+            "alerts",
+            filter=Q(alerts__status=AlertStatus.OPEN),
+            distinct=True,
+        ),
+        crit_high_alerts_agg=Count(
+            "alerts",
+            filter=Q(
+                alerts__status=AlertStatus.OPEN,
+                alerts__severity__in=[AlertSeverity.CRITICAL, AlertSeverity.HIGH],
+            ),
+            distinct=True,
+        ),
+    )
+
+
 def _serialize_alert(alert: SecurityAlert) -> SecurityAlertOut:
     return SecurityAlertOut(
         id=alert.id,
@@ -73,20 +116,6 @@ def _serialize_repo_summary(
     repo: TrackedRepository,
     project_map: dict[str, list[str]],
 ) -> TrackedRepositorySummaryOut:
-    deps = list(repo.dependencies.all())
-    open_alerts = [a for a in repo.alerts.all() if a.status == AlertStatus.OPEN]
-    outdated = sum(
-        1
-        for d in deps
-        if d.update_type in {UpdateType.PATCH, UpdateType.MINOR, UpdateType.MAJOR}
-    )
-    major = sum(1 for d in deps if d.update_type == UpdateType.MAJOR)
-    vulnerable = sum(1 for d in deps if d.is_vulnerable)
-    crit_high = sum(
-        1
-        for a in open_alerts
-        if a.severity in {AlertSeverity.CRITICAL, AlertSeverity.HIGH}
-    )
     return TrackedRepositorySummaryOut(
         id=repo.id,
         full_name=repo.full_name,
@@ -105,12 +134,12 @@ def _serialize_repo_summary(
         last_scanned_at=repo.last_scanned_at,
         last_scan_status=repo.last_scan_status,
         last_scan_error=repo.last_scan_error,
-        total_dependencies=len(deps),
-        outdated_dependencies=outdated,
-        major_upgrades_count=major,
-        vulnerable_dependencies=vulnerable,
-        open_alerts_count=len(open_alerts),
-        critical_or_high_alerts_count=crit_high,
+        total_dependencies=getattr(repo, "total_dependencies_agg", 0),
+        outdated_dependencies=getattr(repo, "outdated_dependencies_agg", 0),
+        major_upgrades_count=getattr(repo, "major_upgrades_agg", 0),
+        vulnerable_dependencies=getattr(repo, "vulnerable_dependencies_agg", 0),
+        open_alerts_count=getattr(repo, "open_alerts_agg", 0),
+        critical_or_high_alerts_count=getattr(repo, "crit_high_alerts_agg", 0),
         linked_project_names=project_map.get(repo.full_name.lower(), []),
     )
 
@@ -134,13 +163,25 @@ def _serialize_monitor(monitor: EndpointMonitor) -> EndpointMonitorOut:
     )
 
 
+def _validate_http_url(raw_url: str) -> str:
+    url = raw_url.strip()
+    try:
+        parsed = urlparse(url)
+        _ = parsed.port
+    except ValueError as exc:
+        raise HttpError(400, "Invalid URL format (malformed host or port).") from exc
+    if parsed.scheme not in {"https", "http"} or not parsed.hostname:
+        raise HttpError(400, "URL must include http:// or https:// and a valid hostname.")
+    return url
+
+
 @admin_repos_router.get(
     "/repos",
     response=list[TrackedRepositorySummaryOut],
     operation_id="adminListTrackedRepos",
 )
 def list_tracked_repos(request):
-    repos = TrackedRepository.objects.prefetch_related("dependencies", "alerts").all()
+    repos = _annotated_repos_queryset().all()
     project_map = _linked_projects_map()
     return [_serialize_repo_summary(repo, project_map) for repo in repos]
 
@@ -152,7 +193,7 @@ def list_tracked_repos(request):
 )
 def sync_repos_endpoint(request, include_forks: bool = False):
     synced = sync_tracked_repositories(include_forks=include_forks)
-    repos = TrackedRepository.objects.prefetch_related("dependencies", "alerts").all()
+    repos = _annotated_repos_queryset().all()
     project_map = _linked_projects_map()
     return RepoSyncOut(
         synced_count=len(synced),
@@ -166,6 +207,20 @@ def sync_repos_endpoint(request, include_forks: bool = False):
     operation_id="adminScanAllTrackedRepos",
 )
 def scan_all_repos_endpoint(request):
+    if getattr(settings, "ASYNC_BACKGROUND_JOBS", False):
+        try:
+            from django_q.tasks import async_task
+
+            async_task("repos.tasks.scan_all_monitored_repositories")
+            return ScanAllReposOut(
+                scanned_count=0,
+                failed_count=0,
+                total_new_alerts=0,
+                queued=True,
+            )
+        except Exception:
+            pass
+
     monitored = TrackedRepository.objects.filter(is_monitored=True, is_archived=False)
     scanned = 0
     failed = 0
@@ -181,6 +236,7 @@ def scan_all_repos_endpoint(request):
         scanned_count=scanned,
         failed_count=failed,
         total_new_alerts=total_new_alerts,
+        queued=False,
     )
 
 
@@ -228,7 +284,7 @@ def update_security_alert(request, alert_id: UUID, payload: SecurityAlertUpdateI
 )
 def get_tracked_repo(request, repo_id: UUID):
     repo = get_object_or_404(
-        TrackedRepository.objects.prefetch_related("dependencies", "alerts"),
+        _annotated_repos_queryset().prefetch_related("dependencies", "alerts"),
         id=repo_id,
     )
     project_map = _linked_projects_map()
@@ -248,10 +304,7 @@ def get_tracked_repo(request, repo_id: UUID):
     operation_id="adminUpdateTrackedRepo",
 )
 def update_tracked_repo(request, repo_id: UUID, payload: TrackedRepositoryUpdateIn):
-    repo = get_object_or_404(
-        TrackedRepository.objects.prefetch_related("dependencies", "alerts"),
-        id=repo_id,
-    )
+    repo = get_object_or_404(_annotated_repos_queryset(), id=repo_id)
     updates = payload.dict(exclude_unset=True)
     for field, value in updates.items():
         if value is not None:
@@ -299,11 +352,7 @@ def list_uptime_monitors(request):
     operation_id="adminCreateUptimeMonitor",
 )
 def create_uptime_monitor(request, payload: EndpointMonitorCreateIn):
-    url = payload.url.strip()
-    if not url.startswith(("https://", "http://")):
-        raise HttpError(400, "URL must start with https:// or http://.")
-    if EndpointMonitor.objects.filter(url=url).exists():
-        raise HttpError(400, "An uptime monitor for this URL already exists.")
+    url = _validate_http_url(payload.url)
     env = (
         payload.environment
         if payload.environment in EndpointEnvironment.values
@@ -312,6 +361,14 @@ def create_uptime_monitor(request, payload: EndpointMonitorCreateIn):
     project = None
     if payload.project_id:
         project = get_object_or_404(Project, id=payload.project_id)
+        if EndpointMonitor.objects.filter(project=project, environment=env).exists():
+            raise HttpError(
+                400,
+                "An uptime monitor for this project and environment already exists.",
+            )
+    elif EndpointMonitor.objects.filter(project__isnull=True, url=url).exists():
+        raise HttpError(400, "A custom uptime monitor for this URL already exists.")
+
     monitor = EndpointMonitor.objects.create(
         project=project,
         label=payload.label.strip(),
@@ -346,8 +403,8 @@ def check_single_uptime_monitor(request, monitor_id: UUID):
     monitor = get_object_or_404(
         EndpointMonitor.objects.select_related("project"), id=monitor_id
     )
-    check_endpoint_monitor(monitor)
-    return _serialize_monitor(monitor)
+    updated = check_endpoint_monitor(monitor)
+    return _serialize_monitor(updated)
 
 
 @admin_repos_router.delete(

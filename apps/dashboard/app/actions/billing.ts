@@ -30,7 +30,7 @@ export async function createProposalAction(
   const scopeMarkdown = String(formData.get("scope_markdown") ?? "").trim();
   const itemsRaw = String(formData.get("items_json") ?? "[]");
 
-  let items: Array<{
+  const items: Array<{
     title: string;
     description: string;
     amount: number;
@@ -38,19 +38,35 @@ export async function createProposalAction(
   }> = [];
   try {
     const parsed = JSON.parse(itemsRaw) as unknown;
-    if (Array.isArray(parsed)) {
-      items = parsed
-        .filter(
-          (i): i is Record<string, unknown> =>
-            typeof i === "object" && i !== null,
-        )
-        .map((i) => ({
-          title: String(i.title ?? "").trim(),
-          description: String(i.description ?? "").trim(),
-          amount: Number(i.amount ?? 0),
-          due_date: i.due_date ? String(i.due_date) : null,
-        }))
-        .filter((i) => i.title.length >= 2 && Number.isFinite(i.amount) && i.amount >= 0);
+    if (!Array.isArray(parsed)) {
+      return { ok: false, message: "Line items must be a list." };
+    }
+    for (let idx = 0; idx < parsed.length; idx++) {
+      const raw = parsed[idx];
+      if (typeof raw !== "object" || raw === null) {
+        return { ok: false, message: `Line item #${idx + 1} is malformed.` };
+      }
+      const record = raw as Record<string, unknown>;
+      const itemTitle = String(record.title ?? "").trim();
+      const itemAmount = Number(record.amount);
+      if (itemTitle.length < 2) {
+        return {
+          ok: false,
+          message: `Line item #${idx + 1} must have a title of at least 2 characters.`,
+        };
+      }
+      if (!Number.isFinite(itemAmount) || itemAmount < 0) {
+        return {
+          ok: false,
+          message: `Line item #${idx + 1} must have a valid non-negative amount.`,
+        };
+      }
+      items.push({
+        title: itemTitle,
+        description: String(record.description ?? "").trim(),
+        amount: itemAmount,
+        due_date: record.due_date ? String(record.due_date) : null,
+      });
     }
   } catch {
     return { ok: false, message: "Invalid line items payload." };
