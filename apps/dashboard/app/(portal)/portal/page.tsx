@@ -96,6 +96,21 @@ async function ClientPortalContent() {
     api.listSessions(),
   ]);
 
+  const pendingApprovals = projects.flatMap((p) =>
+    p.milestones
+      .filter((m) => m.status === "COMPLETED" && !m.client_approved_at)
+      .map((m) => ({ projectName: p.name, milestone: m })),
+  );
+  const unpaidInvoices = projects.flatMap((p) =>
+    p.milestones
+      .filter((m) => m.invoice_status === "SENT" && m.payment_url)
+      .map((m) => ({
+        projectName: p.name,
+        currency: p.organization_currency || "USD",
+        milestone: m,
+      })),
+  );
+
   return (
     <div className="mx-auto max-w-5xl space-y-8 px-5 py-8 sm:px-8 sm:py-10">
       <header className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-border bg-card px-6 py-5 shadow-xs">
@@ -133,6 +148,34 @@ async function ClientPortalContent() {
           </form>
         </div>
       </header>
+
+      {(pendingApprovals.length > 0 || unpaidInvoices.length > 0) && (
+        <section
+          aria-label="Items needing your action"
+          className="rounded-2xl border border-secondary/35 bg-secondary/10 p-5 shadow-xs"
+        >
+          <p className="font-heading text-sm font-bold text-foreground">
+            Needs Your Action
+          </p>
+          <ul className="mt-2 space-y-1.5 text-xs text-muted-foreground">
+            {pendingApprovals.map(({ projectName, milestone }) => (
+              <li key={`app-${milestone.id}`}>
+                <strong className="text-foreground">{projectName}</strong> —{" "}
+                &ldquo;{milestone.title}&rdquo; is completed and ready for your
+                approval below.
+              </li>
+            ))}
+            {unpaidInvoices.map(({ projectName, currency, milestone }) => (
+              <li key={`inv-${milestone.id}`}>
+                <strong className="text-foreground">{projectName}</strong> —
+                Invoice for &ldquo;{milestone.title}&rdquo; (
+                {formatMoney(milestone.invoice_amount, currency)}) is ready for
+                payment.
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       {notifications.length > 0 && (
         <NotificationsInbox
@@ -455,9 +498,21 @@ async function ClientPortalContent() {
                     aria-label="Deliverable tasks"
                     className="space-y-4 p-6 sm:p-8"
                   >
-                    <h3 className="font-heading text-lg font-semibold text-foreground">
-                      Active Deliverables
-                    </h3>
+                    <div className="flex items-center justify-between gap-2">
+                      <h3 className="font-heading text-lg font-semibold text-foreground">
+                        Active Deliverables
+                      </h3>
+                      {project.visible_tasks.length > 0 && (
+                        <StatusBadge tone="neutral" className="tabular-nums">
+                          {
+                            project.visible_tasks.filter(
+                              (t) => t.status === "DONE",
+                            ).length
+                          }
+                          /{project.visible_tasks.length} done
+                        </StatusBadge>
+                      )}
+                    </div>
                     {project.visible_tasks.length === 0 ? (
                       <p className="rounded-xl border border-dashed border-border p-4 text-sm text-muted-foreground">
                         No client-facing deliverables posted yet.
