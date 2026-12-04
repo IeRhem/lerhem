@@ -1,4 +1,5 @@
 import io
+import logging
 import math
 import re
 from uuid import UUID, uuid4
@@ -23,6 +24,8 @@ from config.github import (
     rewrite_github_readme_urls,
 )
 from projects.models import Project
+
+logger = logging.getLogger(__name__)
 from .models import (
     AvailabilityStatus,
     CaseStudy,
@@ -239,6 +242,11 @@ def admin_upload_content_media(request, file: UploadedFile = File(...)):
     try:
         saved_path = default_storage.save(target_path, ContentFile(raw_bytes))
     except (BotoCoreError, ClientError, OSError) as exc:
+        logger.warning(
+            "Content media upload failed (%s): %s",
+            type(exc).__name__,
+            exc,
+        )
         raise HttpError(
             502,
             "Could not upload image to Cloudflare R2. Verify R2 credentials and bucket access.",
