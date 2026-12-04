@@ -1,5 +1,6 @@
 from decimal import Decimal, InvalidOperation
 import json
+import logging
 import mimetypes
 import os
 from uuid import UUID, uuid4
@@ -24,6 +25,8 @@ from crm.models import ClientMembership, ClientOrganization, Inquiry, InquirySta
 from notifications.dispatcher import notify_admins, notify_organization_clients
 from notifications.models import Notification, NotificationCategory, NotificationSeverity
 from .billing import create_bachs_checkout_link, verify_bachs_signature
+
+logger = logging.getLogger(__name__)
 from .models import (
     InvoiceStatus,
     Milestone,
@@ -724,6 +727,11 @@ def admin_upload_project_document(
     try:
         saved_path = doc_storage.save(target_path, ContentFile(raw_bytes))
     except (BotoCoreError, ClientError, OSError) as exc:
+        logger.warning(
+            "Project document upload failed (%s): %s",
+            type(exc).__name__,
+            exc,
+        )
         raise HttpError(
             502,
             "Could not upload document to storage.",
