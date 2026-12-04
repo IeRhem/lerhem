@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 
 async function TasksData() {
   const { accessToken } = await requireAdminSession();
-  const projects = await createApiClient({ accessToken }).listAdminProjects();
+  const projects = await createApiClient({ accessToken }).adminListProjects();
   return <TasksBoardClient projects={projects} />;
 }
 
