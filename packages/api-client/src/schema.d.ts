@@ -4,6 +4,42 @@
  */
 
 export interface paths {
+    "/api/v1/admin/billing/invoices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Billing Invoices */
+        get: operations["adminListBillingInvoices"];
+        put?: never;
+        /** Create Standalone Invoice */
+        post: operations["adminCreateStandaloneInvoice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/billing/invoices/{invoice_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete Standalone Invoice */
+        delete: operations["adminDeleteStandaloneInvoice"];
+        options?: never;
+        head?: never;
+        /** Update Standalone Invoice */
+        patch: operations["adminUpdateStandaloneInvoice"];
+        trace?: never;
+    };
     "/api/v1/admin/case-studies": {
         parameters: {
             query?: never;
@@ -398,6 +434,59 @@ export interface paths {
         put?: never;
         /** Admin Create Task */
         post: operations["adminCreateTask"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/proposals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Proposals */
+        get: operations["adminListProposals"];
+        put?: never;
+        /** Create Proposal */
+        post: operations["adminCreateProposal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/proposals/{proposal_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete Proposal */
+        delete: operations["adminDeleteProposal"];
+        options?: never;
+        head?: never;
+        /** Update Proposal */
+        patch: operations["adminUpdateProposal"];
+        trace?: never;
+    };
+    "/api/v1/admin/proposals/{proposal_id}/convert": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Convert Proposal To Project */
+        post: operations["adminConvertProposalToProject"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1177,6 +1266,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/proposals/{public_token}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Public Get Proposal */
+        get: operations["publicGetProposal"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/proposals/{public_token}/respond": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Public Respond Proposal */
+        post: operations["publicRespondProposal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1310,6 +1433,52 @@ export interface components {
              * Format: date-time
              */
             updated_at: string;
+        };
+        /** BillingInvoiceItemOut */
+        BillingInvoiceItemOut: {
+            /** Amount */
+            amount: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Currency */
+            currency: string;
+            /** Due Date */
+            due_date: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Invoice Number */
+            invoice_number: string;
+            /** Invoice Sheet Path */
+            invoice_sheet_path: string;
+            /** Is Overdue */
+            is_overdue: boolean;
+            /**
+             * Organization Id
+             * Format: uuid
+             */
+            organization_id: string;
+            /** Organization Name */
+            organization_name: string;
+            /** Payment Url */
+            payment_url: string;
+            /** Project Id */
+            project_id: string | null;
+            /** Project Name */
+            project_name: string;
+            /** Project Slug */
+            project_slug: string;
+            /** Source */
+            source: string;
+            /** Status */
+            status: string;
+            /** Title */
+            title: string;
         };
         /** CaseStudyAdminOut */
         CaseStudyAdminOut: {
@@ -2317,6 +2486,188 @@ export interface components {
             /** Target Launch Date */
             target_launch_date?: string | null;
         };
+        /** ProposalConvertOut */
+        ProposalConvertOut: {
+            /** Milestones Created */
+            milestones_created: number;
+            /**
+             * Project Id
+             * Format: uuid
+             */
+            project_id: string;
+            /** Project Name */
+            project_name: string;
+            /** Project Slug */
+            project_slug: string;
+            /**
+             * Proposal Id
+             * Format: uuid
+             */
+            proposal_id: string;
+        };
+        /** ProposalCreateIn */
+        ProposalCreateIn: {
+            /**
+             * Client Email
+             * Format: email
+             */
+            client_email: string;
+            /** Client Name */
+            client_name: string;
+            /**
+             * Currency
+             * @default USD
+             */
+            currency: string;
+            /** Inquiry Id */
+            inquiry_id?: string | null;
+            /** Items */
+            items?: components["schemas"]["ProposalLineItemIn"][];
+            /** Organization Id */
+            organization_id?: string | null;
+            /**
+             * Scope Markdown
+             * @default
+             */
+            scope_markdown: string;
+            /**
+             * Summary
+             * @default
+             */
+            summary: string;
+            /** Title */
+            title: string;
+            /** Valid Until */
+            valid_until?: string | null;
+        };
+        /** ProposalLineItemIn */
+        ProposalLineItemIn: {
+            /** Amount */
+            amount: number;
+            /**
+             * Description
+             * @default
+             */
+            description: string;
+            /** Due Date */
+            due_date?: string | null;
+            /** Title */
+            title: string;
+        };
+        /** ProposalLineItemOut */
+        ProposalLineItemOut: {
+            /** Amount */
+            amount: number;
+            /** Description */
+            description: string;
+            /** Due Date */
+            due_date: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Order */
+            order: number;
+            /** Title */
+            title: string;
+        };
+        /** ProposalOut */
+        ProposalOut: {
+            /** Accepted At */
+            accepted_at: string | null;
+            /** Accepted By Name */
+            accepted_by_name: string;
+            /** Client Email */
+            client_email: string;
+            /** Client Feedback */
+            client_feedback: string;
+            /** Client Name */
+            client_name: string;
+            /** Converted Project Id */
+            converted_project_id: string | null;
+            /** Converted Project Slug */
+            converted_project_slug: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Currency */
+            currency: string;
+            /** Declined At */
+            declined_at: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Inquiry Id */
+            inquiry_id: string | null;
+            /** Items */
+            items: components["schemas"]["ProposalLineItemOut"][];
+            /** Organization Id */
+            organization_id: string | null;
+            /** Organization Name */
+            organization_name: string;
+            /** Public Token */
+            public_token: string;
+            /** Public Url */
+            public_url: string;
+            /** Scope Markdown */
+            scope_markdown: string;
+            /** Sent At */
+            sent_at: string | null;
+            /** Slug */
+            slug: string;
+            /** Status */
+            status: string;
+            /** Summary */
+            summary: string;
+            /** Title */
+            title: string;
+            /** Total Amount */
+            total_amount: number;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Valid Until */
+            valid_until: string | null;
+        };
+        /** ProposalRespondIn */
+        ProposalRespondIn: {
+            /** Decision */
+            decision: string;
+            /**
+             * Feedback
+             * @default
+             */
+            feedback: string;
+            /**
+             * Signer Name
+             * @default
+             */
+            signer_name: string;
+        };
+        /** ProposalUpdateIn */
+        ProposalUpdateIn: {
+            /** Currency */
+            currency?: string | null;
+            /** Items */
+            items?: components["schemas"]["ProposalLineItemIn"][] | null;
+            /** Scope Markdown */
+            scope_markdown?: string | null;
+            /** Status */
+            status?: string | null;
+            /** Summary */
+            summary?: string | null;
+            /** Title */
+            title?: string | null;
+            /** Valid Until */
+            valid_until?: string | null;
+        };
         /** RefreshIn */
         RefreshIn: {
             /** Refresh */
@@ -2509,6 +2860,57 @@ export interface components {
              * @default
              */
             whatsapp_number: string;
+        };
+        /** StandaloneInvoiceCreateIn */
+        StandaloneInvoiceCreateIn: {
+            /** Amount */
+            amount: number;
+            /**
+             * Currency
+             * @default USD
+             */
+            currency: string;
+            /**
+             * Description
+             * @default
+             */
+            description: string;
+            /** Due Date */
+            due_date?: string | null;
+            /**
+             * Organization Id
+             * Format: uuid
+             */
+            organization_id: string;
+            /**
+             * Payment Url
+             * @default
+             */
+            payment_url: string;
+            /** Project Id */
+            project_id?: string | null;
+            /**
+             * Status
+             * @default DRAFT
+             */
+            status: string;
+            /** Title */
+            title: string;
+        };
+        /** StandaloneInvoiceUpdateIn */
+        StandaloneInvoiceUpdateIn: {
+            /** Amount */
+            amount?: number | null;
+            /** Description */
+            description?: string | null;
+            /** Due Date */
+            due_date?: string | null;
+            /** Payment Url */
+            payment_url?: string | null;
+            /** Status */
+            status?: string | null;
+            /** Title */
+            title?: string | null;
         };
         /** TaskCommentCreateIn */
         TaskCommentCreateIn: {
@@ -2854,6 +3256,96 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    adminListBillingInvoices: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BillingInvoiceItemOut"][];
+                };
+            };
+        };
+    };
+    adminCreateStandaloneInvoice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StandaloneInvoiceCreateIn"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BillingInvoiceItemOut"];
+                };
+            };
+        };
+    };
+    adminDeleteStandaloneInvoice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                invoice_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    adminUpdateStandaloneInvoice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                invoice_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StandaloneInvoiceUpdateIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BillingInvoiceItemOut"];
+                };
+            };
+        };
+    };
     adminListCaseStudies: {
         parameters: {
             query?: never;
@@ -3604,6 +4096,118 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AdminTaskOut"];
+                };
+            };
+        };
+    };
+    adminListProposals: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProposalOut"][];
+                };
+            };
+        };
+    };
+    adminCreateProposal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProposalCreateIn"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProposalOut"];
+                };
+            };
+        };
+    };
+    adminDeleteProposal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                proposal_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    adminUpdateProposal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                proposal_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProposalUpdateIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProposalOut"];
+                };
+            };
+        };
+    };
+    adminConvertProposalToProject: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                proposal_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProposalConvertOut"];
                 };
             };
         };
@@ -4775,6 +5379,54 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TaskCommentOut"];
+                };
+            };
+        };
+    };
+    publicGetProposal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                public_token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProposalOut"];
+                };
+            };
+        };
+    };
+    publicRespondProposal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                public_token: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProposalRespondIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProposalOut"];
                 };
             };
         };

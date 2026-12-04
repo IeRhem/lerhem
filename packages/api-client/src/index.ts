@@ -49,6 +49,14 @@ export type RepoScanResultOut = Schemas["RepoScanResultOut"];
 export type ScanAllReposOut = Schemas["ScanAllReposOut"];
 export type EndpointMonitorOut = Schemas["EndpointMonitorOut"];
 export type EndpointMonitorCreateIn = Schemas["EndpointMonitorCreateIn"];
+export type ProposalOut = Schemas["ProposalOut"];
+export type ProposalCreateIn = Schemas["ProposalCreateIn"];
+export type ProposalUpdateIn = Schemas["ProposalUpdateIn"];
+export type ProposalRespondIn = Schemas["ProposalRespondIn"];
+export type ProposalConvertOut = Schemas["ProposalConvertOut"];
+export type BillingInvoiceItemOut = Schemas["BillingInvoiceItemOut"];
+export type StandaloneInvoiceCreateIn = Schemas["StandaloneInvoiceCreateIn"];
+export type StandaloneInvoiceUpdateIn = Schemas["StandaloneInvoiceUpdateIn"];
 
 export class ApiError extends Error {
   readonly status: number;
@@ -502,6 +510,63 @@ export function createApiClient(options: ApiClientOptions = {}) {
       }),
     adminDeleteUptimeMonitor: (monitorId: string) =>
       request<void>(`/api/v1/admin/uptime/${monitorId}`, {
+        method: "DELETE",
+      }),
+
+    // Admin Proposals & Unified Billing
+    adminListProposals: () =>
+      request<ProposalOut[]>("/api/v1/admin/proposals"),
+    adminCreateProposal: (payload: ProposalCreateIn) =>
+      request<ProposalOut>("/api/v1/admin/proposals", {
+        method: "POST",
+        body: JSON.stringify(payload),
+      }),
+    adminUpdateProposal: (proposalId: string, payload: ProposalUpdateIn) =>
+      request<ProposalOut>(`/api/v1/admin/proposals/${proposalId}`, {
+        method: "PATCH",
+        body: JSON.stringify(payload),
+      }),
+    adminDeleteProposal: (proposalId: string) =>
+      request<void>(`/api/v1/admin/proposals/${proposalId}`, {
+        method: "DELETE",
+      }),
+    adminConvertProposalToProject: (proposalId: string) =>
+      request<ProposalConvertOut>(
+        `/api/v1/admin/proposals/${proposalId}/convert`,
+        { method: "POST" },
+      ),
+    publicGetProposal: (publicToken: string) =>
+      request<ProposalOut>(
+        `/api/v1/proposals/${encodeURIComponent(publicToken)}`,
+      ),
+    publicRespondProposal: (publicToken: string, payload: ProposalRespondIn) =>
+      request<ProposalOut>(
+        `/api/v1/proposals/${encodeURIComponent(publicToken)}/respond`,
+        {
+          method: "POST",
+          body: JSON.stringify(payload),
+        },
+      ),
+    adminListBillingInvoices: () =>
+      request<BillingInvoiceItemOut[]>("/api/v1/admin/billing/invoices"),
+    adminCreateStandaloneInvoice: (payload: StandaloneInvoiceCreateIn) =>
+      request<BillingInvoiceItemOut>("/api/v1/admin/billing/invoices", {
+        method: "POST",
+        body: JSON.stringify(payload),
+      }),
+    adminUpdateStandaloneInvoice: (
+      invoiceId: string,
+      payload: StandaloneInvoiceUpdateIn,
+    ) =>
+      request<BillingInvoiceItemOut>(
+        `/api/v1/admin/billing/invoices/${invoiceId}`,
+        {
+          method: "PATCH",
+          body: JSON.stringify(payload),
+        },
+      ),
+    adminDeleteStandaloneInvoice: (invoiceId: string) =>
+      request<void>(`/api/v1/admin/billing/invoices/${invoiceId}`, {
         method: "DELETE",
       }),
 
