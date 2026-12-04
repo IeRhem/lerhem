@@ -40,6 +40,15 @@ export type TaskCreateIn = Schemas["TaskCreateIn"];
 export type PortalProjectOut = Schemas["PortalProjectOut"];
 export type PortalTaskOut = Schemas["PortalTaskOut"];
 export type NotificationOut = Schemas["NotificationOut"];
+export type TrackedRepositorySummaryOut = Schemas["TrackedRepositorySummaryOut"];
+export type TrackedRepositoryDetailOut = Schemas["TrackedRepositoryDetailOut"];
+export type PackageDependencyOut = Schemas["PackageDependencyOut"];
+export type SecurityAlertOut = Schemas["SecurityAlertOut"];
+export type RepoSyncOut = Schemas["RepoSyncOut"];
+export type RepoScanResultOut = Schemas["RepoScanResultOut"];
+export type ScanAllReposOut = Schemas["ScanAllReposOut"];
+export type EndpointMonitorOut = Schemas["EndpointMonitorOut"];
+export type EndpointMonitorCreateIn = Schemas["EndpointMonitorCreateIn"];
 
 export class ApiError extends Error {
   readonly status: number;
@@ -435,6 +444,64 @@ export function createApiClient(options: ApiClientOptions = {}) {
       }),
     adminDeleteDocument: (documentId: string) =>
       request<void>(`/api/v1/admin/documents/${documentId}`, {
+        method: "DELETE",
+      }),
+
+    // Admin Repos, Dependency Watchdog & Uptime
+    adminListTrackedRepos: () =>
+      request<TrackedRepositorySummaryOut[]>("/api/v1/admin/repos"),
+    adminSyncTrackedRepos: (includeForks = false) =>
+      request<RepoSyncOut>(
+        `/api/v1/admin/repos/sync?include_forks=${includeForks ? "true" : "false"}`,
+        { method: "POST" },
+      ),
+    adminGetTrackedRepo: (repoId: string) =>
+      request<TrackedRepositoryDetailOut>(`/api/v1/admin/repos/${repoId}`),
+    adminUpdateTrackedRepo: (
+      repoId: string,
+      payload: Schemas["TrackedRepositoryUpdateIn"],
+    ) =>
+      request<TrackedRepositorySummaryOut>(`/api/v1/admin/repos/${repoId}`, {
+        method: "PATCH",
+        body: JSON.stringify(payload),
+      }),
+    adminScanTrackedRepo: (repoId: string) =>
+      request<RepoScanResultOut>(`/api/v1/admin/repos/${repoId}/scan`, {
+        method: "POST",
+      }),
+    adminScanAllTrackedRepos: () =>
+      request<ScanAllReposOut>("/api/v1/admin/repos/scan-all", {
+        method: "POST",
+      }),
+    adminListSecurityAlerts: (status = "") =>
+      request<SecurityAlertOut[]>(
+        `/api/v1/admin/repos/alerts${status ? `?status=${encodeURIComponent(status)}` : ""}`,
+      ),
+    adminUpdateSecurityAlert: (
+      alertId: string,
+      payload: Schemas["SecurityAlertUpdateIn"],
+    ) =>
+      request<SecurityAlertOut>(`/api/v1/admin/repos/alerts/${alertId}`, {
+        method: "PATCH",
+        body: JSON.stringify(payload),
+      }),
+    adminListUptimeMonitors: () =>
+      request<EndpointMonitorOut[]>("/api/v1/admin/uptime"),
+    adminCreateUptimeMonitor: (payload: EndpointMonitorCreateIn) =>
+      request<EndpointMonitorOut>("/api/v1/admin/uptime", {
+        method: "POST",
+        body: JSON.stringify(payload),
+      }),
+    adminSyncUptimeMonitors: () =>
+      request<EndpointMonitorOut[]>("/api/v1/admin/uptime/sync", {
+        method: "POST",
+      }),
+    adminCheckUptimeMonitor: (monitorId: string) =>
+      request<EndpointMonitorOut>(`/api/v1/admin/uptime/${monitorId}/check`, {
+        method: "POST",
+      }),
+    adminDeleteUptimeMonitor: (monitorId: string) =>
+      request<void>(`/api/v1/admin/uptime/${monitorId}`, {
         method: "DELETE",
       }),
 

@@ -8,6 +8,7 @@ from projects.router import (
     billing_webhook_router,
     portal_projects_router,
 )
+from repos.router import admin_repos_router
 
 api = NinjaAPI(
     title="leRhem API",
@@ -34,4 +35,5 @@ api.add_router("/portal", portal_projects_router)
 api.add_router("/admin", admin_crm_router)
 api.add_router("/admin", admin_content_router)
 api.add_router("/admin", admin_projects_router)
+api.add_router("/admin", admin_repos_router)
 api.add_router("/webhooks", billing_webhook_router)

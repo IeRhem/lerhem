@@ -904,6 +904,168 @@
         "title": "ClientOrganizationUpdateIn",
         "type": "object"
       },
+      "EndpointMonitorCreateIn": {
+        "properties": {
+          "environment": {
+            "default": "CUSTOM",
+            "title": "Environment",
+            "type": "string"
+          },
+          "label": {
+            "maxLength": 180,
+            "minLength": 2,
+            "title": "Label",
+            "type": "string"
+          },
+          "project_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Project Id"
+          },
+          "url": {
+            "maxLength": 500,
+            "minLength": 8,
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "label",
+          "url"
+        ],
+        "title": "EndpointMonitorCreateIn",
+        "type": "object"
+      },
+      "EndpointMonitorOut": {
+        "properties": {
+          "consecutive_failures": {
+            "title": "Consecutive Failures",
+            "type": "integer"
+          },
+          "environment": {
+            "title": "Environment",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "is_active": {
+            "title": "Is Active",
+            "type": "boolean"
+          },
+          "is_up": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Is Up"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "last_checked_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Checked At"
+          },
+          "last_error": {
+            "title": "Last Error",
+            "type": "string"
+          },
+          "last_latency_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Latency Ms"
+          },
+          "last_status_code": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Status Code"
+          },
+          "project_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Project Id"
+          },
+          "project_name": {
+            "title": "Project Name",
+            "type": "string"
+          },
+          "ssl_days_remaining": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ssl Days Remaining"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "project_id",
+          "project_name",
+          "label",
+          "url",
+          "environment",
+          "is_active",
+          "last_status_code",
+          "last_latency_ms",
+          "is_up",
+          "ssl_days_remaining",
+          "last_error",
+          "consecutive_failures",
+          "last_checked_at"
+        ],
+        "title": "EndpointMonitorOut",
+        "type": "object"
+      },
       "GitHubRepoListOut": {
         "properties": {
           "authenticated": {
@@ -2165,6 +2327,78 @@
         "title": "NotificationOut",
         "type": "object"
       },
+      "PackageDependencyOut": {
+        "properties": {
+          "current_version": {
+            "title": "Current Version",
+            "type": "string"
+          },
+          "ecosystem": {
+            "title": "Ecosystem",
+            "type": "string"
+          },
+          "highest_severity": {
+            "title": "Highest Severity",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "is_dev": {
+            "title": "Is Dev",
+            "type": "boolean"
+          },
+          "is_vulnerable": {
+            "title": "Is Vulnerable",
+            "type": "boolean"
+          },
+          "last_checked_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Checked At"
+          },
+          "latest_version": {
+            "title": "Latest Version",
+            "type": "string"
+          },
+          "manifest_path": {
+            "title": "Manifest Path",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "update_type": {
+            "title": "Update Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "ecosystem",
+          "manifest_path",
+          "name",
+          "current_version",
+          "latest_version",
+          "update_type",
+          "is_dev",
+          "is_vulnerable",
+          "highest_severity",
+          "last_checked_at"
+        ],
+        "title": "PackageDependencyOut",
+        "type": "object"
+      },
       "PasswordChangeIn": {
         "properties": {
           "current_password": {
@@ -2621,6 +2855,61 @@
         "title": "RefreshIn",
         "type": "object"
       },
+      "RepoScanResultOut": {
+        "properties": {
+          "dependencies_found": {
+            "title": "Dependencies Found",
+            "type": "integer"
+          },
+          "full_name": {
+            "title": "Full Name",
+            "type": "string"
+          },
+          "major_upgrades": {
+            "title": "Major Upgrades",
+            "type": "integer"
+          },
+          "new_alerts": {
+            "title": "New Alerts",
+            "type": "integer"
+          },
+          "repository_id": {
+            "format": "uuid",
+            "title": "Repository Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "repository_id",
+          "full_name",
+          "dependencies_found",
+          "new_alerts",
+          "major_upgrades"
+        ],
+        "title": "RepoScanResultOut",
+        "type": "object"
+      },
+      "RepoSyncOut": {
+        "properties": {
+          "repos": {
+            "items": {
+              "$ref": "#/components/schemas/TrackedRepositorySummaryOut"
+            },
+            "title": "Repos",
+            "type": "array"
+          },
+          "synced_count": {
+            "title": "Synced Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "synced_count",
+          "repos"
+        ],
+        "title": "RepoSyncOut",
+        "type": "object"
+      },
       "RevokeOtherSessionsOut": {
         "properties": {
           "revoked_count": {
@@ -2650,6 +2939,167 @@
           "revoked_current"
         ],
         "title": "RevokeSessionOut",
+        "type": "object"
+      },
+      "ScanAllReposOut": {
+        "properties": {
+          "failed_count": {
+            "title": "Failed Count",
+            "type": "integer"
+          },
+          "scanned_count": {
+            "title": "Scanned Count",
+            "type": "integer"
+          },
+          "total_new_alerts": {
+            "title": "Total New Alerts",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "scanned_count",
+          "failed_count",
+          "total_new_alerts"
+        ],
+        "title": "ScanAllReposOut",
+        "type": "object"
+      },
+      "SecurityAlertOut": {
+        "properties": {
+          "advisory_id": {
+            "title": "Advisory Id",
+            "type": "string"
+          },
+          "affected_version": {
+            "title": "Affected Version",
+            "type": "string"
+          },
+          "ecosystem": {
+            "title": "Ecosystem",
+            "type": "string"
+          },
+          "first_seen_at": {
+            "format": "date-time",
+            "title": "First Seen At",
+            "type": "string"
+          },
+          "fixed_version": {
+            "title": "Fixed Version",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "package_name": {
+            "title": "Package Name",
+            "type": "string"
+          },
+          "reference_url": {
+            "title": "Reference Url",
+            "type": "string"
+          },
+          "repository_full_name": {
+            "title": "Repository Full Name",
+            "type": "string"
+          },
+          "repository_id": {
+            "format": "uuid",
+            "title": "Repository Id",
+            "type": "string"
+          },
+          "resolved_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resolved At"
+          },
+          "severity": {
+            "title": "Severity",
+            "type": "string"
+          },
+          "snoozed_until": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Snoozed Until"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "summary": {
+            "title": "Summary",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "repository_id",
+          "repository_full_name",
+          "advisory_id",
+          "source",
+          "package_name",
+          "ecosystem",
+          "severity",
+          "title",
+          "summary",
+          "affected_version",
+          "fixed_version",
+          "reference_url",
+          "status",
+          "snoozed_until",
+          "first_seen_at",
+          "resolved_at"
+        ],
+        "title": "SecurityAlertOut",
+        "type": "object"
+      },
+      "SecurityAlertUpdateIn": {
+        "properties": {
+          "snooze_days": {
+            "anyOf": [
+              {
+                "maximum": 90,
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Snooze Days"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "title": "SecurityAlertUpdateIn",
         "type": "object"
       },
       "SessionOut": {
@@ -3318,6 +3768,346 @@
           "user"
         ],
         "title": "TokenPairOut",
+        "type": "object"
+      },
+      "TrackedRepositoryDetailOut": {
+        "properties": {
+          "alerts": {
+            "items": {
+              "$ref": "#/components/schemas/SecurityAlertOut"
+            },
+            "title": "Alerts",
+            "type": "array"
+          },
+          "auto_scan_enabled": {
+            "title": "Auto Scan Enabled",
+            "type": "boolean"
+          },
+          "critical_or_high_alerts_count": {
+            "title": "Critical Or High Alerts Count",
+            "type": "integer"
+          },
+          "default_branch": {
+            "title": "Default Branch",
+            "type": "string"
+          },
+          "dependencies": {
+            "items": {
+              "$ref": "#/components/schemas/PackageDependencyOut"
+            },
+            "title": "Dependencies",
+            "type": "array"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "full_name": {
+            "title": "Full Name",
+            "type": "string"
+          },
+          "homepage": {
+            "title": "Homepage",
+            "type": "string"
+          },
+          "html_url": {
+            "title": "Html Url",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "is_archived": {
+            "title": "Is Archived",
+            "type": "boolean"
+          },
+          "is_monitored": {
+            "title": "Is Monitored",
+            "type": "boolean"
+          },
+          "is_private": {
+            "title": "Is Private",
+            "type": "boolean"
+          },
+          "last_scan_error": {
+            "title": "Last Scan Error",
+            "type": "string"
+          },
+          "last_scan_status": {
+            "title": "Last Scan Status",
+            "type": "string"
+          },
+          "last_scanned_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Scanned At"
+          },
+          "linked_project_names": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Linked Project Names",
+            "type": "array"
+          },
+          "major_upgrades_count": {
+            "title": "Major Upgrades Count",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "open_alerts_count": {
+            "title": "Open Alerts Count",
+            "type": "integer"
+          },
+          "outdated_dependencies": {
+            "title": "Outdated Dependencies",
+            "type": "integer"
+          },
+          "primary_language": {
+            "title": "Primary Language",
+            "type": "string"
+          },
+          "pushed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pushed At"
+          },
+          "stargazers_count": {
+            "title": "Stargazers Count",
+            "type": "integer"
+          },
+          "total_dependencies": {
+            "title": "Total Dependencies",
+            "type": "integer"
+          },
+          "vulnerable_dependencies": {
+            "title": "Vulnerable Dependencies",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "full_name",
+          "name",
+          "description",
+          "html_url",
+          "homepage",
+          "default_branch",
+          "primary_language",
+          "is_private",
+          "is_archived",
+          "stargazers_count",
+          "pushed_at",
+          "is_monitored",
+          "auto_scan_enabled",
+          "last_scanned_at",
+          "last_scan_status",
+          "last_scan_error",
+          "total_dependencies",
+          "outdated_dependencies",
+          "major_upgrades_count",
+          "vulnerable_dependencies",
+          "open_alerts_count",
+          "critical_or_high_alerts_count",
+          "linked_project_names",
+          "dependencies",
+          "alerts"
+        ],
+        "title": "TrackedRepositoryDetailOut",
+        "type": "object"
+      },
+      "TrackedRepositorySummaryOut": {
+        "properties": {
+          "auto_scan_enabled": {
+            "title": "Auto Scan Enabled",
+            "type": "boolean"
+          },
+          "critical_or_high_alerts_count": {
+            "title": "Critical Or High Alerts Count",
+            "type": "integer"
+          },
+          "default_branch": {
+            "title": "Default Branch",
+            "type": "string"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "full_name": {
+            "title": "Full Name",
+            "type": "string"
+          },
+          "homepage": {
+            "title": "Homepage",
+            "type": "string"
+          },
+          "html_url": {
+            "title": "Html Url",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "is_archived": {
+            "title": "Is Archived",
+            "type": "boolean"
+          },
+          "is_monitored": {
+            "title": "Is Monitored",
+            "type": "boolean"
+          },
+          "is_private": {
+            "title": "Is Private",
+            "type": "boolean"
+          },
+          "last_scan_error": {
+            "title": "Last Scan Error",
+            "type": "string"
+          },
+          "last_scan_status": {
+            "title": "Last Scan Status",
+            "type": "string"
+          },
+          "last_scanned_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Scanned At"
+          },
+          "linked_project_names": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Linked Project Names",
+            "type": "array"
+          },
+          "major_upgrades_count": {
+            "title": "Major Upgrades Count",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "open_alerts_count": {
+            "title": "Open Alerts Count",
+            "type": "integer"
+          },
+          "outdated_dependencies": {
+            "title": "Outdated Dependencies",
+            "type": "integer"
+          },
+          "primary_language": {
+            "title": "Primary Language",
+            "type": "string"
+          },
+          "pushed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pushed At"
+          },
+          "stargazers_count": {
+            "title": "Stargazers Count",
+            "type": "integer"
+          },
+          "total_dependencies": {
+            "title": "Total Dependencies",
+            "type": "integer"
+          },
+          "vulnerable_dependencies": {
+            "title": "Vulnerable Dependencies",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "full_name",
+          "name",
+          "description",
+          "html_url",
+          "homepage",
+          "default_branch",
+          "primary_language",
+          "is_private",
+          "is_archived",
+          "stargazers_count",
+          "pushed_at",
+          "is_monitored",
+          "auto_scan_enabled",
+          "last_scanned_at",
+          "last_scan_status",
+          "last_scan_error",
+          "total_dependencies",
+          "outdated_dependencies",
+          "major_upgrades_count",
+          "vulnerable_dependencies",
+          "open_alerts_count",
+          "critical_or_high_alerts_count",
+          "linked_project_names"
+        ],
+        "title": "TrackedRepositorySummaryOut",
+        "type": "object"
+      },
+      "TrackedRepositoryUpdateIn": {
+        "properties": {
+          "auto_scan_enabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Auto Scan Enabled"
+          },
+          "is_monitored": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Is Monitored"
+          }
+        },
+        "title": "TrackedRepositoryUpdateIn",
         "type": "object"
       },
       "UserOut": {
@@ -4609,6 +5399,314 @@
         ]
       }
     },
+    "/api/v1/admin/repos": {
+      "get": {
+        "operationId": "adminListTrackedRepos",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/TrackedRepositorySummaryOut"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "AdminJWTAuth": []
+          }
+        ],
+        "summary": "List Tracked Repos",
+        "tags": [
+          "Admin Repos & Watchdog"
+        ]
+      }
+    },
+    "/api/v1/admin/repos/alerts": {
+      "get": {
+        "operationId": "adminListSecurityAlerts",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Status",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SecurityAlertOut"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "AdminJWTAuth": []
+          }
+        ],
+        "summary": "List Security Alerts",
+        "tags": [
+          "Admin Repos & Watchdog"
+        ]
+      }
+    },
+    "/api/v1/admin/repos/alerts/{alert_id}": {
+      "patch": {
+        "operationId": "adminUpdateSecurityAlert",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "alert_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Alert Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SecurityAlertUpdateIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SecurityAlertOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "AdminJWTAuth": []
+          }
+        ],
+        "summary": "Update Security Alert",
+        "tags": [
+          "Admin Repos & Watchdog"
+        ]
+      }
+    },
+    "/api/v1/admin/repos/scan-all": {
+      "post": {
+        "operationId": "adminScanAllTrackedRepos",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScanAllReposOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "AdminJWTAuth": []
+          }
+        ],
+        "summary": "Scan All Repos Endpoint",
+        "tags": [
+          "Admin Repos & Watchdog"
+        ]
+      }
+    },
+    "/api/v1/admin/repos/sync": {
+      "post": {
+        "operationId": "adminSyncTrackedRepos",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "include_forks",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Include Forks",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RepoSyncOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "AdminJWTAuth": []
+          }
+        ],
+        "summary": "Sync Repos Endpoint",
+        "tags": [
+          "Admin Repos & Watchdog"
+        ]
+      }
+    },
+    "/api/v1/admin/repos/{repo_id}": {
+      "get": {
+        "operationId": "adminGetTrackedRepo",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "repo_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Repo Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrackedRepositoryDetailOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "AdminJWTAuth": []
+          }
+        ],
+        "summary": "Get Tracked Repo",
+        "tags": [
+          "Admin Repos & Watchdog"
+        ]
+      },
+      "patch": {
+        "operationId": "adminUpdateTrackedRepo",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "repo_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Repo Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TrackedRepositoryUpdateIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrackedRepositorySummaryOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "AdminJWTAuth": []
+          }
+        ],
+        "summary": "Update Tracked Repo",
+        "tags": [
+          "Admin Repos & Watchdog"
+        ]
+      }
+    },
+    "/api/v1/admin/repos/{repo_id}/scan": {
+      "post": {
+        "operationId": "adminScanTrackedRepo",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "repo_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Repo Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RepoScanResultOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "AdminJWTAuth": []
+          }
+        ],
+        "summary": "Scan Single Repo Endpoint",
+        "tags": [
+          "Admin Repos & Watchdog"
+        ]
+      }
+    },
     "/api/v1/admin/site-settings": {
       "get": {
         "operationId": "adminGetSiteSettings",
@@ -4888,6 +5986,172 @@
         "summary": "Admin Update Testimonial",
         "tags": [
           "Admin Content"
+        ]
+      }
+    },
+    "/api/v1/admin/uptime": {
+      "get": {
+        "operationId": "adminListUptimeMonitors",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/EndpointMonitorOut"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "AdminJWTAuth": []
+          }
+        ],
+        "summary": "List Uptime Monitors",
+        "tags": [
+          "Admin Repos & Watchdog"
+        ]
+      },
+      "post": {
+        "operationId": "adminCreateUptimeMonitor",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EndpointMonitorCreateIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EndpointMonitorOut"
+                }
+              }
+            },
+            "description": "Created"
+          }
+        },
+        "security": [
+          {
+            "AdminJWTAuth": []
+          }
+        ],
+        "summary": "Create Uptime Monitor",
+        "tags": [
+          "Admin Repos & Watchdog"
+        ]
+      }
+    },
+    "/api/v1/admin/uptime/sync": {
+      "post": {
+        "operationId": "adminSyncUptimeMonitors",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/EndpointMonitorOut"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "AdminJWTAuth": []
+          }
+        ],
+        "summary": "Sync And Check Uptime Monitors",
+        "tags": [
+          "Admin Repos & Watchdog"
+        ]
+      }
+    },
+    "/api/v1/admin/uptime/{monitor_id}": {
+      "delete": {
+        "operationId": "adminDeleteUptimeMonitor",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "monitor_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Monitor Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "security": [
+          {
+            "AdminJWTAuth": []
+          }
+        ],
+        "summary": "Delete Uptime Monitor",
+        "tags": [
+          "Admin Repos & Watchdog"
+        ]
+      }
+    },
+    "/api/v1/admin/uptime/{monitor_id}/check": {
+      "post": {
+        "operationId": "adminCheckUptimeMonitor",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "monitor_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Monitor Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EndpointMonitorOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "AdminJWTAuth": []
+          }
+        ],
+        "summary": "Check Single Uptime Monitor",
+        "tags": [
+          "Admin Repos & Watchdog"
         ]
       }
     },

@@ -404,6 +404,126 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/repos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Tracked Repos */
+        get: operations["adminListTrackedRepos"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/repos/alerts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Security Alerts */
+        get: operations["adminListSecurityAlerts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/repos/alerts/{alert_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update Security Alert */
+        patch: operations["adminUpdateSecurityAlert"];
+        trace?: never;
+    };
+    "/api/v1/admin/repos/scan-all": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Scan All Repos Endpoint */
+        post: operations["adminScanAllTrackedRepos"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/repos/sync": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Sync Repos Endpoint */
+        post: operations["adminSyncTrackedRepos"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/repos/{repo_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Tracked Repo */
+        get: operations["adminGetTrackedRepo"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update Tracked Repo */
+        patch: operations["adminUpdateTrackedRepo"];
+        trace?: never;
+    };
+    "/api/v1/admin/repos/{repo_id}/scan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Scan Single Repo Endpoint */
+        post: operations["adminScanTrackedRepo"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/site-settings": {
         parameters: {
             query?: never;
@@ -474,6 +594,75 @@ export interface paths {
         head?: never;
         /** Admin Update Testimonial */
         patch: operations["adminUpdateTestimonial"];
+        trace?: never;
+    };
+    "/api/v1/admin/uptime": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Uptime Monitors */
+        get: operations["adminListUptimeMonitors"];
+        put?: never;
+        /** Create Uptime Monitor */
+        post: operations["adminCreateUptimeMonitor"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/uptime/sync": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Sync And Check Uptime Monitors */
+        post: operations["adminSyncUptimeMonitors"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/uptime/{monitor_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete Uptime Monitor */
+        delete: operations["adminDeleteUptimeMonitor"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/uptime/{monitor_id}/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Check Single Uptime Monitor */
+        post: operations["adminCheckUptimeMonitor"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/auth/change-password": {
@@ -1354,6 +1543,54 @@ export interface components {
             /** Website */
             website?: string | null;
         };
+        /** EndpointMonitorCreateIn */
+        EndpointMonitorCreateIn: {
+            /**
+             * Environment
+             * @default CUSTOM
+             */
+            environment: string;
+            /** Label */
+            label: string;
+            /** Project Id */
+            project_id?: string | null;
+            /** Url */
+            url: string;
+        };
+        /** EndpointMonitorOut */
+        EndpointMonitorOut: {
+            /** Consecutive Failures */
+            consecutive_failures: number;
+            /** Environment */
+            environment: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Is Active */
+            is_active: boolean;
+            /** Is Up */
+            is_up: boolean | null;
+            /** Label */
+            label: string;
+            /** Last Checked At */
+            last_checked_at: string | null;
+            /** Last Error */
+            last_error: string;
+            /** Last Latency Ms */
+            last_latency_ms: number | null;
+            /** Last Status Code */
+            last_status_code: number | null;
+            /** Project Id */
+            project_id: string | null;
+            /** Project Name */
+            project_name: string;
+            /** Ssl Days Remaining */
+            ssl_days_remaining: number | null;
+            /** Url */
+            url: string;
+        };
         /** GitHubRepoListOut */
         GitHubRepoListOut: {
             /** Authenticated */
@@ -1869,6 +2106,34 @@ export interface components {
             /** Title */
             title: string;
         };
+        /** PackageDependencyOut */
+        PackageDependencyOut: {
+            /** Current Version */
+            current_version: string;
+            /** Ecosystem */
+            ecosystem: string;
+            /** Highest Severity */
+            highest_severity: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Is Dev */
+            is_dev: boolean;
+            /** Is Vulnerable */
+            is_vulnerable: boolean;
+            /** Last Checked At */
+            last_checked_at: string | null;
+            /** Latest Version */
+            latest_version: string;
+            /** Manifest Path */
+            manifest_path: string;
+            /** Name */
+            name: string;
+            /** Update Type */
+            update_type: string;
+        };
         /** PasswordChangeIn */
         PasswordChangeIn: {
             /**
@@ -2057,6 +2322,29 @@ export interface components {
             /** Refresh */
             refresh: string;
         };
+        /** RepoScanResultOut */
+        RepoScanResultOut: {
+            /** Dependencies Found */
+            dependencies_found: number;
+            /** Full Name */
+            full_name: string;
+            /** Major Upgrades */
+            major_upgrades: number;
+            /** New Alerts */
+            new_alerts: number;
+            /**
+             * Repository Id
+             * Format: uuid
+             */
+            repository_id: string;
+        };
+        /** RepoSyncOut */
+        RepoSyncOut: {
+            /** Repos */
+            repos: components["schemas"]["TrackedRepositorySummaryOut"][];
+            /** Synced Count */
+            synced_count: number;
+        };
         /** RevokeOtherSessionsOut */
         RevokeOtherSessionsOut: {
             /** Revoked Count */
@@ -2068,6 +2356,68 @@ export interface components {
             ok: boolean;
             /** Revoked Current */
             revoked_current: boolean;
+        };
+        /** ScanAllReposOut */
+        ScanAllReposOut: {
+            /** Failed Count */
+            failed_count: number;
+            /** Scanned Count */
+            scanned_count: number;
+            /** Total New Alerts */
+            total_new_alerts: number;
+        };
+        /** SecurityAlertOut */
+        SecurityAlertOut: {
+            /** Advisory Id */
+            advisory_id: string;
+            /** Affected Version */
+            affected_version: string;
+            /** Ecosystem */
+            ecosystem: string;
+            /**
+             * First Seen At
+             * Format: date-time
+             */
+            first_seen_at: string;
+            /** Fixed Version */
+            fixed_version: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Package Name */
+            package_name: string;
+            /** Reference Url */
+            reference_url: string;
+            /** Repository Full Name */
+            repository_full_name: string;
+            /**
+             * Repository Id
+             * Format: uuid
+             */
+            repository_id: string;
+            /** Resolved At */
+            resolved_at: string | null;
+            /** Severity */
+            severity: string;
+            /** Snoozed Until */
+            snoozed_until: string | null;
+            /** Source */
+            source: string;
+            /** Status */
+            status: string;
+            /** Summary */
+            summary: string;
+            /** Title */
+            title: string;
+        };
+        /** SecurityAlertUpdateIn */
+        SecurityAlertUpdateIn: {
+            /** Snooze Days */
+            snooze_days?: number | null;
+            /** Status */
+            status: string;
         };
         /** SessionOut */
         SessionOut: {
@@ -2359,6 +2709,125 @@ export interface components {
              */
             session_id: string;
             user: components["schemas"]["UserOut"];
+        };
+        /** TrackedRepositoryDetailOut */
+        TrackedRepositoryDetailOut: {
+            /** Alerts */
+            alerts: components["schemas"]["SecurityAlertOut"][];
+            /** Auto Scan Enabled */
+            auto_scan_enabled: boolean;
+            /** Critical Or High Alerts Count */
+            critical_or_high_alerts_count: number;
+            /** Default Branch */
+            default_branch: string;
+            /** Dependencies */
+            dependencies: components["schemas"]["PackageDependencyOut"][];
+            /** Description */
+            description: string;
+            /** Full Name */
+            full_name: string;
+            /** Homepage */
+            homepage: string;
+            /** Html Url */
+            html_url: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Is Archived */
+            is_archived: boolean;
+            /** Is Monitored */
+            is_monitored: boolean;
+            /** Is Private */
+            is_private: boolean;
+            /** Last Scan Error */
+            last_scan_error: string;
+            /** Last Scan Status */
+            last_scan_status: string;
+            /** Last Scanned At */
+            last_scanned_at: string | null;
+            /** Linked Project Names */
+            linked_project_names: string[];
+            /** Major Upgrades Count */
+            major_upgrades_count: number;
+            /** Name */
+            name: string;
+            /** Open Alerts Count */
+            open_alerts_count: number;
+            /** Outdated Dependencies */
+            outdated_dependencies: number;
+            /** Primary Language */
+            primary_language: string;
+            /** Pushed At */
+            pushed_at: string | null;
+            /** Stargazers Count */
+            stargazers_count: number;
+            /** Total Dependencies */
+            total_dependencies: number;
+            /** Vulnerable Dependencies */
+            vulnerable_dependencies: number;
+        };
+        /** TrackedRepositorySummaryOut */
+        TrackedRepositorySummaryOut: {
+            /** Auto Scan Enabled */
+            auto_scan_enabled: boolean;
+            /** Critical Or High Alerts Count */
+            critical_or_high_alerts_count: number;
+            /** Default Branch */
+            default_branch: string;
+            /** Description */
+            description: string;
+            /** Full Name */
+            full_name: string;
+            /** Homepage */
+            homepage: string;
+            /** Html Url */
+            html_url: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Is Archived */
+            is_archived: boolean;
+            /** Is Monitored */
+            is_monitored: boolean;
+            /** Is Private */
+            is_private: boolean;
+            /** Last Scan Error */
+            last_scan_error: string;
+            /** Last Scan Status */
+            last_scan_status: string;
+            /** Last Scanned At */
+            last_scanned_at: string | null;
+            /** Linked Project Names */
+            linked_project_names: string[];
+            /** Major Upgrades Count */
+            major_upgrades_count: number;
+            /** Name */
+            name: string;
+            /** Open Alerts Count */
+            open_alerts_count: number;
+            /** Outdated Dependencies */
+            outdated_dependencies: number;
+            /** Primary Language */
+            primary_language: string;
+            /** Pushed At */
+            pushed_at: string | null;
+            /** Stargazers Count */
+            stargazers_count: number;
+            /** Total Dependencies */
+            total_dependencies: number;
+            /** Vulnerable Dependencies */
+            vulnerable_dependencies: number;
+        };
+        /** TrackedRepositoryUpdateIn */
+        TrackedRepositoryUpdateIn: {
+            /** Auto Scan Enabled */
+            auto_scan_enabled?: boolean | null;
+            /** Is Monitored */
+            is_monitored?: boolean | null;
         };
         /** UserOut */
         UserOut: {
@@ -3139,6 +3608,186 @@ export interface operations {
             };
         };
     };
+    adminListTrackedRepos: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrackedRepositorySummaryOut"][];
+                };
+            };
+        };
+    };
+    adminListSecurityAlerts: {
+        parameters: {
+            query?: {
+                status?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecurityAlertOut"][];
+                };
+            };
+        };
+    };
+    adminUpdateSecurityAlert: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                alert_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SecurityAlertUpdateIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecurityAlertOut"];
+                };
+            };
+        };
+    };
+    adminScanAllTrackedRepos: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScanAllReposOut"];
+                };
+            };
+        };
+    };
+    adminSyncTrackedRepos: {
+        parameters: {
+            query?: {
+                include_forks?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RepoSyncOut"];
+                };
+            };
+        };
+    };
+    adminGetTrackedRepo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                repo_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrackedRepositoryDetailOut"];
+                };
+            };
+        };
+    };
+    adminUpdateTrackedRepo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                repo_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TrackedRepositoryUpdateIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrackedRepositorySummaryOut"];
+                };
+            };
+        };
+    };
+    adminScanTrackedRepo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                repo_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RepoScanResultOut"];
+                };
+            };
+        };
+    };
     adminGetSiteSettings: {
         parameters: {
             query?: never;
@@ -3315,6 +3964,112 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TestimonialAdminOut"];
+                };
+            };
+        };
+    };
+    adminListUptimeMonitors: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EndpointMonitorOut"][];
+                };
+            };
+        };
+    };
+    adminCreateUptimeMonitor: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EndpointMonitorCreateIn"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EndpointMonitorOut"];
+                };
+            };
+        };
+    };
+    adminSyncUptimeMonitors: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EndpointMonitorOut"][];
+                };
+            };
+        };
+    };
+    adminDeleteUptimeMonitor: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                monitor_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    adminCheckUptimeMonitor: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                monitor_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EndpointMonitorOut"];
                 };
             };
         };
