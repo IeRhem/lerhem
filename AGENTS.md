@@ -54,6 +54,11 @@ leRhem (Rhema Joseph) — personal portfolio, freelance operating system, and cl
 
 Package manager is `pnpm` for JS/TS and `uv` for Python (`apps/api`).
 
+## Git & GitHub Workflow
+
+- At the end of every completed change or phase, once verification (`uv run python manage.py test`, `pnpm generate:api` when API schemas change, `pnpm lint`, and `pnpm build`) passes, stage and commit the changes with a clear, descriptive commit message and push them to the active GitHub branch (`git push`).
+- Keep commits atomic per feature or phase and never commit `.env` files, secrets, or untracked scratch artifacts.
+
 <!-- BEGIN:nextjs-agent-feedback -->
 
 ## Report Next.js feedback
