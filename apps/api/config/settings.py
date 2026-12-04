@@ -62,6 +62,7 @@ INSTALLED_APPS = [
     "content",
     "notifications",
     "repos",
+    "analytics",
 ]
 
 MIDDLEWARE = [

@@ -4,6 +4,23 @@
  */
 
 export interface paths {
+    "/api/v1/admin/analytics/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Analytics Summary */
+        get: operations["adminGetAnalyticsSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/billing/invoices": {
         parameters: {
             query?: never;
@@ -754,6 +771,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/analytics/pageview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Track Pageview */
+        post: operations["trackPageView"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/change-password": {
         parameters: {
             query?: never;
@@ -1434,6 +1468,15 @@ export interface components {
              */
             updated_at: string;
         };
+        /** AnalyticsSummaryOut */
+        AnalyticsSummaryOut: {
+            delivery: components["schemas"]["DeliveryAnalyticsOut"];
+            funnel: components["schemas"]["FunnelAnalyticsOut"];
+            ops_health: components["schemas"]["OpsHealthAnalyticsOut"];
+            /** Revenue By Currency */
+            revenue_by_currency: components["schemas"]["CurrencyRevenueOut"][];
+            traffic: components["schemas"]["TrafficAnalyticsOut"];
+        };
         /** BillingInvoiceItemOut */
         BillingInvoiceItemOut: {
             /** Amount */
@@ -1712,6 +1755,45 @@ export interface components {
             /** Website */
             website?: string | null;
         };
+        /** CurrencyRevenueOut */
+        CurrencyRevenueOut: {
+            /** Collected */
+            collected: number;
+            /** Currency */
+            currency: string;
+            /** Draft */
+            draft: number;
+            /** Outstanding */
+            outstanding: number;
+            /** Overdue */
+            overdue: number;
+        };
+        /** DailyViewsOut */
+        DailyViewsOut: {
+            /** Date */
+            date: string;
+            /** Views */
+            views: number;
+        };
+        /** DeliveryAnalyticsOut */
+        DeliveryAnalyticsOut: {
+            /** Active Projects */
+            active_projects: number;
+            /** Completed Milestones */
+            completed_milestones: number;
+            /** Completed Projects */
+            completed_projects: number;
+            /** Done Tasks */
+            done_tasks: number;
+            /** Task Completion Rate Percent */
+            task_completion_rate_percent: number;
+            /** Total Milestones */
+            total_milestones: number;
+            /** Total Projects */
+            total_projects: number;
+            /** Total Tasks */
+            total_tasks: number;
+        };
         /** EndpointMonitorCreateIn */
         EndpointMonitorCreateIn: {
             /**
@@ -1759,6 +1841,25 @@ export interface components {
             ssl_days_remaining: number | null;
             /** Url */
             url: string;
+        };
+        /** FunnelAnalyticsOut */
+        FunnelAnalyticsOut: {
+            /** Accepted Proposals */
+            accepted_proposals: number;
+            /** Conversion Rate Percent */
+            conversion_rate_percent: number;
+            /** Converted */
+            converted: number;
+            /** In Review */
+            in_review: number;
+            /** Proposal Sent */
+            proposal_sent: number;
+            /** Proposal Win Rate Percent */
+            proposal_win_rate_percent: number;
+            /** Total Inquiries */
+            total_inquiries: number;
+            /** Total Proposals */
+            total_proposals: number;
         };
         /** GitHubRepoListOut */
         GitHubRepoListOut: {
@@ -2275,6 +2376,19 @@ export interface components {
             /** Title */
             title: string;
         };
+        /** OpsHealthAnalyticsOut */
+        OpsHealthAnalyticsOut: {
+            /** Critical Or High Alerts */
+            critical_or_high_alerts: number;
+            /** Endpoints Down */
+            endpoints_down: number;
+            /** Endpoints Up */
+            endpoints_up: number;
+            /** Open Security Alerts */
+            open_security_alerts: number;
+            /** Tracked Repos */
+            tracked_repos: number;
+        };
         /** PackageDependencyOut */
         PackageDependencyOut: {
             /** Current Version */
@@ -2303,6 +2417,21 @@ export interface components {
             /** Update Type */
             update_type: string;
         };
+        /** PageViewAckOut */
+        PageViewAckOut: {
+            /** Recorded */
+            recorded: boolean;
+        };
+        /** PageViewIn */
+        PageViewIn: {
+            /** Path */
+            path: string;
+            /**
+             * Referrer
+             * @default
+             */
+            referrer: string;
+        };
         /** PasswordChangeIn */
         PasswordChangeIn: {
             /**
@@ -2327,6 +2456,13 @@ export interface components {
              * Format: email
              */
             email: string;
+        };
+        /** PathCountOut */
+        PathCountOut: {
+            /** Label */
+            label: string;
+            /** Views */
+            views: number;
         };
         /** PortalProjectOut */
         PortalProjectOut: {
@@ -3231,6 +3367,21 @@ export interface components {
             /** Is Monitored */
             is_monitored?: boolean | null;
         };
+        /** TrafficAnalyticsOut */
+        TrafficAnalyticsOut: {
+            /** Daily Views */
+            daily_views: components["schemas"]["DailyViewsOut"][];
+            /** Days */
+            days: number;
+            /** Top Pages */
+            top_pages: components["schemas"]["PathCountOut"][];
+            /** Top Referrers */
+            top_referrers: components["schemas"]["PathCountOut"][];
+            /** Total Views */
+            total_views: number;
+            /** Unique Visitors */
+            unique_visitors: number;
+        };
         /** UserOut */
         UserOut: {
             /** Avatar Url */
@@ -3256,6 +3407,28 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    adminGetAnalyticsSummary: {
+        parameters: {
+            query?: {
+                days?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnalyticsSummaryOut"];
+                };
+            };
+        };
+    };
     adminListBillingInvoices: {
         parameters: {
             query?: never;
@@ -4674,6 +4847,30 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EndpointMonitorOut"];
+                };
+            };
+        };
+    };
+    trackPageView: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PageViewIn"];
+            };
+        };
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageViewAckOut"];
                 };
             };
         };

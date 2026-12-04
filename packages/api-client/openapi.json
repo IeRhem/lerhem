@@ -289,6 +289,38 @@
         "title": "AdminTaskOut",
         "type": "object"
       },
+      "AnalyticsSummaryOut": {
+        "properties": {
+          "delivery": {
+            "$ref": "#/components/schemas/DeliveryAnalyticsOut"
+          },
+          "funnel": {
+            "$ref": "#/components/schemas/FunnelAnalyticsOut"
+          },
+          "ops_health": {
+            "$ref": "#/components/schemas/OpsHealthAnalyticsOut"
+          },
+          "revenue_by_currency": {
+            "items": {
+              "$ref": "#/components/schemas/CurrencyRevenueOut"
+            },
+            "title": "Revenue By Currency",
+            "type": "array"
+          },
+          "traffic": {
+            "$ref": "#/components/schemas/TrafficAnalyticsOut"
+          }
+        },
+        "required": [
+          "revenue_by_currency",
+          "funnel",
+          "delivery",
+          "ops_health",
+          "traffic"
+        ],
+        "title": "AnalyticsSummaryOut",
+        "type": "object"
+      },
       "BillingInvoiceItemOut": {
         "properties": {
           "amount": {
@@ -1016,6 +1048,105 @@
         "title": "ClientOrganizationUpdateIn",
         "type": "object"
       },
+      "CurrencyRevenueOut": {
+        "properties": {
+          "collected": {
+            "title": "Collected",
+            "type": "number"
+          },
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "draft": {
+            "title": "Draft",
+            "type": "number"
+          },
+          "outstanding": {
+            "title": "Outstanding",
+            "type": "number"
+          },
+          "overdue": {
+            "title": "Overdue",
+            "type": "number"
+          }
+        },
+        "required": [
+          "currency",
+          "collected",
+          "outstanding",
+          "overdue",
+          "draft"
+        ],
+        "title": "CurrencyRevenueOut",
+        "type": "object"
+      },
+      "DailyViewsOut": {
+        "properties": {
+          "date": {
+            "title": "Date",
+            "type": "string"
+          },
+          "views": {
+            "title": "Views",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "date",
+          "views"
+        ],
+        "title": "DailyViewsOut",
+        "type": "object"
+      },
+      "DeliveryAnalyticsOut": {
+        "properties": {
+          "active_projects": {
+            "title": "Active Projects",
+            "type": "integer"
+          },
+          "completed_milestones": {
+            "title": "Completed Milestones",
+            "type": "integer"
+          },
+          "completed_projects": {
+            "title": "Completed Projects",
+            "type": "integer"
+          },
+          "done_tasks": {
+            "title": "Done Tasks",
+            "type": "integer"
+          },
+          "task_completion_rate_percent": {
+            "title": "Task Completion Rate Percent",
+            "type": "number"
+          },
+          "total_milestones": {
+            "title": "Total Milestones",
+            "type": "integer"
+          },
+          "total_projects": {
+            "title": "Total Projects",
+            "type": "integer"
+          },
+          "total_tasks": {
+            "title": "Total Tasks",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total_projects",
+          "active_projects",
+          "completed_projects",
+          "total_milestones",
+          "completed_milestones",
+          "total_tasks",
+          "done_tasks",
+          "task_completion_rate_percent"
+        ],
+        "title": "DeliveryAnalyticsOut",
+        "type": "object"
+      },
       "EndpointMonitorCreateIn": {
         "properties": {
           "environment": {
@@ -1176,6 +1307,54 @@
           "last_checked_at"
         ],
         "title": "EndpointMonitorOut",
+        "type": "object"
+      },
+      "FunnelAnalyticsOut": {
+        "properties": {
+          "accepted_proposals": {
+            "title": "Accepted Proposals",
+            "type": "integer"
+          },
+          "conversion_rate_percent": {
+            "title": "Conversion Rate Percent",
+            "type": "number"
+          },
+          "converted": {
+            "title": "Converted",
+            "type": "integer"
+          },
+          "in_review": {
+            "title": "In Review",
+            "type": "integer"
+          },
+          "proposal_sent": {
+            "title": "Proposal Sent",
+            "type": "integer"
+          },
+          "proposal_win_rate_percent": {
+            "title": "Proposal Win Rate Percent",
+            "type": "number"
+          },
+          "total_inquiries": {
+            "title": "Total Inquiries",
+            "type": "integer"
+          },
+          "total_proposals": {
+            "title": "Total Proposals",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total_inquiries",
+          "in_review",
+          "proposal_sent",
+          "converted",
+          "conversion_rate_percent",
+          "total_proposals",
+          "accepted_proposals",
+          "proposal_win_rate_percent"
+        ],
+        "title": "FunnelAnalyticsOut",
         "type": "object"
       },
       "GitHubRepoListOut": {
@@ -2439,6 +2618,39 @@
         "title": "NotificationOut",
         "type": "object"
       },
+      "OpsHealthAnalyticsOut": {
+        "properties": {
+          "critical_or_high_alerts": {
+            "title": "Critical Or High Alerts",
+            "type": "integer"
+          },
+          "endpoints_down": {
+            "title": "Endpoints Down",
+            "type": "integer"
+          },
+          "endpoints_up": {
+            "title": "Endpoints Up",
+            "type": "integer"
+          },
+          "open_security_alerts": {
+            "title": "Open Security Alerts",
+            "type": "integer"
+          },
+          "tracked_repos": {
+            "title": "Tracked Repos",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "tracked_repos",
+          "open_security_alerts",
+          "critical_or_high_alerts",
+          "endpoints_up",
+          "endpoints_down"
+        ],
+        "title": "OpsHealthAnalyticsOut",
+        "type": "object"
+      },
       "PackageDependencyOut": {
         "properties": {
           "current_version": {
@@ -2511,6 +2723,39 @@
         "title": "PackageDependencyOut",
         "type": "object"
       },
+      "PageViewAckOut": {
+        "properties": {
+          "recorded": {
+            "title": "Recorded",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "recorded"
+        ],
+        "title": "PageViewAckOut",
+        "type": "object"
+      },
+      "PageViewIn": {
+        "properties": {
+          "path": {
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Path",
+            "type": "string"
+          },
+          "referrer": {
+            "default": "",
+            "title": "Referrer",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path"
+        ],
+        "title": "PageViewIn",
+        "type": "object"
+      },
       "PasswordChangeIn": {
         "properties": {
           "current_password": {
@@ -2563,6 +2808,24 @@
           "email"
         ],
         "title": "PasswordResetRequestIn",
+        "type": "object"
+      },
+      "PathCountOut": {
+        "properties": {
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "views": {
+            "title": "Views",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "label",
+          "views"
+        ],
+        "title": "PathCountOut",
         "type": "object"
       },
       "PortalProjectOut": {
@@ -4883,6 +5146,53 @@
         "title": "TrackedRepositoryUpdateIn",
         "type": "object"
       },
+      "TrafficAnalyticsOut": {
+        "properties": {
+          "daily_views": {
+            "items": {
+              "$ref": "#/components/schemas/DailyViewsOut"
+            },
+            "title": "Daily Views",
+            "type": "array"
+          },
+          "days": {
+            "title": "Days",
+            "type": "integer"
+          },
+          "top_pages": {
+            "items": {
+              "$ref": "#/components/schemas/PathCountOut"
+            },
+            "title": "Top Pages",
+            "type": "array"
+          },
+          "top_referrers": {
+            "items": {
+              "$ref": "#/components/schemas/PathCountOut"
+            },
+            "title": "Top Referrers",
+            "type": "array"
+          },
+          "total_views": {
+            "title": "Total Views",
+            "type": "integer"
+          },
+          "unique_visitors": {
+            "title": "Unique Visitors",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "days",
+          "total_views",
+          "unique_visitors",
+          "top_pages",
+          "top_referrers",
+          "daily_views"
+        ],
+        "title": "TrafficAnalyticsOut",
+        "type": "object"
+      },
       "UserOut": {
         "properties": {
           "avatar_url": {
@@ -4936,6 +5246,44 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/v1/admin/analytics/summary": {
+      "get": {
+        "operationId": "adminGetAnalyticsSummary",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "days",
+            "required": false,
+            "schema": {
+              "default": 30,
+              "title": "Days",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnalyticsSummaryOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "AdminJWTAuth": []
+          }
+        ],
+        "summary": "Get Analytics Summary",
+        "tags": [
+          "Admin Analytics"
+        ]
+      }
+    },
     "/api/v1/admin/billing/invoices": {
       "get": {
         "operationId": "adminListBillingInvoices",
@@ -7249,6 +7597,38 @@
         "summary": "Check Single Uptime Monitor",
         "tags": [
           "Admin Repos & Watchdog"
+        ]
+      }
+    },
+    "/api/v1/analytics/pageview": {
+      "post": {
+        "operationId": "trackPageView",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PageViewIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageViewAckOut"
+                }
+              }
+            },
+            "description": "Accepted"
+          }
+        },
+        "summary": "Track Pageview",
+        "tags": [
+          "Public Analytics"
         ]
       }
     },

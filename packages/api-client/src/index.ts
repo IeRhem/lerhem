@@ -57,6 +57,7 @@ export type ProposalConvertOut = Schemas["ProposalConvertOut"];
 export type BillingInvoiceItemOut = Schemas["BillingInvoiceItemOut"];
 export type StandaloneInvoiceCreateIn = Schemas["StandaloneInvoiceCreateIn"];
 export type StandaloneInvoiceUpdateIn = Schemas["StandaloneInvoiceUpdateIn"];
+export type AnalyticsSummaryOut = Schemas["AnalyticsSummaryOut"];
 
 export class ApiError extends Error {
   readonly status: number;
@@ -568,6 +569,18 @@ export function createApiClient(options: ApiClientOptions = {}) {
     adminDeleteStandaloneInvoice: (invoiceId: string) =>
       request<void>(`/api/v1/admin/billing/invoices/${invoiceId}`, {
         method: "DELETE",
+      }),
+
+    // Analytics
+    adminGetAnalyticsSummary: (days = 30) =>
+      request<AnalyticsSummaryOut>(
+        `/api/v1/admin/analytics/summary?days=${encodeURIComponent(String(days))}`,
+      ),
+    trackPageView: (path: string, referrer = "") =>
+      request<Schemas["PageViewAckOut"]>("/api/v1/analytics/pageview", {
+        method: "POST",
+        body: JSON.stringify({ path, referrer }),
+        keepalive: true,
       }),
 
     // Client Portal

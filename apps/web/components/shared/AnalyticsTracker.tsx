@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import { usePathname } from "next/navigation";
+import { getDefaultApiBaseUrl } from "@lerhem/api-client";
 import { captureEvent } from "@/lib/analytics";
 
 export default function AnalyticsTracker() {
@@ -9,6 +10,19 @@ export default function AnalyticsTracker() {
 
   useEffect(() => {
     captureEvent("$pageview");
+    if (!pathname) return;
+    const apiBase = getDefaultApiBaseUrl();
+    void fetch(`${apiBase}/api/v1/analytics/pageview`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        path: pathname,
+        referrer: typeof document !== "undefined" ? document.referrer || "" : "",
+      }),
+      keepalive: true,
+    }).catch(() => {
+      // First-party analytics must never disrupt browsing
+    });
   }, [pathname]);
 
   useEffect(() => {

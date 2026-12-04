@@ -5,6 +5,7 @@ import {
   IconBell,
   IconBrandGithub,
   IconBriefcase,
+  IconChartBar,
   IconChecklist,
   IconExternalLink,
   IconInbox,
@@ -29,6 +30,7 @@ const navItems = [
   { href: "/tasks", label: "Tasks", icon: IconChecklist },
   { href: "/billing", label: "Billing", icon: IconReceipt },
   { href: "/repos", label: "Repos", icon: IconBrandGithub },
+  { href: "/analytics", label: "Analytics", icon: IconChartBar },
   { href: "/content", label: "Content", icon: IconArticle },
 ] as const;
 

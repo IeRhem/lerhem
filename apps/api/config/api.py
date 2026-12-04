@@ -1,5 +1,6 @@
 from ninja import NinjaAPI, Schema
 from accounts.router import router as auth_router
+from analytics.router import admin_analytics_router, public_analytics_router
 from content.router import admin_content_router, public_content_router
 from crm.proposals_router import admin_billing_router, public_proposals_router
 from crm.router import admin_crm_router, public_crm_router
@@ -30,6 +31,7 @@ def health_check(request):
 
 api.add_router("/auth", auth_router)
 api.add_router("/content", public_content_router)
+api.add_router("/analytics", public_analytics_router)
 api.add_router("/proposals", public_proposals_router)
 api.add_router("", public_crm_router)
 api.add_router("/notifications", notifications_router)
@@ -39,4 +41,5 @@ api.add_router("/admin", admin_billing_router)
 api.add_router("/admin", admin_content_router)
 api.add_router("/admin", admin_projects_router)
 api.add_router("/admin", admin_repos_router)
+api.add_router("/admin", admin_analytics_router)
 api.add_router("/webhooks", billing_webhook_router)
