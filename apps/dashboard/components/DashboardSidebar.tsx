@@ -2,15 +2,16 @@
 
 import {
   IconArticle,
-  IconBell,
   IconBrandGithub,
   IconBriefcase,
   IconChartBar,
   IconChecklist,
+  IconChevronRight,
   IconExternalLink,
   IconInbox,
   IconLayoutDashboard,
-  IconLogout,
+  IconLayoutSidebarLeftCollapse,
+  IconLayoutSidebarLeftExpand,
   IconMenu2,
   IconReceipt,
   IconSearch,
@@ -19,9 +20,8 @@ import {
 } from "@tabler/icons-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { BrandLogo, ThemeToggle } from "@lerhem/ui";
-import { logoutAction } from "@/app/actions/auth";
 
 const navGroups = [
   {
@@ -44,32 +44,49 @@ const navGroups = [
   },
 ] as const;
 
+const allNavItems = [
+  ...navGroups[0].items,
+  ...navGroups[1].items,
+  { href: "/account", label: "Account & Security", icon: IconUserCog },
+];
+
 export interface DashboardSidebarProps {
-  userInitials?: string;
-  userName?: string;
-  userEmail?: string;
-  unreadCount?: number;
+  children: ReactNode;
+  notificationsSlot?: ReactNode;
+  userFooterSlot?: ReactNode;
 }
 
 export default function DashboardSidebar({
-  userInitials = "LR",
-  userName = "leRhem Admin",
-  userEmail,
-  unreadCount = 0,
+  children,
+  notificationsSlot,
+  userFooterSlot,
 }: DashboardSidebarProps) {
   const pathname = usePathname();
   const drawerId = useId();
+  const sidebarId = useId();
   const searchId = useId();
   const searchInputRef = useRef<HTMLInputElement>(null);
   const mobileToggleRef = useRef<HTMLButtonElement>(null);
-  const [mobileOpen, setMobileOpen] = useState(false);
 
-  // Cmd/Ctrl + K focuses workspace search; Escape closes mobile drawer
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const [desktopCollapsed, setDesktopCollapsed] = useState(false);
+
+  const activeItem =
+    allNavItems.find(
+      (item) => pathname === item.href || pathname.startsWith(`${item.href}/`),
+    ) ?? allNavItems[0];
+
+  // Cmd/Ctrl+K focuses search; Cmd/Ctrl+B toggles desktop inset sidebar; Escape closes mobile drawer
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
         event.preventDefault();
-        searchInputRef.current?.focus();
+        setDesktopCollapsed(false);
+        requestAnimationFrame(() => searchInputRef.current?.focus());
+      }
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "b") {
+        event.preventDefault();
+        setDesktopCollapsed((prev) => !prev);
       }
       if (event.key === "Escape" && mobileOpen) {
         setMobileOpen(false);
@@ -91,10 +108,10 @@ export default function DashboardSidebar({
   }, [mobileOpen]);
 
   const sidebarContent = (
-    <div className="flex h-full flex-col justify-between gap-4 overflow-y-auto p-4">
-      <div className="space-y-5">
-        {/* Brand + Notifications */}
-        <div className="flex items-center justify-between gap-2 px-1">
+    <div className="flex h-full flex-col justify-between gap-4 overflow-y-auto px-3 py-4">
+      <div className="space-y-4">
+        {/* Brand Header */}
+        <div className="flex items-center justify-between gap-2 px-1.5">
           <Link
             href="/overview"
             aria-label="leRhem overview"
@@ -104,47 +121,26 @@ export default function DashboardSidebar({
             <BrandLogo size="sm" />
           </Link>
 
-          <div className="flex items-center gap-1.5">
-            <Link
-              href="/overview#notifications-heading"
-              onClick={() => setMobileOpen(false)}
-              aria-label={
-                unreadCount > 0
-                  ? `Notifications (${unreadCount} unread)`
-                  : "Notifications"
-              }
-              className="relative flex size-9 items-center justify-center rounded-lg border border-border/70 bg-background text-foreground transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-            >
-              <IconBell size={16} stroke={1.75} aria-hidden="true" />
-              {unreadCount > 0 && (
-                <span
-                  aria-hidden="true"
-                  className="absolute top-1.5 end-1.5 size-2 rounded-xs bg-primary ring-2 ring-background"
-                />
-              )}
-            </Link>
-
-            <button
-              type="button"
-              onClick={() => setMobileOpen(false)}
-              aria-label="Close navigation menu"
-              className="flex size-9 items-center justify-center rounded-lg border border-border/70 bg-background text-foreground transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring lg:hidden"
-            >
-              <IconX size={16} stroke={1.75} aria-hidden="true" />
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={() => setMobileOpen(false)}
+            aria-label="Close navigation menu"
+            className="flex size-8 items-center justify-center rounded-lg border border-border/70 bg-card text-foreground transition-colors hover:bg-background focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring lg:hidden"
+          >
+            <IconX size={16} stroke={1.75} aria-hidden="true" />
+          </button>
         </div>
 
         {/* Workspace Search */}
-        <search aria-label="Workspace search">
+        <search aria-label="Workspace search" className="px-0.5">
           <form
             action="/projects"
             method="GET"
             onSubmit={() => setMobileOpen(false)}
-            className="flex h-10 items-center gap-2 rounded-xl border border-border/70 bg-background px-3 shadow-xs focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ring"
+            className="flex h-9 items-center gap-2 rounded-lg border border-border/70 bg-background/80 px-2.5 shadow-2xs focus-within:bg-background focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ring"
           >
             <IconSearch
-              size={15}
+              size={14}
               stroke={1.75}
               className="shrink-0 text-muted-foreground"
               aria-hidden="true"
@@ -163,20 +159,20 @@ export default function DashboardSidebar({
               spellCheck={false}
               className="min-w-0 flex-1 bg-transparent text-xs text-foreground placeholder:text-muted-foreground focus:outline-none"
             />
-            <kbd className="hidden rounded-md bg-muted px-1.5 py-0.5 font-mono text-[10px] font-medium text-muted-foreground sm:inline-block">
+            <kbd className="hidden rounded bg-muted px-1.5 py-0.5 font-mono text-[10px] font-medium text-muted-foreground sm:inline-block">
               ⌘K
             </kbd>
           </form>
         </search>
 
         {/* Grouped Navigation */}
-        <nav aria-label="Primary" className="space-y-5">
+        <nav aria-label="Primary" className="space-y-4">
           {navGroups.map((group) => (
-            <div key={group.label} className="space-y-1.5">
+            <div key={group.label} className="space-y-1">
               <p className="px-2.5 text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">
                 {group.label}
               </p>
-              <ul className="space-y-1 list-none">
+              <ul className="space-y-0.5 list-none">
                 {group.items.map((item) => {
                   const Icon = item.icon;
                   const isActive =
@@ -188,13 +184,20 @@ export default function DashboardSidebar({
                         href={item.href}
                         aria-current={isActive ? "page" : undefined}
                         onClick={() => setMobileOpen(false)}
-                        className={`flex min-h-10 w-full items-center gap-2.5 rounded-xl px-3 py-2 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${
+                        className={`flex min-h-9 w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${
                           isActive
-                            ? "bg-foreground font-semibold text-background shadow-xs"
-                            : "font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
+                            ? "bg-card font-semibold text-foreground shadow-xs ring-1 ring-border/70"
+                            : "font-medium text-muted-foreground hover:bg-background/70 hover:text-foreground"
                         }`}
                       >
-                        <Icon size={17} stroke={1.75} aria-hidden="true" />
+                        <Icon
+                          size={16}
+                          stroke={isActive ? 2 : 1.75}
+                          className={
+                            isActive ? "text-secondary" : "text-muted-foreground"
+                          }
+                          aria-hidden="true"
+                        />
                         <span className="truncate">{item.label}</span>
                       </Link>
                     </li>
@@ -206,108 +209,43 @@ export default function DashboardSidebar({
         </nav>
       </div>
 
-      {/* Bottom Utility + Account Section */}
-      <div className="space-y-2 border-t border-border pt-3">
-        <div className="space-y-0.5">
+      {/* Bottom Secondary Links + User Footer */}
+      <div className="space-y-2.5 pt-2">
+        <div className="space-y-0.5 border-t border-border/70 pt-2.5">
           <Link
             href="/portal"
             onClick={() => setMobileOpen(false)}
-            className="flex min-h-9 items-center justify-between rounded-lg px-2.5 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            className="flex min-h-8 items-center justify-between rounded-lg px-2.5 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-background/70 hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           >
             <span>Client Portal</span>
-            <IconExternalLink size={14} stroke={1.75} aria-hidden="true" />
+            <IconExternalLink size={13} stroke={1.75} aria-hidden="true" />
           </Link>
           <Link
             href="/account"
             onClick={() => setMobileOpen(false)}
             aria-current={pathname === "/account" ? "page" : undefined}
-            className={`flex min-h-9 items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${
+            className={`flex min-h-8 items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${
               pathname === "/account"
-                ? "bg-muted font-semibold text-foreground"
-                : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                ? "bg-card font-semibold text-foreground shadow-xs ring-1 ring-border/70"
+                : "text-muted-foreground hover:bg-background/70 hover:text-foreground"
             }`}
           >
-            <IconUserCog size={15} stroke={1.75} aria-hidden="true" />
+            <IconUserCog size={14} stroke={1.75} aria-hidden="true" />
             <span>Account &amp; Security</span>
           </Link>
           <ThemeToggle variant="compact-label" />
         </div>
 
-        <div className="flex items-center justify-between gap-2 rounded-xl border border-border/70 bg-background p-2.5">
-          <div className="flex min-w-0 items-center gap-2.5">
-            <span className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-border/70 bg-primary/35 text-xs font-bold text-foreground">
-              {userInitials}
-            </span>
-            <div className="min-w-0">
-              <p className="truncate text-xs font-semibold text-foreground">
-                {userName}
-              </p>
-              {userEmail && (
-                <p className="truncate text-[11px] text-muted-foreground">
-                  {userEmail}
-                </p>
-              )}
-            </div>
-          </div>
-
-          <form action={logoutAction}>
-            <button
-              type="submit"
-              aria-label="Sign out"
-              title="Sign out"
-              className="flex size-8 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-            >
-              <IconLogout size={16} stroke={1.75} aria-hidden="true" />
-            </button>
-          </form>
-        </div>
+        {userFooterSlot}
       </div>
     </div>
   );
 
   return (
-    <>
-      {/* Mobile / Tablet Sticky Top Bar */}
-      <header className="print-hidden sticky top-0 z-40 flex h-16 items-center justify-between gap-3 border-b border-border/70 bg-background/90 px-4 backdrop-blur-md lg:hidden">
-        <div className="flex items-center gap-2.5">
-          <button
-            ref={mobileToggleRef}
-            type="button"
-            aria-label="Open navigation menu"
-            aria-controls={drawerId}
-            aria-expanded={mobileOpen}
-            onClick={() => setMobileOpen(true)}
-            className="flex size-10 items-center justify-center rounded-xl border border-border/70 bg-card text-foreground shadow-xs hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-          >
-            <IconMenu2 size={18} stroke={1.75} aria-hidden="true" />
-          </button>
-          <Link
-            href="/overview"
-            aria-label="leRhem overview"
-            className="inline-flex items-center rounded-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
-          >
-            <BrandLogo size="sm" />
-          </Link>
-        </div>
-
-        <Link
-          href="/overview#notifications-heading"
-          aria-label={
-            unreadCount > 0
-              ? `Notifications (${unreadCount} unread)`
-              : "Notifications"
-          }
-          className="relative flex size-10 items-center justify-center rounded-xl border border-border/70 bg-card text-foreground shadow-xs hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-        >
-          <IconBell size={18} stroke={1.75} aria-hidden="true" />
-          {unreadCount > 0 && (
-            <span
-              aria-hidden="true"
-              className="absolute top-2 end-2 size-2 rounded-xs bg-primary ring-2 ring-card"
-            />
-          )}
-        </Link>
-      </header>
+    <div className="min-h-dvh bg-muted/65 text-foreground lg:flex">
+      <a href="#main-content" className="skip-link visually-hidden">
+        Skip to main content
+      </a>
 
       {/* Mobile Slide-Over Drawer */}
       {mobileOpen && (
@@ -321,20 +259,110 @@ export default function DashboardSidebar({
           <aside
             id={drawerId}
             aria-label="Dashboard navigation"
-            className="relative z-10 flex h-dvh w-72 max-w-[85vw] flex-col border-e border-border bg-card shadow-xl"
+            className="relative z-10 flex h-dvh w-72 max-w-[85vw] flex-col border-e border-border bg-muted shadow-xl"
           >
             {sidebarContent}
           </aside>
         </div>
       )}
 
-      {/* Desktop Persistent Sidebar */}
+      {/* Desktop Inset Sidebar (sits flush on muted shell backdrop) */}
       <aside
+        id={sidebarId}
         aria-label="Dashboard navigation"
-        className="print-hidden sticky top-0 hidden h-dvh w-64 shrink-0 border-e border-border bg-card lg:block"
+        aria-hidden={desktopCollapsed || undefined}
+        className={`print-hidden sticky top-0 hidden h-dvh shrink-0 overflow-hidden transition-[width,opacity] duration-200 ease-out motion-reduce:transition-none lg:block ${
+          desktopCollapsed ? "w-0 opacity-0 pointer-events-none" : "w-64 opacity-100"
+        }`}
       >
-        {sidebarContent}
+        <div className="h-full w-64">{sidebarContent}</div>
       </aside>
-    </>
+
+      {/* Inset Elevated Main Surface */}
+      <div className="flex min-h-dvh min-w-0 flex-1 flex-col bg-background lg:my-2.5 lg:me-2.5 lg:min-h-[calc(100dvh-1.25rem)] lg:rounded-2xl lg:border lg:border-border/80 lg:shadow-xs">
+        {/* Compact Inset Top Header */}
+        <header className="print-hidden sticky top-0 z-30 flex h-14 shrink-0 items-center justify-between gap-3 border-b border-border/70 bg-background/90 px-4 backdrop-blur-md lg:rounded-t-2xl lg:px-6">
+          <div className="flex min-w-0 items-center gap-2.5">
+            {/* Mobile Drawer Trigger */}
+            <button
+              ref={mobileToggleRef}
+              type="button"
+              aria-label="Open navigation menu"
+              aria-controls={drawerId}
+              aria-expanded={mobileOpen}
+              onClick={() => setMobileOpen(true)}
+              className="flex size-8 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring lg:hidden"
+            >
+              <IconMenu2 size={18} stroke={1.75} aria-hidden="true" />
+            </button>
+
+            {/* Desktop Sidebar Collapse Toggle */}
+            <button
+              type="button"
+              aria-label={
+                desktopCollapsed ? "Expand sidebar (⌘B)" : "Collapse sidebar (⌘B)"
+              }
+              aria-controls={sidebarId}
+              aria-expanded={!desktopCollapsed}
+              title={desktopCollapsed ? "Expand sidebar (⌘B)" : "Collapse sidebar (⌘B)"}
+              onClick={() => setDesktopCollapsed((prev) => !prev)}
+              className="hidden size-8 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring lg:flex"
+            >
+              {desktopCollapsed ? (
+                <IconLayoutSidebarLeftExpand
+                  size={18}
+                  stroke={1.75}
+                  aria-hidden="true"
+                />
+              ) : (
+                <IconLayoutSidebarLeftCollapse
+                  size={18}
+                  stroke={1.75}
+                  aria-hidden="true"
+                />
+              )}
+            </button>
+
+            <span
+              aria-hidden="true"
+              className="h-4 w-px bg-border"
+            />
+
+            <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-1.5 text-sm">
+              <Link
+                href="/overview"
+                className="hidden text-muted-foreground transition-colors hover:text-foreground sm:inline"
+              >
+                Admin OS
+              </Link>
+              <IconChevronRight
+                size={14}
+                stroke={1.75}
+                className="hidden shrink-0 text-muted-foreground/70 sm:inline"
+                aria-hidden="true"
+              />
+              <span className="truncate font-medium text-foreground">
+                {activeItem.label}
+              </span>
+            </nav>
+          </div>
+
+          <div className="flex items-center gap-2">
+            {notificationsSlot}
+          </div>
+        </header>
+
+        {/* Scrollable Page Content */}
+        <div className="min-w-0 flex-1 px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
+          <main
+            id="main-content"
+            tabIndex={-1}
+            className="mx-auto w-full max-w-[82rem] min-w-0 outline-none"
+          >
+            {children}
+          </main>
+        </div>
+      </div>
+    </div>
   );
 }
