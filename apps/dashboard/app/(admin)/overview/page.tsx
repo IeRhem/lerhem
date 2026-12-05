@@ -4,17 +4,20 @@ import { Suspense } from "react";
 import {
   IconArrowRight,
   IconArticle,
+  IconBrandGithub,
   IconBrandWhatsapp,
   IconBriefcase,
+  IconChartBar,
+  IconChecklist,
   IconChevronRight,
   IconClock,
   IconExternalLink,
-  IconFolders,
   IconInbox,
   IconMailForward,
   IconMarkdown,
   IconPlus,
-  IconUserCog,
+  IconReceipt,
+  IconShieldExclamation,
 } from "@tabler/icons-react";
 import { createApiClient } from "@lerhem/api-client";
 import { OverviewSkeleton } from "@/components/AdminSkeletons";
@@ -32,28 +35,34 @@ export const metadata: Metadata = {
 
 const quickActions = [
   {
-    href: "/projects",
-    title: "Clients, Milestones & Tasks",
-    description: "Track project delivery and client portal visibility.",
-    icon: IconFolders,
+    href: "/tasks",
+    title: "Cross-Project Task Board",
+    description: "Manage Kanban deliverables and client-visible progress.",
+    icon: IconChecklist,
+  },
+  {
+    href: "/billing",
+    title: "Proposals & Billing Ledger",
+    description: "Send proposals, convert accepted work, and track invoices.",
+    icon: IconReceipt,
+  },
+  {
+    href: "/repos",
+    title: "Repo Watchdog & Uptime",
+    description: "Inspect package vulnerabilities, upgrades, and SSL health.",
+    icon: IconBrandGithub,
+  },
+  {
+    href: "/analytics",
+    title: "Revenue & Traffic Analytics",
+    description: "Review multi-currency cashflow, funnel, and web traffic.",
+    icon: IconChartBar,
   },
   {
     href: "/content",
     title: "Publish Case Study or Article",
-    description: "Draft or publish Markdown work to lerhem.dev.",
+    description: "Draft or publish Markdown work to lerhem.space.",
     icon: IconMarkdown,
-  },
-  {
-    href: "/content?tab=contact",
-    title: "Contact & WhatsApp Channels",
-    description: "Update public contact email, location, and wa.me link.",
-    icon: IconBrandWhatsapp,
-  },
-  {
-    href: "/account",
-    title: "Admin Profile & Password",
-    description: "Manage sign-in credentials and display name.",
-    icon: IconUserCog,
   },
 ] as const;
 
@@ -73,7 +82,8 @@ async function OverviewData() {
   const statusParts = [
     `${overview.new_inquiries} new ${overview.new_inquiries === 1 ? "inquiry" : "inquiries"}`,
     `${overview.active_projects} active ${overview.active_projects === 1 ? "project" : "projects"}`,
-    `${overview.unread_notifications} unread ${overview.unread_notifications === 1 ? "alert" : "alerts"}`,
+    `${overview.open_tasks ?? 0} open ${(overview.open_tasks ?? 0) === 1 ? "task" : "tasks"}`,
+    `${overview.open_security_alerts ?? 0} security ${(overview.open_security_alerts ?? 0) === 1 ? "alert" : "alerts"}`,
   ];
 
   return (
@@ -209,7 +219,7 @@ async function OverviewData() {
                   </h2>
                   <p className="max-w-prose text-sm text-muted-foreground">
                     Add a client organization or publish a case study to
-                    lerhem.dev.
+                    lerhem.space.
                   </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2.5 pt-1">
@@ -314,6 +324,99 @@ async function OverviewData() {
                 </p>
               </div>
             </Link>
+
+            <Link
+              href="/repos"
+              className="group flex min-w-0 flex-col justify-between gap-4 rounded-2xl border border-border bg-card p-5 shadow-xs transition-colors hover:border-secondary/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-muted text-foreground">
+                  <IconShieldExclamation size={18} stroke={1.75} aria-hidden="true" />
+                </span>
+                <StatusBadge
+                  tone={
+                    (overview.critical_security_alerts ?? 0) > 0 ||
+                    (overview.down_monitors ?? 0) > 0
+                      ? "destructive"
+                      : "neutral"
+                  }
+                  className="tabular-nums"
+                >
+                  {(overview.down_monitors ?? 0) > 0
+                    ? `${overview.down_monitors} down`
+                    : `${overview.tracked_repos ?? 0} repos`}
+                </StatusBadge>
+              </div>
+              <div>
+                <p className="font-heading text-3xl font-bold text-foreground tabular-nums">
+                  {overview.open_security_alerts ?? 0}
+                </p>
+                <p className="mt-0.5 text-xs font-medium text-muted-foreground">
+                  Open security alerts
+                  {(overview.critical_security_alerts ?? 0) > 0
+                    ? ` · ${overview.critical_security_alerts} critical/high`
+                    : ""}
+                </p>
+              </div>
+            </Link>
+
+            <Link
+              href="/billing"
+              className="group flex min-w-0 flex-col justify-between gap-4 rounded-2xl border border-border bg-card p-5 shadow-xs transition-colors hover:border-secondary/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-muted text-foreground">
+                  <IconReceipt size={18} stroke={1.75} aria-hidden="true" />
+                </span>
+                <StatusBadge
+                  tone={
+                    (overview.pending_proposals ?? 0) > 0
+                      ? "secondary"
+                      : "neutral"
+                  }
+                  className="tabular-nums"
+                >
+                  {overview.pending_proposals ?? 0} sent
+                </StatusBadge>
+              </div>
+              <div>
+                <p className="font-heading text-3xl font-bold text-foreground tabular-nums">
+                  {overview.outstanding_invoices_count}
+                </p>
+                <p className="mt-0.5 text-xs font-medium text-muted-foreground">
+                  Unpaid invoices · {overview.paid_invoices_count} paid
+                </p>
+              </div>
+            </Link>
+
+            <Link
+              href="/tasks"
+              className="group flex min-w-0 flex-col justify-between gap-4 rounded-2xl border border-border bg-card p-5 shadow-xs transition-colors hover:border-secondary/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-muted text-foreground">
+                  <IconChecklist size={18} stroke={1.75} aria-hidden="true" />
+                </span>
+                <StatusBadge
+                  tone={
+                    (overview.overdue_tasks ?? 0) > 0
+                      ? "destructive"
+                      : "neutral"
+                  }
+                  className="tabular-nums"
+                >
+                  {overview.overdue_tasks ?? 0} overdue
+                </StatusBadge>
+              </div>
+              <div>
+                <p className="font-heading text-3xl font-bold text-foreground tabular-nums">
+                  {overview.open_tasks ?? 0}
+                </p>
+                <p className="mt-0.5 text-xs font-medium text-muted-foreground">
+                  Open tasks across projects
+                </p>
+              </div>
+            </Link>
           </section>
 
           {/* Recent Inquiries Feed */}
@@ -349,7 +452,7 @@ async function OverviewData() {
               <div className="space-y-1 p-6 text-sm text-muted-foreground">
                 <p className="font-medium text-foreground">No inquiries yet</p>
                 <p>
-                  New leads submitted on lerhem.dev/contact will appear here
+                  New leads submitted on lerhem.space/contact will appear here
                   automatically.
                 </p>
               </div>

@@ -98,6 +98,7 @@ class PackageDependency(models.Model):
     name = models.CharField(max_length=200)
     current_version = models.CharField(max_length=80, blank=True, default="")
     latest_version = models.CharField(max_length=80, blank=True, default="")
+    notified_latest_version = models.CharField(max_length=80, blank=True, default="")
     update_type = models.CharField(
         max_length=16,
         choices=UpdateType.choices,

@@ -1,6 +1,6 @@
 import { Suspense, type ReactNode } from "react";
 import { createApiClient } from "@lerhem/api-client";
-import DashboardNavbar from "@/components/DashboardNavbar";
+import DashboardSidebar from "@/components/DashboardSidebar";
 import { getActiveSession } from "@/lib/session";
 
 function computeInitials(nameOrEmail: string): string {
@@ -11,10 +11,10 @@ function computeInitials(nameOrEmail: string): string {
   return nameOrEmail.slice(0, 2).toUpperCase() || "LR";
 }
 
-async function AuthenticatedNavbar() {
+async function AuthenticatedSidebar() {
   const session = await getActiveSession();
   if (!session) {
-    return <DashboardNavbar />;
+    return <DashboardSidebar />;
   }
 
   let unreadCount = 0;
@@ -30,7 +30,7 @@ async function AuthenticatedNavbar() {
   const displayName = session.user.full_name || session.user.email;
 
   return (
-    <DashboardNavbar
+    <DashboardSidebar
       userName={displayName}
       userEmail={session.user.email}
       userInitials={computeInitials(displayName)}
@@ -41,24 +41,34 @@ async function AuthenticatedNavbar() {
 
 export default function DashboardShell({ children }: { children: ReactNode }) {
   return (
-    <div className="min-h-dvh bg-muted/50 text-foreground">
+    <div className="min-h-dvh bg-muted/50 text-foreground lg:flex">
       <a href="#main-content" className="skip-link visually-hidden">
         Skip to main content
       </a>
 
       <Suspense
         fallback={
-          <div
-            aria-hidden="true"
-            className="fixed inset-x-0 top-0 z-40 h-[4.5rem] border-b border-border/60 bg-background/85 backdrop-blur-md"
-          />
+          <>
+            <div
+              aria-hidden="true"
+              className="sticky top-0 z-40 h-16 border-b border-border/70 bg-background/90 lg:hidden"
+            />
+            <div
+              aria-hidden="true"
+              className="hidden h-dvh w-64 shrink-0 border-e border-border bg-card lg:block"
+            />
+          </>
         }
       >
-        <AuthenticatedNavbar />
+        <AuthenticatedSidebar />
       </Suspense>
 
-      <div className="mx-auto flex w-full max-w-[88rem] flex-col px-4 pt-24 pb-12 sm:px-8 sm:pt-28">
-        <main id="main-content" tabIndex={-1} className="min-w-0 flex-1 outline-none">
+      <div className="min-w-0 flex-1 px-4 py-6 sm:px-8 sm:py-8 lg:px-10 lg:py-10">
+        <main
+          id="main-content"
+          tabIndex={-1}
+          className="mx-auto w-full max-w-[84rem] min-w-0 outline-none"
+        >
           {children}
         </main>
       </div>

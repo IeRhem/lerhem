@@ -1215,6 +1215,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/portal/billing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Portal Get Billing */
+        get: operations["portalGetBilling"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/portal/milestones/{milestone_id}/approve": {
         parameters: {
             query?: never;
@@ -1367,24 +1384,59 @@ export interface components {
         AdminOverviewOut: {
             /** Active Projects */
             active_projects: number;
+            /**
+             * Critical Security Alerts
+             * @default 0
+             */
+            critical_security_alerts: number;
+            /**
+             * Down Monitors
+             * @default 0
+             */
+            down_monitors: number;
             /** New Inquiries */
             new_inquiries: number;
+            /**
+             * Open Security Alerts
+             * @default 0
+             */
+            open_security_alerts: number;
+            /**
+             * Open Tasks
+             * @default 0
+             */
+            open_tasks: number;
             /**
              * Outstanding Invoices Count
              * @default 0
              */
             outstanding_invoices_count: number;
             /**
+             * Overdue Tasks
+             * @default 0
+             */
+            overdue_tasks: number;
+            /**
              * Paid Invoices Count
              * @default 0
              */
             paid_invoices_count: number;
+            /**
+             * Pending Proposals
+             * @default 0
+             */
+            pending_proposals: number;
             /** Published Case Studies */
             published_case_studies: number;
             /** Published Journal Entries */
             published_journal_entries: number;
             /** Total Clients */
             total_clients: number;
+            /**
+             * Tracked Repos
+             * @default 0
+             */
+            tracked_repos: number;
             /** Unread Notifications */
             unread_notifications: number;
         };
@@ -2464,10 +2516,36 @@ export interface components {
             /** Views */
             views: number;
         };
+        /** PortalBillingOut */
+        PortalBillingOut: {
+            /** Proposals */
+            proposals?: components["schemas"]["PortalProposalOut"][];
+            /** Standalone Invoices */
+            standalone_invoices?: components["schemas"]["PortalStandaloneInvoiceOut"][];
+        };
+        /** PortalEndpointStatusOut */
+        PortalEndpointStatusOut: {
+            /** Environment */
+            environment: string;
+            /** Is Up */
+            is_up?: boolean | null;
+            /** Last Checked At */
+            last_checked_at?: string | null;
+            /** Last Latency Ms */
+            last_latency_ms?: number | null;
+            /** Last Status Code */
+            last_status_code?: number | null;
+            /** Ssl Days Remaining */
+            ssl_days_remaining?: number | null;
+            /** Url */
+            url: string;
+        };
         /** PortalProjectOut */
         PortalProjectOut: {
             /** Documents */
             documents?: components["schemas"]["ProjectDocumentOut"][];
+            /** Endpoints */
+            endpoints?: components["schemas"]["PortalEndpointStatusOut"][];
             /**
              * Id
              * Format: uuid
@@ -2505,6 +2583,74 @@ export interface components {
             updated_at: string;
             /** Visible Tasks */
             visible_tasks: components["schemas"]["PortalTaskOut"][];
+        };
+        /** PortalProposalOut */
+        PortalProposalOut: {
+            /** Accepted At */
+            accepted_at: string | null;
+            /** Currency */
+            currency: string;
+            /** Declined At */
+            declined_at: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Public Token */
+            public_token: string;
+            /** Sent At */
+            sent_at: string | null;
+            /** Status */
+            status: string;
+            /** Summary */
+            summary: string;
+            /** Title */
+            title: string;
+            /** Total Amount */
+            total_amount: number;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Valid Until */
+            valid_until: string | null;
+        };
+        /** PortalStandaloneInvoiceOut */
+        PortalStandaloneInvoiceOut: {
+            /** Amount */
+            amount: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Currency */
+            currency: string;
+            /** Description */
+            description: string;
+            /** Due Date */
+            due_date: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Invoice Number */
+            invoice_number: string;
+            /** Organization Name */
+            organization_name: string;
+            /** Paid At */
+            paid_at: string | null;
+            /** Payment Url */
+            payment_url: string;
+            /** Project Name */
+            project_name: string;
+            /** Status */
+            status: string;
+            /** Title */
+            title: string;
         };
         /** PortalTaskOut */
         PortalTaskOut: {
@@ -5521,6 +5667,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["NotificationOut"];
+                };
+            };
+        };
+    };
+    portalGetBilling: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortalBillingOut"];
                 };
             };
         };

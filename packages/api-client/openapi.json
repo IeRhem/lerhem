@@ -51,8 +51,28 @@
             "title": "Active Projects",
             "type": "integer"
           },
+          "critical_security_alerts": {
+            "default": 0,
+            "title": "Critical Security Alerts",
+            "type": "integer"
+          },
+          "down_monitors": {
+            "default": 0,
+            "title": "Down Monitors",
+            "type": "integer"
+          },
           "new_inquiries": {
             "title": "New Inquiries",
+            "type": "integer"
+          },
+          "open_security_alerts": {
+            "default": 0,
+            "title": "Open Security Alerts",
+            "type": "integer"
+          },
+          "open_tasks": {
+            "default": 0,
+            "title": "Open Tasks",
             "type": "integer"
           },
           "outstanding_invoices_count": {
@@ -60,9 +80,19 @@
             "title": "Outstanding Invoices Count",
             "type": "integer"
           },
+          "overdue_tasks": {
+            "default": 0,
+            "title": "Overdue Tasks",
+            "type": "integer"
+          },
           "paid_invoices_count": {
             "default": 0,
             "title": "Paid Invoices Count",
+            "type": "integer"
+          },
+          "pending_proposals": {
+            "default": 0,
+            "title": "Pending Proposals",
             "type": "integer"
           },
           "published_case_studies": {
@@ -75,6 +105,11 @@
           },
           "total_clients": {
             "title": "Total Clients",
+            "type": "integer"
+          },
+          "tracked_repos": {
+            "default": 0,
+            "title": "Tracked Repos",
             "type": "integer"
           },
           "unread_notifications": {
@@ -2828,6 +2863,100 @@
         "title": "PathCountOut",
         "type": "object"
       },
+      "PortalBillingOut": {
+        "properties": {
+          "proposals": {
+            "items": {
+              "$ref": "#/components/schemas/PortalProposalOut"
+            },
+            "title": "Proposals",
+            "type": "array"
+          },
+          "standalone_invoices": {
+            "items": {
+              "$ref": "#/components/schemas/PortalStandaloneInvoiceOut"
+            },
+            "title": "Standalone Invoices",
+            "type": "array"
+          }
+        },
+        "title": "PortalBillingOut",
+        "type": "object"
+      },
+      "PortalEndpointStatusOut": {
+        "properties": {
+          "environment": {
+            "title": "Environment",
+            "type": "string"
+          },
+          "is_up": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Is Up"
+          },
+          "last_checked_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Checked At"
+          },
+          "last_latency_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Latency Ms"
+          },
+          "last_status_code": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Status Code"
+          },
+          "ssl_days_remaining": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ssl Days Remaining"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "environment",
+          "url"
+        ],
+        "title": "PortalEndpointStatusOut",
+        "type": "object"
+      },
       "PortalProjectOut": {
         "properties": {
           "documents": {
@@ -2835,6 +2964,13 @@
               "$ref": "#/components/schemas/ProjectDocumentOut"
             },
             "title": "Documents",
+            "type": "array"
+          },
+          "endpoints": {
+            "items": {
+              "$ref": "#/components/schemas/PortalEndpointStatusOut"
+            },
+            "title": "Endpoints",
             "type": "array"
           },
           "id": {
@@ -2927,6 +3063,199 @@
           "updated_at"
         ],
         "title": "PortalProjectOut",
+        "type": "object"
+      },
+      "PortalProposalOut": {
+        "properties": {
+          "accepted_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Accepted At"
+          },
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "declined_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Declined At"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "public_token": {
+            "title": "Public Token",
+            "type": "string"
+          },
+          "sent_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sent At"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "summary": {
+            "title": "Summary",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "total_amount": {
+            "title": "Total Amount",
+            "type": "number"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          },
+          "valid_until": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Valid Until"
+          }
+        },
+        "required": [
+          "id",
+          "public_token",
+          "title",
+          "summary",
+          "currency",
+          "total_amount",
+          "status",
+          "valid_until",
+          "sent_at",
+          "accepted_at",
+          "declined_at",
+          "updated_at"
+        ],
+        "title": "PortalProposalOut",
+        "type": "object"
+      },
+      "PortalStandaloneInvoiceOut": {
+        "properties": {
+          "amount": {
+            "title": "Amount",
+            "type": "number"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "due_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due Date"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "invoice_number": {
+            "title": "Invoice Number",
+            "type": "string"
+          },
+          "organization_name": {
+            "title": "Organization Name",
+            "type": "string"
+          },
+          "paid_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paid At"
+          },
+          "payment_url": {
+            "title": "Payment Url",
+            "type": "string"
+          },
+          "project_name": {
+            "title": "Project Name",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "invoice_number",
+          "organization_name",
+          "project_name",
+          "title",
+          "description",
+          "amount",
+          "currency",
+          "status",
+          "due_date",
+          "payment_url",
+          "paid_at",
+          "created_at"
+        ],
+        "title": "PortalStandaloneInvoiceOut",
         "type": "object"
       },
       "PortalTaskOut": {
@@ -8636,6 +8965,33 @@
         "summary": "Mark Notification Read",
         "tags": [
           "Notifications"
+        ]
+      }
+    },
+    "/api/v1/portal/billing": {
+      "get": {
+        "operationId": "portalGetBilling",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PortalBillingOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "AuthenticatedJWTAuth": []
+          }
+        ],
+        "summary": "Portal Get Billing",
+        "tags": [
+          "Client Portal"
         ]
       }
     },

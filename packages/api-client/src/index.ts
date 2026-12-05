@@ -38,6 +38,10 @@ export type ProjectDocumentOut = Schemas["ProjectDocumentOut"];
 export type AdminTaskOut = Schemas["AdminTaskOut"];
 export type TaskCreateIn = Schemas["TaskCreateIn"];
 export type PortalProjectOut = Schemas["PortalProjectOut"];
+export type PortalEndpointStatusOut = Schemas["PortalEndpointStatusOut"];
+export type PortalBillingOut = Schemas["PortalBillingOut"];
+export type PortalProposalOut = Schemas["PortalProposalOut"];
+export type PortalStandaloneInvoiceOut = Schemas["PortalStandaloneInvoiceOut"];
 export type PortalTaskOut = Schemas["PortalTaskOut"];
 export type NotificationOut = Schemas["NotificationOut"];
 export type TrackedRepositorySummaryOut = Schemas["TrackedRepositorySummaryOut"];
@@ -615,6 +619,8 @@ export function createApiClient(options: ApiClientOptions = {}) {
     // Client Portal
     portalListProjects: () =>
       request<PortalProjectOut[]>("/api/v1/portal/projects"),
+    portalGetBilling: () =>
+      request<PortalBillingOut>("/api/v1/portal/billing"),
     portalGetProject: (slug: string) =>
       request<PortalProjectOut>(
         `/api/v1/portal/projects/${encodeURIComponent(slug)}`,

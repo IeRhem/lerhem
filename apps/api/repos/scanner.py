@@ -701,8 +701,8 @@ def scan_repository(
         new_critical_or_high: list[SecurityAlert] = []
         seen_notify_alert_ids: set = set()
         major_upgrades: list[str] = []
+        major_upgrade_candidates: list[tuple[Any, str, str]] = []
         created_alerts_count = 0
-        was_never_scanned = repo.last_scanned_at is None
 
         with transaction.atomic():
             locked_repo = TrackedRepository.objects.select_for_update().get(id=repo.id)
@@ -779,10 +779,13 @@ def scan_repository(
                         "last_checked_at": now,
                     },
                 )
-                if update_type == UpdateType.MAJOR and not dep.is_dev:
-                    major_upgrades.append(
-                        f"{dep.name} ({dep.current_version} → {latest})"
-                    )
+                if update_type == UpdateType.MAJOR and not dep.is_dev and latest:
+                    upgrade_label = f"{dep.name} ({dep.current_version} → {latest})"
+                    major_upgrades.append(upgrade_label)
+                    if dep_obj.notified_latest_version != latest:
+                        major_upgrade_candidates.append(
+                            (dep_obj.id, upgrade_label, latest)
+                        )
 
                 for v in pkg_vulns:
                     alert_key = (v["advisory_id"], dep.name)
@@ -940,14 +943,18 @@ def scan_repository(
             id__in=[a.id for a in new_critical_or_high]
         ).update(notified_at=now)
 
-    if major_upgrades and was_never_scanned:
+    if major_upgrade_candidates:
         notify_admins(
             category=NotificationCategory.DEPENDENCY_UPGRADE,
             severity=NotificationSeverity.INFO,
-            title=f"{len(major_upgrades)} major package upgrade(s) available in {repo.full_name}",
-            body=", ".join(major_upgrades[:6]),
+            title=f"{len(major_upgrade_candidates)} major package upgrade(s) available in {repo.full_name}",
+            body=", ".join(label for _, label, _ in major_upgrade_candidates[:8]),
             action_url="/repos",
         )
+        for dep_id, _, notified_ver in major_upgrade_candidates:
+            PackageDependency.objects.filter(id=dep_id).update(
+                notified_latest_version=notified_ver
+            )
 
     return {
         "dependencies_found": len(parsed_deps),

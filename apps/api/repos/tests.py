@@ -142,7 +142,7 @@ class ReposWatchdogTestSuite(TestCase):
             1,
         )
 
-        # Second scan should not duplicate notification
+        # Second scan should not duplicate security or upgrade notifications
         res2 = self.http.post(
             f"/api/v1/admin/repos/{repo.id}/scan", **self.admin_headers
         )
@@ -153,6 +153,25 @@ class ReposWatchdogTestSuite(TestCase):
                 category=NotificationCategory.SECURITY_ALERT
             ).count(),
             1,
+        )
+        self.assertEqual(
+            Notification.objects.filter(
+                category=NotificationCategory.DEPENDENCY_UPGRADE
+            ).count(),
+            1,
+        )
+
+        # Third scan with a brand-new major version triggers a new upgrade notification
+        mock_latest.return_value = "17.0.0"
+        res3 = self.http.post(
+            f"/api/v1/admin/repos/{repo.id}/scan", **self.admin_headers
+        )
+        self.assertEqual(res3.status_code, 200)
+        self.assertEqual(
+            Notification.objects.filter(
+                category=NotificationCategory.DEPENDENCY_UPGRADE
+            ).count(),
+            2,
         )
 
         # Verify detail endpoint + snooze action
