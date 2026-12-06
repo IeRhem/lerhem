@@ -9,7 +9,11 @@ import {
   IconChevronLeft,
   IconChevronRight,
   IconClock,
+  IconFlame,
   IconGitBranch,
+  IconMinus,
+  IconPin,
+  IconPinnedFilled,
   IconPlus,
   IconSearch,
   IconX,
@@ -44,8 +48,8 @@ interface TasksBoardClientProps {
 type SurfaceMode = "timeline" | "plans";
 type TimelineSpan = "week" | "day";
 
-const HOURS_START = 7;
-const HOURS_END = 21;
+const HOURS_START = 6;
+const HOURS_END = 22;
 const HOUR_HEIGHT_PX = 76;
 const TIMELINE_HOURS = Array.from(
   { length: HOURS_END - HOURS_START + 1 },
@@ -71,6 +75,10 @@ export default function TasksBoardClient({
   const [planFilter, setPlanFilter] = useState<string>("ALL");
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
+
+  // Floating Urgent Tasks overlay dialog (pinnable so it does not minimize)
+  const [urgentOpen, setUrgentOpen] = useState(true);
+  const [urgentPinned, setUrgentPinned] = useState(false);
 
   // Create task modal
   const createDialogRef = useRef<HTMLDialogElement>(null);
@@ -98,6 +106,23 @@ export default function TasksBoardClient({
       dialog.close();
     }
   }, [createOpen]);
+
+  // Escape minimizes urgent overlay only when NOT pinned
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (
+        event.key === "Escape" &&
+        urgentOpen &&
+        !urgentPinned &&
+        !selectedTaskId &&
+        !createOpen
+      ) {
+        setUrgentOpen(false);
+      }
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [urgentOpen, urgentPinned, selectedTaskId, createOpen]);
 
   const anchorDate = useMemo(() => parseDateKey(anchorDateKey), [anchorDateKey]);
   const weekDays = useMemo(() => getWeekDays(anchorDate), [anchorDate]);
@@ -128,7 +153,7 @@ export default function TasksBoardClient({
     });
   }, [tasks, categoryFilter, planFilter, searchQuery]);
 
-  // Right rail Urgent Tasks stack (vivid semantic cards like Image 1)
+  // Floating Urgent Tasks stack
   const urgentTasks = useMemo(() => {
     const rank: Record<string, number> = {
       URGENT: 0,
@@ -148,7 +173,7 @@ export default function TasksBoardClient({
         const dateB = b.scheduled_date || b.due_date || "9999-12-31";
         return dateA.localeCompare(dateB);
       })
-      .slice(0, 5);
+      .slice(0, 6);
   }, [filteredTasks]);
 
   function openCreateModal(presetDate?: string, presetTime?: string) {
@@ -168,6 +193,13 @@ export default function TasksBoardClient({
     setAnchorDateKey(dayKey);
     setTimelineSpan("day");
     setSurfaceMode("timeline");
+  }
+
+  function handleSelectTask(taskId: string) {
+    setSelectedTaskId(taskId);
+    if (!urgentPinned) {
+      setUrgentOpen(false);
+    }
   }
 
   function handleCreateSubmit(e: React.FormEvent) {
@@ -213,599 +245,640 @@ export default function TasksBoardClient({
     categoryFilter === "ALL" ? null : getCategoryMeta(categoryFilter);
 
   return (
-    <div className="rounded-3xl border border-border/60 bg-task-surface p-2.5 text-task-surface-fg shadow-sm">
-      <div className="grid grid-cols-1 gap-2.5 xl:grid-cols-[minmax(0,1fr)_21rem] xl:items-stretch">
-        {/* LEFT/MAIN COLUMN: Light Calendar Card + Dark 3-Card Analytics Row */}
-        <div className="flex min-w-0 flex-col gap-2.5">
-          {/* MAIN CALENDAR / PLANS CARD (Image 1 White Upper Surface) */}
-          <section className="flex flex-col overflow-hidden rounded-2xl bg-card text-foreground shadow-xs">
-            {/* Header Row inside Calendar Card */}
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/70 px-5 py-3.5">
-              {/* Left: Month, Year + Navigation */}
-              <div className="flex items-center gap-2.5">
-                <h1 className="font-heading text-xl font-bold tracking-tight text-foreground">
-                  {monthHeading}
-                </h1>
-                <div className="inline-flex items-center gap-0.5 rounded-full border border-border bg-muted/40 p-0.5">
-                  <button
-                    type="button"
-                    onClick={() =>
-                      shiftAnchor(timelineSpan === "day" ? -1 : -7)
-                    }
-                    aria-label={
-                      timelineSpan === "day" ? "Previous day" : "Previous week"
-                    }
-                    className="flex size-7 cursor-pointer items-center justify-center rounded-full text-muted-foreground hover:bg-card hover:text-foreground"
-                  >
-                    <IconChevronLeft size={15} stroke={1.75} aria-hidden="true" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setAnchorDateKey(todayKey)}
-                    className="cursor-pointer rounded-full px-2.5 py-0.5 text-[11px] font-semibold text-foreground hover:bg-card"
-                  >
-                    Today
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => shiftAnchor(timelineSpan === "day" ? 1 : 7)}
-                    aria-label={
-                      timelineSpan === "day" ? "Next day" : "Next week"
-                    }
-                    className="flex size-7 cursor-pointer items-center justify-center rounded-full text-muted-foreground hover:bg-card hover:text-foreground"
-                  >
-                    <IconChevronRight size={15} stroke={1.75} aria-hidden="true" />
-                  </button>
-                </div>
-              </div>
-
-              {/* Center: Sleek Dark Pill Switcher (Image 1 Style) */}
-              <div
-                role="tablist"
-                aria-label="Workspace mode"
-                className="inline-flex items-center rounded-full bg-task-surface p-1 text-task-surface-fg"
+    <div className="relative flex min-h-[calc(100dvh-7.5rem)] flex-col gap-6">
+      {/* FULL-PAGE CALENDAR / PLANS WORKSPACE (Edge-to-Edge, No Card Shell) */}
+      <section className="flex flex-1 flex-col">
+        {/* Top Toolbar */}
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
+          {/* Left: Month, Year + Navigation */}
+          <div className="flex items-center gap-3">
+            <h1 className="font-heading text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+              {monthHeading}
+            </h1>
+            <div className="inline-flex items-center gap-0.5 rounded-full border border-border bg-muted/40 p-0.5">
+              <button
+                type="button"
+                onClick={() => shiftAnchor(timelineSpan === "day" ? -1 : -7)}
+                aria-label={
+                  timelineSpan === "day" ? "Previous day" : "Previous week"
+                }
+                className="flex size-7 cursor-pointer items-center justify-center rounded-full text-muted-foreground hover:bg-background hover:text-foreground"
               >
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={
-                    surfaceMode === "timeline" && timelineSpan === "week"
-                  }
-                  onClick={() => {
-                    setSurfaceMode("timeline");
-                    setTimelineSpan("week");
-                  }}
-                  className={`cursor-pointer rounded-full px-4 py-1 text-xs font-semibold transition-colors ${
-                    surfaceMode === "timeline" && timelineSpan === "week"
-                      ? "bg-card text-foreground shadow-xs"
-                      : "text-task-surface-fg/70 hover:text-task-surface-fg"
-                  }`}
-                >
-                  Week
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={
-                    surfaceMode === "timeline" && timelineSpan === "day"
-                  }
-                  onClick={() => {
-                    setSurfaceMode("timeline");
-                    setTimelineSpan("day");
-                  }}
-                  className={`cursor-pointer rounded-full px-4 py-1 text-xs font-semibold transition-colors ${
-                    surfaceMode === "timeline" && timelineSpan === "day"
-                      ? "bg-card text-foreground shadow-xs"
-                      : "text-task-surface-fg/70 hover:text-task-surface-fg"
-                  }`}
-                >
-                  Day
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={surfaceMode === "plans"}
-                  onClick={() => setSurfaceMode("plans")}
-                  className={`cursor-pointer rounded-full px-4 py-1 text-xs font-semibold transition-colors ${
-                    surfaceMode === "plans"
-                      ? "bg-card text-foreground shadow-xs"
-                      : "text-task-surface-fg/70 hover:text-task-surface-fg"
-                  }`}
-                >
-                  Plans
-                </button>
-              </div>
-
-              {/* Right: Add Task Pill */}
-              <div className="flex items-center gap-2">
-                {planFilter !== "ALL" && (
-                  <button
-                    type="button"
-                    onClick={() => setPlanFilter("ALL")}
-                    className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-secondary/15 px-2.5 py-1 text-[11px] font-semibold text-secondary"
-                  >
-                    <span className="max-w-28 truncate">
-                      {plans.find((p) => p.id === planFilter)?.title ?? "Plan"}
-                    </span>
-                    <IconX size={12} stroke={2} aria-hidden="true" />
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={() => openCreateModal(anchorDateKey, "09:00")}
-                  className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full bg-secondary px-3.5 text-xs font-semibold text-secondary-foreground shadow-xs transition-opacity hover:opacity-90"
-                >
-                  <IconPlus size={14} stroke={2.25} aria-hidden="true" />
-                  <span>New Task</span>
-                </button>
-              </div>
+                <IconChevronLeft size={15} stroke={1.75} aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setAnchorDateKey(todayKey)}
+                className="cursor-pointer rounded-full px-2.5 py-0.5 text-xs font-semibold text-foreground hover:bg-background"
+              >
+                Today
+              </button>
+              <button
+                type="button"
+                onClick={() => shiftAnchor(timelineSpan === "day" ? 1 : 7)}
+                aria-label={timelineSpan === "day" ? "Next day" : "Next week"}
+                className="flex size-7 cursor-pointer items-center justify-center rounded-full text-muted-foreground hover:bg-background hover:text-foreground"
+              >
+                <IconChevronRight size={15} stroke={1.75} aria-hidden="true" />
+              </button>
             </div>
+          </div>
 
-            {/* Sub-header: Inline Search + Contextual Hint */}
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/50 px-5 py-2 text-xs">
-              <div className="relative flex items-center">
-                <IconSearch
-                  size={14}
-                  stroke={1.75}
-                  className="pointer-events-none absolute start-0 text-muted-foreground"
-                  aria-hidden="true"
-                />
-                <input
-                  type="search"
-                  aria-label="Search tasks"
-                  placeholder="Search task, project, or plan…"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  className="w-56 bg-transparent py-1 ps-5 pe-2 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none"
-                />
-              </div>
+          {/* Center: Sleek Dark Pill Switcher */}
+          <div
+            role="tablist"
+            aria-label="Workspace mode"
+            className="inline-flex items-center rounded-full bg-task-surface p-1 text-task-surface-fg"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={
+                surfaceMode === "timeline" && timelineSpan === "week"
+              }
+              onClick={() => {
+                setSurfaceMode("timeline");
+                setTimelineSpan("week");
+              }}
+              className={`cursor-pointer rounded-full px-4 py-1 text-xs font-semibold transition-colors ${
+                surfaceMode === "timeline" && timelineSpan === "week"
+                  ? "bg-card text-foreground shadow-xs"
+                  : "text-task-surface-fg/70 hover:text-task-surface-fg"
+              }`}
+            >
+              Week
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={
+                surfaceMode === "timeline" && timelineSpan === "day"
+              }
+              onClick={() => {
+                setSurfaceMode("timeline");
+                setTimelineSpan("day");
+              }}
+              className={`cursor-pointer rounded-full px-4 py-1 text-xs font-semibold transition-colors ${
+                surfaceMode === "timeline" && timelineSpan === "day"
+                  ? "bg-card text-foreground shadow-xs"
+                  : "text-task-surface-fg/70 hover:text-task-surface-fg"
+              }`}
+            >
+              Day
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={surfaceMode === "plans"}
+              onClick={() => setSurfaceMode("plans")}
+              className={`cursor-pointer rounded-full px-4 py-1 text-xs font-semibold transition-colors ${
+                surfaceMode === "plans"
+                  ? "bg-card text-foreground shadow-xs"
+                  : "text-task-surface-fg/70 hover:text-task-surface-fg"
+              }`}
+            >
+              Plans
+            </button>
+          </div>
 
-              <div className="flex items-center gap-2 text-[11px] text-muted-foreground">
-                {surfaceMode === "timeline" && timelineSpan === "day" ? (
-                  <button
-                    type="button"
-                    onClick={() => setTimelineSpan("week")}
-                    className="inline-flex cursor-pointer items-center gap-1 font-semibold text-secondary hover:underline"
-                  >
-                    <IconArrowLeft size={12} stroke={2} aria-hidden="true" />
-                    <span>Back to full week</span>
-                  </button>
-                ) : (
-                  <span>
-                    Click any day for its hourly timeline · Click any task for
-                    its subtask graph
-                  </span>
-                )}
-              </div>
-            </div>
-
-            {/* BODY: Timeline Grid OR Plans Workspace */}
-            {surfaceMode === "plans" ? (
-              <div className="p-5">
-                <PlansWorkspace
-                  plans={plans}
-                  onSelectPlanFilter={(planId) => {
-                    setPlanFilter(planId);
-                    setSurfaceMode("timeline");
-                  }}
-                />
-              </div>
-            ) : (
-              <>
-                {/* Clickable Day Headers (Image 1 Large Numbers + / Mon) */}
-                <div
-                  className="grid border-b border-border/60"
-                  style={{
-                    gridTemplateColumns: `3.5rem repeat(${visibleDays.length}, minmax(0, 1fr))`,
-                  }}
-                >
-                  <div className="border-e border-border/50" />
-                  {visibleDays.map((day) => {
-                    const key = toDateKey(day);
-                    const isToday = key === todayKey;
-                    const isSelected = key === anchorDateKey;
-                    const dayTasksCount = filteredTasks.filter(
-                      (t) => (t.scheduled_date || t.due_date) === key,
-                    ).length;
-
-                    return (
-                      <button
-                        key={key}
-                        type="button"
-                        onClick={() => handleDayClick(key)}
-                        title={`Open ${day.toDateString()} hourly timeline`}
-                        className={`relative flex cursor-pointer items-baseline justify-center gap-1 px-2 py-3.5 transition-colors hover:bg-muted/40 ${
-                          isToday || (timelineSpan === "day" && isSelected)
-                            ? "bg-secondary/[0.06]"
-                            : ""
-                        }`}
-                      >
-                        <span
-                          className={`font-heading text-2xl font-bold tabular-nums ${
-                            isToday ? "text-foreground" : "text-muted-foreground/75"
-                          }`}
-                        >
-                          {day.getDate()}
-                        </span>
-                        <span className="text-[11px] font-medium text-muted-foreground">
-                          / {day.toLocaleDateString("en-US", { weekday: "short" })}
-                        </span>
-                        {dayTasksCount > 0 && (
-                          <span className="ms-1 rounded-full bg-muted px-1.5 py-0.5 text-[10px] font-semibold text-foreground tabular-nums">
-                            {dayTasksCount}
-                          </span>
-                        )}
-                        {isToday && (
-                          <span
-                            aria-hidden="true"
-                            className="absolute inset-x-4 bottom-0 h-0.5 rounded-full bg-foreground"
-                          />
-                        )}
-                      </button>
-                    );
-                  })}
-                </div>
-
-                {/* Anytime / Unscheduled Tasks Strip */}
-                {visibleDays.some((day) => {
-                  const key = toDateKey(day);
-                  return filteredTasks.some(
-                    (t) =>
-                      (t.scheduled_date || t.due_date) === key && !t.start_time,
-                  );
-                }) && (
-                  <div
-                    className="grid border-b border-border/60 bg-muted/20"
-                    style={{
-                      gridTemplateColumns: `3.5rem repeat(${visibleDays.length}, minmax(0, 1fr))`,
-                    }}
-                  >
-                    <div className="flex items-center justify-end border-e border-border/50 pe-2 text-[10px] font-medium text-muted-foreground">
-                      Any
-                    </div>
-                    {visibleDays.map((day) => {
-                      const key = toDateKey(day);
-                      const anytime = filteredTasks.filter(
-                        (t) =>
-                          (t.scheduled_date || t.due_date) === key &&
-                          !t.start_time,
-                      );
-                      return (
-                        <div key={key} className="space-y-1 p-1.5">
-                          {anytime.map((task) => {
-                            const cat = getCategoryMeta(task.category);
-                            return (
-                              <button
-                                key={task.id}
-                                type="button"
-                                onClick={() => setSelectedTaskId(task.id)}
-                                className={`flex w-full cursor-pointer items-center justify-between gap-1 rounded-xl px-2.5 py-1.5 text-start text-[11px] font-semibold shadow-2xs transition-transform hover:scale-[1.01] ${cat.cardClass}`}
-                              >
-                                <span className="truncate">{task.title}</span>
-                                <span className="shrink-0 text-[10px] opacity-75 tabular-nums">
-                                  {formatDuration(task.duration_minutes)}
-                                </span>
-                              </button>
-                            );
-                          })}
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-
-                {/* Hourly Time-Block Grid */}
-                <div className="max-h-[30rem] overflow-y-auto">
-                  <div
-                    className="relative grid"
-                    style={{
-                      gridTemplateColumns: `3.5rem repeat(${visibleDays.length}, minmax(0, 1fr))`,
-                      height: `${TIMELINE_HOURS.length * HOUR_HEIGHT_PX}px`,
-                    }}
-                  >
-                    {/* Hour Axis */}
-                    <div className="border-e border-border/40">
-                      {TIMELINE_HOURS.map((hour) => (
-                        <div
-                          key={hour}
-                          style={{ height: `${HOUR_HEIGHT_PX}px` }}
-                          className="flex items-start justify-end pe-2.5 pt-1 font-mono text-[10px] text-muted-foreground/80 tabular-nums"
-                        >
-                          {String(hour).padStart(2, "0")}:00
-                        </div>
-                      ))}
-                    </div>
-
-                    {/* Day Columns */}
-                    {visibleDays.map((day) => {
-                      const key = toDateKey(day);
-                      const isToday = key === todayKey;
-                      const timedTasks = filteredTasks.filter(
-                        (t) =>
-                          (t.scheduled_date || t.due_date) === key &&
-                          Boolean(t.start_time),
-                      );
-                      return (
-                        <div
-                          key={key}
-                          className={`relative ${
-                            isToday ? "bg-secondary/[0.04]" : ""
-                          }`}
-                        >
-                          {/* Clickable Hour Slots */}
-                          {TIMELINE_HOURS.map((hour) => (
-                            <button
-                              key={hour}
-                              type="button"
-                              aria-label={`Add task on ${key} at ${String(hour).padStart(2, "0")}:00`}
-                              onClick={() =>
-                                openCreateModal(
-                                  key,
-                                  `${String(hour).padStart(2, "0")}:00`,
-                                )
-                              }
-                              style={{ height: `${HOUR_HEIGHT_PX}px` }}
-                              className="block w-full cursor-pointer border-b border-border/40 transition-colors hover:bg-muted/35"
-                            />
-                          ))}
-
-                          {/* Time-Blocked Rounded Pastel Cards */}
-                          {timedTasks.map((task) => {
-                            const startMin =
-                              parseStartMinutes(task.start_time) ??
-                              HOURS_START * 60;
-                            const clampedStart = Math.max(
-                              HOURS_START * 60,
-                              Math.min((HOURS_END + 1) * 60 - 30, startMin),
-                            );
-                            const topPx =
-                              ((clampedStart - HOURS_START * 60) / 60) *
-                              HOUR_HEIGHT_PX;
-                            const heightPx = Math.max(
-                              64,
-                              (task.duration_minutes / 60) * HOUR_HEIGHT_PX - 6,
-                            );
-                            const cat = getCategoryMeta(task.category);
-                            const subtasks = task.subtasks ?? [];
-                            const subTotal = subtasks.length;
-                            const subDone = subtasks.filter(
-                              (s) => s.status === "DONE",
-                            ).length;
-                            const subPct =
-                              subTotal > 0
-                                ? Math.round((subDone / subTotal) * 100)
-                                : task.status === "DONE"
-                                  ? 100
-                                  : 0;
-
-                            return (
-                              <button
-                                key={task.id}
-                                type="button"
-                                onClick={() => setSelectedTaskId(task.id)}
-                                style={{
-                                  top: `${topPx + 3}px`,
-                                  height: `${heightPx}px`,
-                                }}
-                                className={`absolute inset-x-1.5 z-10 flex cursor-pointer flex-col justify-between overflow-hidden rounded-2xl p-3 text-start shadow-sm transition-transform hover:scale-[1.015] focus-visible:outline-2 focus-visible:outline-ring ${cat.cardClass}`}
-                              >
-                                <div className="min-w-0">
-                                  <div className="flex items-start justify-between gap-1">
-                                    <p
-                                      className={`line-clamp-2 text-xs font-bold leading-snug ${
-                                        task.status === "DONE"
-                                          ? "line-through opacity-70"
-                                          : ""
-                                      }`}
-                                    >
-                                      {task.title}
-                                    </p>
-                                    {subTotal > 0 && (
-                                      <IconGitBranch
-                                        size={13}
-                                        stroke={2}
-                                        className="shrink-0 opacity-75"
-                                        aria-hidden="true"
-                                      />
-                                    )}
-                                  </div>
-                                  <p className="mt-0.5 text-[10px] font-medium opacity-80 tabular-nums">
-                                    {formatTimeRange(
-                                      task.start_time,
-                                      task.duration_minutes,
-                                    )}
-                                  </p>
-                                </div>
-
-                                {/* Inline Subtask Checklist Preview (like Image 1 Sprint Review card!) */}
-                                {heightPx >= 112 && subTotal > 0 && (
-                                  <div className="mt-2 space-y-1 border-t border-black/10 pt-1.5">
-                                    <div className="flex items-center justify-between text-[10px] font-semibold opacity-80 tabular-nums">
-                                      <span>
-                                        Completed {subDone}/{subTotal}
-                                      </span>
-                                      <span>{subPct}%</span>
-                                    </div>
-                                    <div className="h-1 w-full overflow-hidden rounded-full bg-black/15">
-                                      <div
-                                        className="h-full rounded-full bg-current opacity-85"
-                                        style={{ width: `${subPct}%` }}
-                                      />
-                                    </div>
-                                    <ul className="space-y-0.5 pt-0.5 text-[10px]">
-                                      {subtasks.slice(0, 3).map((st) => (
-                                        <li
-                                          key={st.id}
-                                          className="flex items-center gap-1 truncate"
-                                        >
-                                          <span className="inline-flex size-3 shrink-0 items-center justify-center rounded-sm bg-black/15">
-                                            {st.status === "DONE" && (
-                                              <IconCheck
-                                                size={9}
-                                                stroke={2.5}
-                                                aria-hidden="true"
-                                              />
-                                            )}
-                                          </span>
-                                          <span
-                                            className={`truncate ${
-                                              st.status === "DONE"
-                                                ? "line-through opacity-65"
-                                                : ""
-                                            }`}
-                                          >
-                                            {st.title}
-                                          </span>
-                                        </li>
-                                      ))}
-                                    </ul>
-                                  </div>
-                                )}
-
-                                {heightPx < 112 && subTotal > 0 && (
-                                  <div className="mt-1 flex items-center gap-1.5 text-[10px] font-semibold opacity-80 tabular-nums">
-                                    <div className="h-1 flex-1 overflow-hidden rounded-full bg-black/15">
-                                      <div
-                                        className="h-full rounded-full bg-current opacity-85"
-                                        style={{ width: `${subPct}%` }}
-                                      />
-                                    </div>
-                                    <span>
-                                      {subDone}/{subTotal}
-                                    </span>
-                                  </div>
-                                )}
-                              </button>
-                            );
-                          })}
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              </>
+          {/* Right: Urgent Tasks Toggle + New Task */}
+          <div className="flex flex-wrap items-center gap-2">
+            {planFilter !== "ALL" && (
+              <button
+                type="button"
+                onClick={() => setPlanFilter("ALL")}
+                className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-secondary/15 px-2.5 py-1 text-xs font-semibold text-secondary"
+              >
+                <span className="max-w-32 truncate">
+                  {plans.find((p) => p.id === planFilter)?.title ?? "Plan"}
+                </span>
+                <IconX size={12} stroke={2} aria-hidden="true" />
+              </button>
             )}
 
-            {/* Dark Attached Color Meaning Footer Strip (Image 1 Bottom Bar of Calendar) */}
-            <div className="flex flex-wrap items-center justify-between gap-2 bg-task-surface/95 px-4 py-2.5 text-[11px] text-task-surface-fg">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="font-medium text-task-surface-fg/60">
-                  Color Meaning:
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setCategoryFilter("ALL")}
-                  className={`cursor-pointer rounded-full px-2 py-0.5 text-[10px] font-semibold transition-colors ${
-                    categoryFilter === "ALL"
-                      ? "bg-white/20 text-task-surface-fg"
-                      : "text-task-surface-fg/60 hover:text-task-surface-fg"
-                  }`}
-                >
-                  All
-                </button>
-                {CATEGORY_LIST.map((cat) => {
-                  const active = categoryFilter === cat.key;
-                  return (
-                    <button
-                      key={cat.key}
-                      type="button"
-                      title={`${cat.label}: ${cat.meaning}`}
-                      onClick={() =>
-                        setCategoryFilter(active ? "ALL" : cat.key)
-                      }
-                      className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full px-2 py-0.5 text-[10px] font-medium transition-all ${
-                        active
-                          ? "bg-white/20 text-task-surface-fg ring-1 ring-white/40"
-                          : "text-task-surface-fg/70 hover:bg-white/10"
-                      }`}
-                    >
-                      <span
-                        aria-hidden="true"
-                        className={`size-2.5 rounded-full ${cat.dotClass}`}
-                      />
-                      <span>{cat.label}</span>
-                    </button>
-                  );
-                })}
-              </div>
+            <button
+              type="button"
+              onClick={() => setUrgentOpen((prev) => !prev)}
+              aria-expanded={urgentOpen}
+              className={`inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full border px-3.5 text-xs font-semibold transition-colors ${
+                urgentOpen
+                  ? "border-task-surface bg-task-surface text-task-surface-fg"
+                  : "border-border bg-background text-foreground hover:bg-muted"
+              }`}
+            >
+              <IconFlame size={14} stroke={2} aria-hidden="true" />
+              <span>Urgent ({urgentTasks.length})</span>
+              {urgentPinned && (
+                <IconPinnedFilled
+                  size={12}
+                  className="text-primary"
+                  aria-hidden="true"
+                />
+              )}
+            </button>
 
-              <span className="text-[10px] text-task-surface-fg/60">
-                {activeCategoryMeta
-                  ? `${activeCategoryMeta.label} = ${activeCategoryMeta.meaning}`
-                  : `${filteredTasks.length} scheduled`}
-              </span>
-            </div>
-          </section>
-
-          {/* BOTTOM 3 DARK ANALYTICS CARDS (Image 1 Bottom Strip) */}
-          <TaskStatsRow tasks={filteredTasks} anchorDate={anchorDate} />
+            <button
+              type="button"
+              onClick={() => openCreateModal(anchorDateKey, "09:00")}
+              className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full bg-secondary px-4 text-xs font-semibold text-secondary-foreground shadow-xs transition-opacity hover:opacity-90"
+            >
+              <IconPlus size={15} stroke={2.25} aria-hidden="true" />
+              <span>New Task</span>
+            </button>
+          </div>
         </div>
 
-        {/* RIGHT DARK COLUMN: Category Pills + Urgent Tasks Stack (Image 1 Right Panel) */}
-        <aside
-          aria-label="Urgent tasks"
-          className="flex flex-col gap-4 rounded-2xl border border-white/[0.08] bg-white/[0.03] p-4"
-        >
-          {/* Top Type Filter Pills */}
-          <div className="space-y-2.5">
-            <div className="flex items-center justify-between text-[11px] text-task-surface-fg/60">
-              <span className="font-medium">Tasks Type</span>
-              <span className="tabular-nums">
-                {anchorDate.toLocaleDateString("en-US", {
-                  weekday: "short",
-                  day: "numeric",
-                  month: "short",
-                })}
-              </span>
+        {/* Utility Bar: Search + Semantic Color Legend */}
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/70 py-2.5 text-xs">
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="relative flex items-center">
+              <IconSearch
+                size={14}
+                stroke={1.75}
+                className="pointer-events-none absolute start-0 text-muted-foreground"
+                aria-hidden="true"
+              />
+              <input
+                type="search"
+                aria-label="Search tasks"
+                placeholder="Search task, project, or plan…"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="w-52 bg-transparent py-1 ps-5 pe-2 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none"
+              />
             </div>
+
+            <span aria-hidden="true" className="hidden h-4 w-px bg-border sm:inline-block" />
+
             <div className="flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setCategoryFilter("ALL")}
+                className={`cursor-pointer rounded-full px-2.5 py-0.5 text-[11px] font-semibold transition-colors ${
+                  categoryFilter === "ALL"
+                    ? "bg-foreground text-background"
+                    : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                }`}
+              >
+                All
+              </button>
               {CATEGORY_LIST.map((cat) => {
                 const active = categoryFilter === cat.key;
                 return (
                   <button
                     key={cat.key}
                     type="button"
-                    title={cat.meaning}
+                    title={`${cat.label}: ${cat.meaning}`}
                     onClick={() =>
                       setCategoryFilter(active ? "ALL" : cat.key)
                     }
-                    className={`cursor-pointer rounded-full px-3 py-1 text-[11px] font-semibold transition-colors ${
+                    className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-medium transition-all ${
                       active
-                        ? cat.cardClass
-                        : "bg-white/10 text-task-surface-fg/80 hover:bg-white/15"
+                        ? `${cat.cardClass} font-semibold shadow-2xs`
+                        : "text-muted-foreground hover:bg-muted hover:text-foreground"
                     }`}
                   >
-                    {cat.label}
+                    <span
+                      aria-hidden="true"
+                      className={`size-2.5 rounded-full ${cat.dotClass}`}
+                    />
+                    <span>{cat.label}</span>
                   </button>
                 );
               })}
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2 text-[11px] text-muted-foreground">
+            {surfaceMode === "timeline" && timelineSpan === "day" ? (
               <button
                 type="button"
-                onClick={() => openCreateModal(anchorDateKey, "10:00")}
-                aria-label="Add task"
-                className="flex size-7 cursor-pointer items-center justify-center rounded-full bg-white/10 text-task-surface-fg hover:bg-white/20"
+                onClick={() => setTimelineSpan("week")}
+                className="inline-flex cursor-pointer items-center gap-1 font-semibold text-secondary hover:underline"
               >
-                <IconPlus size={13} stroke={2} aria-hidden="true" />
+                <IconArrowLeft size={12} stroke={2} aria-hidden="true" />
+                <span>Back to Sun–Sat week</span>
+              </button>
+            ) : activeCategoryMeta ? (
+              <span>
+                <strong className="text-foreground">
+                  {activeCategoryMeta.label}:
+                </strong>{" "}
+                {activeCategoryMeta.meaning}
+              </span>
+            ) : (
+              <span>Click any day for hourly timeline · Click any task for node graph</span>
+            )}
+          </div>
+        </div>
+
+        {/* FULL-PAGE TIMELINE OR PLANS BODY */}
+        {surfaceMode === "plans" ? (
+          <div className="py-5">
+            <PlansWorkspace
+              plans={plans}
+              onSelectPlanFilter={(planId) => {
+                setPlanFilter(planId);
+                setSurfaceMode("timeline");
+              }}
+            />
+          </div>
+        ) : (
+          <div className="flex flex-1 flex-col">
+            {/* Clickable Day Headers (Sun -> Sat) */}
+            <div
+              className="grid border-b border-border/70"
+              style={{
+                gridTemplateColumns: `3.75rem repeat(${visibleDays.length}, minmax(0, 1fr))`,
+              }}
+            >
+              <div className="border-e border-border/50" />
+              {visibleDays.map((day) => {
+                const key = toDateKey(day);
+                const isToday = key === todayKey;
+                const isSelected = key === anchorDateKey;
+                const dayTasksCount = filteredTasks.filter(
+                  (t) => (t.scheduled_date || t.due_date) === key,
+                ).length;
+
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => handleDayClick(key)}
+                    title={`Open ${day.toDateString()} hourly timeline`}
+                    className={`relative flex cursor-pointer items-baseline justify-center gap-1 px-2 py-4 transition-colors hover:bg-muted/40 ${
+                      isToday || (timelineSpan === "day" && isSelected)
+                        ? "bg-secondary/[0.06]"
+                        : ""
+                    }`}
+                  >
+                    <span
+                      className={`font-heading text-2xl font-bold tabular-nums sm:text-3xl ${
+                        isToday ? "text-foreground" : "text-muted-foreground/75"
+                      }`}
+                    >
+                      {day.getDate()}
+                    </span>
+                    <span className="text-xs font-medium text-muted-foreground">
+                      / {day.toLocaleDateString("en-US", { weekday: "short" })}
+                    </span>
+                    {dayTasksCount > 0 && (
+                      <span className="ms-1 rounded-full bg-muted px-1.5 py-0.5 text-[10px] font-semibold text-foreground tabular-nums">
+                        {dayTasksCount}
+                      </span>
+                    )}
+                    {isToday && (
+                      <span
+                        aria-hidden="true"
+                        className="absolute inset-x-4 bottom-0 h-0.5 rounded-full bg-foreground"
+                      />
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Anytime / Unscheduled Tasks Strip */}
+            {visibleDays.some((day) => {
+              const key = toDateKey(day);
+              return filteredTasks.some(
+                (t) =>
+                  (t.scheduled_date || t.due_date) === key && !t.start_time,
+              );
+            }) && (
+              <div
+                className="grid border-b border-border/60 bg-muted/15"
+                style={{
+                  gridTemplateColumns: `3.75rem repeat(${visibleDays.length}, minmax(0, 1fr))`,
+                }}
+              >
+                <div className="flex items-center justify-end border-e border-border/50 pe-2 text-[10px] font-medium text-muted-foreground">
+                  Any
+                </div>
+                {visibleDays.map((day) => {
+                  const key = toDateKey(day);
+                  const anytime = filteredTasks.filter(
+                    (t) =>
+                      (t.scheduled_date || t.due_date) === key &&
+                      !t.start_time,
+                  );
+                  return (
+                    <div key={key} className="space-y-1 p-1.5">
+                      {anytime.map((task) => {
+                        const cat = getCategoryMeta(task.category);
+                        return (
+                          <button
+                            key={task.id}
+                            type="button"
+                            onClick={() => handleSelectTask(task.id)}
+                            className={`flex w-full cursor-pointer items-center justify-between gap-1 rounded-xl px-2.5 py-1.5 text-start text-[11px] font-semibold shadow-2xs transition-transform hover:scale-[1.01] ${cat.cardClass}`}
+                          >
+                            <span className="truncate">{task.title}</span>
+                            <span className="shrink-0 text-[10px] opacity-75 tabular-nums">
+                              {formatDuration(task.duration_minutes)}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+
+            {/* Full-Width Hourly Time-Block Grid */}
+            <div className="flex-1 overflow-x-auto">
+              <div
+                className="relative grid min-w-[44rem]"
+                style={{
+                  gridTemplateColumns: `3.75rem repeat(${visibleDays.length}, minmax(0, 1fr))`,
+                  height: `${TIMELINE_HOURS.length * HOUR_HEIGHT_PX}px`,
+                }}
+              >
+                {/* Hour Axis */}
+                <div className="border-e border-border/50">
+                  {TIMELINE_HOURS.map((hour) => (
+                    <div
+                      key={hour}
+                      style={{ height: `${HOUR_HEIGHT_PX}px` }}
+                      className="flex items-start justify-end pe-3 pt-1 font-mono text-[11px] text-muted-foreground/80 tabular-nums"
+                    >
+                      {String(hour).padStart(2, "0")}:00
+                    </div>
+                  ))}
+                </div>
+
+                {/* Day Columns */}
+                {visibleDays.map((day) => {
+                  const key = toDateKey(day);
+                  const isToday = key === todayKey;
+                  const timedTasks = filteredTasks.filter(
+                    (t) =>
+                      (t.scheduled_date || t.due_date) === key &&
+                      Boolean(t.start_time),
+                  );
+                  return (
+                    <div
+                      key={key}
+                      className={`relative border-e border-border/40 last:border-e-0 ${
+                        isToday ? "bg-secondary/[0.04]" : ""
+                      }`}
+                    >
+                      {/* Clickable Hour Slots */}
+                      {TIMELINE_HOURS.map((hour) => (
+                        <button
+                          key={hour}
+                          type="button"
+                          aria-label={`Add task on ${key} at ${String(hour).padStart(2, "0")}:00`}
+                          onClick={() =>
+                            openCreateModal(
+                              key,
+                              `${String(hour).padStart(2, "0")}:00`,
+                            )
+                          }
+                          style={{ height: `${HOUR_HEIGHT_PX}px` }}
+                          className="block w-full cursor-pointer border-b border-border/40 transition-colors hover:bg-muted/35"
+                        />
+                      ))}
+
+                      {/* Time-Blocked Rounded Semantic Cards */}
+                      {timedTasks.map((task) => {
+                        const startMin =
+                          parseStartMinutes(task.start_time) ??
+                          HOURS_START * 60;
+                        const clampedStart = Math.max(
+                          HOURS_START * 60,
+                          Math.min((HOURS_END + 1) * 60 - 30, startMin),
+                        );
+                        const topPx =
+                          ((clampedStart - HOURS_START * 60) / 60) *
+                          HOUR_HEIGHT_PX;
+                        const heightPx = Math.max(
+                          64,
+                          (task.duration_minutes / 60) * HOUR_HEIGHT_PX - 6,
+                        );
+                        const cat = getCategoryMeta(task.category);
+                        const subtasks = task.subtasks ?? [];
+                        const subTotal = subtasks.length;
+                        const subDone = subtasks.filter(
+                          (s) => s.status === "DONE",
+                        ).length;
+                        const subPct =
+                          subTotal > 0
+                            ? Math.round((subDone / subTotal) * 100)
+                            : task.status === "DONE"
+                              ? 100
+                              : 0;
+
+                        return (
+                          <button
+                            key={task.id}
+                            type="button"
+                            onClick={() => handleSelectTask(task.id)}
+                            style={{
+                              top: `${topPx + 3}px`,
+                              height: `${heightPx}px`,
+                            }}
+                            className={`absolute inset-x-1.5 z-10 flex cursor-pointer flex-col justify-between overflow-hidden rounded-2xl p-3 text-start shadow-sm transition-transform hover:scale-[1.015] focus-visible:outline-2 focus-visible:outline-ring ${cat.cardClass}`}
+                          >
+                            <div className="min-w-0">
+                              <div className="flex items-start justify-between gap-1">
+                                <p
+                                  className={`line-clamp-2 text-xs font-bold leading-snug ${
+                                    task.status === "DONE"
+                                      ? "line-through opacity-70"
+                                      : ""
+                                  }`}
+                                >
+                                  {task.title}
+                                </p>
+                                {subTotal > 0 && (
+                                  <IconGitBranch
+                                    size={13}
+                                    stroke={2}
+                                    className="shrink-0 opacity-75"
+                                    aria-hidden="true"
+                                  />
+                                )}
+                              </div>
+                              <p className="mt-0.5 text-[10px] font-medium opacity-80 tabular-nums">
+                                {formatTimeRange(
+                                  task.start_time,
+                                  task.duration_minutes,
+                                )}
+                              </p>
+                            </div>
+
+                            {heightPx >= 112 && subTotal > 0 && (
+                              <div className="mt-2 space-y-1 border-t border-black/10 pt-1.5">
+                                <div className="flex items-center justify-between text-[10px] font-semibold opacity-80 tabular-nums">
+                                  <span>
+                                    Completed {subDone}/{subTotal}
+                                  </span>
+                                  <span>{subPct}%</span>
+                                </div>
+                                <div className="h-1 w-full overflow-hidden rounded-full bg-black/15">
+                                  <div
+                                    className="h-full rounded-full bg-current opacity-85"
+                                    style={{ width: `${subPct}%` }}
+                                  />
+                                </div>
+                                <ul className="space-y-0.5 pt-0.5 text-[10px]">
+                                  {subtasks.slice(0, 3).map((st) => (
+                                    <li
+                                      key={st.id}
+                                      className="flex items-center gap-1 truncate"
+                                    >
+                                      <span className="inline-flex size-3 shrink-0 items-center justify-center rounded-sm bg-black/15">
+                                        {st.status === "DONE" && (
+                                          <IconCheck
+                                            size={9}
+                                            stroke={2.5}
+                                            aria-hidden="true"
+                                          />
+                                        )}
+                                      </span>
+                                      <span
+                                        className={`truncate ${
+                                          st.status === "DONE"
+                                            ? "line-through opacity-65"
+                                            : ""
+                                        }`}
+                                      >
+                                        {st.title}
+                                      </span>
+                                    </li>
+                                  ))}
+                                </ul>
+                              </div>
+                            )}
+
+                            {heightPx < 112 && subTotal > 0 && (
+                              <div className="mt-1 flex items-center gap-1.5 text-[10px] font-semibold opacity-80 tabular-nums">
+                                <div className="h-1 flex-1 overflow-hidden rounded-full bg-black/15">
+                                  <div
+                                    className="h-full rounded-full bg-current opacity-85"
+                                    style={{ width: `${subPct}%` }}
+                                  />
+                                </div>
+                                <span>
+                                  {subDone}/{subTotal}
+                                </span>
+                              </div>
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        )}
+      </section>
+
+      {/* Bottom 3 Analytics Cards */}
+      <TaskStatsRow tasks={filteredTasks} anchorDate={anchorDate} />
+
+      {/* FLOATING PINNABLE URGENT TASKS OVERLAY DIALOG (Sits ON TOP of the Calendar) */}
+      {urgentOpen ? (
+        <aside
+          role="dialog"
+          aria-modal="false"
+          aria-label="Urgent tasks panel"
+          className="fixed end-6 bottom-6 z-30 flex max-h-[min(76dvh,38rem)] w-[min(92vw,22rem)] flex-col overflow-hidden rounded-3xl border border-white/15 bg-task-surface/95 text-task-surface-fg shadow-2xl backdrop-blur-md"
+        >
+          {/* Floating Dialog Header with Pin + Minimize */}
+          <div className="flex items-center justify-between gap-2 border-b border-white/10 px-4 py-3">
+            <div className="min-w-0">
+              <p className="text-[10px] font-medium text-task-surface-fg/60 tabular-nums">
+                {anchorDate.toLocaleDateString("en-US", {
+                  weekday: "short",
+                  day: "numeric",
+                  month: "short",
+                })}
+                {urgentPinned ? " · Pinned" : ""}
+              </p>
+              <h2 className="font-heading text-lg font-bold tracking-tight">
+                Urgent Tasks ({urgentTasks.length})
+              </h2>
+            </div>
+
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                onClick={() => setUrgentPinned((prev) => !prev)}
+                aria-pressed={urgentPinned}
+                title={
+                  urgentPinned
+                    ? "Unpin dialog (allow minimizing)"
+                    : "Pin dialog so it stays open"
+                }
+                className={`flex size-8 cursor-pointer items-center justify-center rounded-full transition-colors ${
+                  urgentPinned
+                    ? "bg-primary text-primary-foreground"
+                    : "bg-white/10 text-task-surface-fg/80 hover:bg-white/20"
+                }`}
+              >
+                {urgentPinned ? (
+                  <IconPinnedFilled size={15} stroke={2} aria-hidden="true" />
+                ) : (
+                  <IconPin size={15} stroke={1.75} aria-hidden="true" />
+                )}
+              </button>
+
+              <button
+                type="button"
+                disabled={urgentPinned}
+                onClick={() => setUrgentOpen(false)}
+                title={
+                  urgentPinned
+                    ? "Unpin first to minimize"
+                    : "Minimize urgent tasks"
+                }
+                aria-label="Minimize urgent tasks"
+                className="flex size-8 cursor-pointer items-center justify-center rounded-full bg-white/10 text-task-surface-fg/80 transition-colors hover:bg-white/20 disabled:cursor-not-allowed disabled:opacity-35"
+              >
+                <IconMinus size={15} stroke={2} aria-hidden="true" />
               </button>
             </div>
           </div>
 
-          {/* Urgent Tasks Heading */}
-          <div className="flex items-center justify-between gap-2 pt-1">
-            <h2 className="font-heading text-2xl font-bold tracking-tight text-task-surface-fg">
-              Urgent Tasks ({urgentTasks.length})
-            </h2>
+          {/* Quick Category Pills inside Floating Dialog */}
+          <div className="flex flex-wrap items-center gap-1.5 border-b border-white/10 px-4 py-2.5">
+            {CATEGORY_LIST.map((cat) => {
+              const active = categoryFilter === cat.key;
+              return (
+                <button
+                  key={cat.key}
+                  type="button"
+                  title={cat.meaning}
+                  onClick={() =>
+                    setCategoryFilter(active ? "ALL" : cat.key)
+                  }
+                  className={`cursor-pointer rounded-full px-2.5 py-0.5 text-[10px] font-semibold transition-colors ${
+                    active
+                      ? cat.cardClass
+                      : "bg-white/10 text-task-surface-fg/80 hover:bg-white/15"
+                  }`}
+                >
+                  {cat.label}
+                </button>
+              );
+            })}
           </div>
 
-          {/* Vivid Stacked Semantic Cards (Image 1 Right Stack) */}
-          {urgentTasks.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-white/15 p-5 text-xs text-task-surface-fg/60">
-              No open urgent tasks right now. Click any hour on the timeline or
-              the + button to add one.
-            </div>
-          ) : (
-            <div className="space-y-3">
-              {urgentTasks.map((task) => {
+          {/* Scrollable Vivid Semantic Cards */}
+          <div className="flex-1 space-y-2.5 overflow-y-auto p-3.5">
+            {urgentTasks.length === 0 ? (
+              <div className="rounded-2xl border border-dashed border-white/15 p-4 text-xs text-task-surface-fg/60">
+                No open urgent tasks right now. Click any hour on the calendar
+                to schedule one.
+              </div>
+            ) : (
+              urgentTasks.map((task) => {
                 const cat = getCategoryMeta(task.category);
                 const subTotal = task.subtasks_total ?? 0;
                 const subDone = task.subtasks_done ?? 0;
@@ -821,13 +894,13 @@ export default function TasksBoardClient({
                   <button
                     key={task.id}
                     type="button"
-                    onClick={() => setSelectedTaskId(task.id)}
-                    className={`group flex w-full cursor-pointer flex-col gap-3 rounded-2xl p-4 text-start shadow-sm transition-transform hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-ring ${cat.cardClass}`}
+                    onClick={() => handleSelectTask(task.id)}
+                    className={`group flex w-full cursor-pointer flex-col gap-2.5 rounded-2xl p-3.5 text-start shadow-sm transition-transform hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-ring ${cat.cardClass}`}
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
-                        <p className="flex items-center gap-1 text-[11px] font-medium opacity-80 tabular-nums">
-                          <IconClock size={12} stroke={1.75} aria-hidden="true" />
+                        <p className="flex items-center gap-1 text-[10px] font-medium opacity-80 tabular-nums">
+                          <IconClock size={11} stroke={1.75} aria-hidden="true" />
                           <span>
                             Time:{" "}
                             {formatTimeRange(
@@ -839,24 +912,23 @@ export default function TasksBoardClient({
                             <span className="font-bold">· Important</span>
                           )}
                         </p>
-                        <h3 className="mt-1 font-heading text-lg font-bold leading-snug">
+                        <h3 className="mt-0.5 font-heading text-base font-bold leading-snug">
                           {task.title}
                         </h3>
                       </div>
-                      <span className="flex size-8 shrink-0 items-center justify-center rounded-full border border-current/30 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5">
-                        <IconArrowUpRight size={15} stroke={2} aria-hidden="true" />
+                      <span className="flex size-7 shrink-0 items-center justify-center rounded-full border border-current/30 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5">
+                        <IconArrowUpRight size={14} stroke={2} aria-hidden="true" />
                       </span>
                     </div>
 
                     {task.description && (
-                      <p className="line-clamp-2 text-xs opacity-80">
+                      <p className="line-clamp-2 text-[11px] opacity-80">
                         {task.description}
                       </p>
                     )}
 
-                    {/* Bottom Status Pill + Progress Bar + % (Image 1 Design System Card!) */}
-                    <div className="flex items-center gap-2.5 pt-1 text-[11px] font-semibold tabular-nums">
-                      <span className="shrink-0 rounded-full bg-task-surface px-2.5 py-0.5 text-[10px] text-task-surface-fg">
+                    <div className="flex items-center gap-2 text-[10px] font-semibold tabular-nums">
+                      <span className="shrink-0 rounded-full bg-task-surface px-2 py-0.5 text-[10px] text-task-surface-fg">
                         {task.status.replace("_", " ")}
                       </span>
                       <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-black/15">
@@ -869,11 +941,21 @@ export default function TasksBoardClient({
                     </div>
                   </button>
                 );
-              })}
-            </div>
-          )}
+              })
+            )}
+          </div>
         </aside>
-      </div>
+      ) : (
+        /* Minimized Floating Pill */
+        <button
+          type="button"
+          onClick={() => setUrgentOpen(true)}
+          className="fixed end-6 bottom-6 z-30 inline-flex cursor-pointer items-center gap-2 rounded-full border border-white/15 bg-task-surface px-4 py-2.5 text-xs font-semibold text-task-surface-fg shadow-xl transition-transform hover:scale-105"
+        >
+          <span className="size-2 rounded-full bg-task-urgent" aria-hidden="true" />
+          <span>Urgent Tasks ({urgentTasks.length})</span>
+        </button>
+      )}
 
       {/* Subtask Connected Node Graph Modal (Image 2 Style) */}
       <TaskNodeGraphModal

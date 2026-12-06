@@ -51,10 +51,10 @@ export default function TaskStatsRow({ tasks, anchorDate }: TaskStatsRowProps) {
   return (
     <section
       aria-label="Task analytics summary"
-      className="grid grid-cols-1 gap-2.5 md:grid-cols-3"
+      className="grid grid-cols-1 gap-3 pt-2 md:grid-cols-3"
     >
       {/* Card 1: Task Statistics Semicircular Gauge */}
-      <div className="flex flex-col justify-between rounded-2xl border border-white/[0.08] bg-white/[0.04] p-4 text-task-surface-fg">
+      <div className="flex flex-col justify-between rounded-2xl border border-border/50 bg-task-surface p-4 text-task-surface-fg shadow-xs">
         <div className="flex items-center justify-between gap-2">
           <h3 className="font-heading text-sm font-semibold">Task Statistics</h3>
           <span className="text-[11px] text-task-surface-fg/55 tabular-nums">
@@ -138,7 +138,7 @@ export default function TaskStatsRow({ tasks, anchorDate }: TaskStatsRowProps) {
       </div>
 
       {/* Card 2: Task Type Clustered Semantic Bubbles */}
-      <div className="flex flex-col justify-between rounded-2xl border border-white/[0.08] bg-white/[0.04] p-4 text-task-surface-fg">
+      <div className="flex flex-col justify-between rounded-2xl border border-border/50 bg-task-surface p-4 text-task-surface-fg shadow-xs">
         <div className="flex items-center justify-between gap-2">
           <h3 className="font-heading text-sm font-semibold">Task Type</h3>
           <span className="text-[11px] text-task-surface-fg/55">
@@ -199,7 +199,7 @@ export default function TaskStatsRow({ tasks, anchorDate }: TaskStatsRowProps) {
       </div>
 
       {/* Card 3: Your Activity Vertical Bars with Highlighted Peak */}
-      <div className="flex flex-col justify-between rounded-2xl border border-white/[0.08] bg-white/[0.04] p-4 text-task-surface-fg">
+      <div className="flex flex-col justify-between rounded-2xl border border-border/50 bg-task-surface p-4 text-task-surface-fg shadow-xs">
         <div className="flex items-center justify-between gap-2">
           <div>
             <h3 className="font-heading text-sm font-semibold">Your Activity</h3>

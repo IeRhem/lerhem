@@ -81,9 +81,7 @@ export function parseDateKey(dateStr: string): Date {
 
 export function getWeekStart(anchor: Date): Date {
   const d = new Date(anchor.getFullYear(), anchor.getMonth(), anchor.getDate());
-  const day = d.getDay();
-  const diff = day === 0 ? -6 : 1 - day; // Monday start
-  d.setDate(d.getDate() + diff);
+  d.setDate(d.getDate() - d.getDay()); // Sunday start
   return d;
 }
 
