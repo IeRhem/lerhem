@@ -337,7 +337,7 @@ export default function TasksBoardClient({
                   : "text-task-surface-fg/70 hover:text-task-surface-fg"
               }`}
             >
-              Plans
+              Goals
             </button>
           </div>
 
@@ -350,7 +350,7 @@ export default function TasksBoardClient({
                 className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-secondary/15 px-2.5 py-1 text-xs font-semibold text-secondary"
               >
                 <span className="max-w-32 truncate">
-                  {plans.find((p) => p.id === planFilter)?.title ?? "Plan"}
+                  {plans.find((p) => p.id === planFilter)?.title ?? "Goal"}
                 </span>
                 <IconX size={12} stroke={2} aria-hidden="true" />
               </button>
@@ -1083,14 +1083,14 @@ export default function TasksBoardClient({
             </div>
             <div>
               <label className="mb-1 block text-xs font-medium">
-                Weekly / Monthly / Yearly Plan
+                Goal / Plan Alignment
               </label>
               <select
                 value={planGoalId}
                 onChange={(e) => setPlanGoalId(e.target.value)}
                 className="w-full rounded-xl border border-input bg-background px-3 py-2 text-xs"
               >
-                <option value="">No linked plan</option>
+                <option value="">No linked goal/plan</option>
                 {plans.map((p) => (
                   <option key={p.id} value={p.id}>
                     [{p.period_type}] {p.title}
