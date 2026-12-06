@@ -58,8 +58,12 @@ async function SidebarUserFooter() {
   const userInitials = computeInitials(displayName);
 
   return (
-    <div className="flex items-center justify-between gap-2 rounded-xl border border-border/70 bg-card p-2 shadow-2xs">
-      <div className="flex min-w-0 items-center gap-2.5">
+    <div className="flex items-center justify-between gap-2 rounded-xl border border-border/70 bg-card p-1.5 shadow-2xs">
+      <Link
+        href="/account"
+        aria-label={`Account settings for ${displayName}`}
+        className="flex min-w-0 flex-1 items-center gap-2.5 rounded-lg p-1 transition-colors hover:bg-muted/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+      >
         <span className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-border/70 bg-primary/35 text-xs font-bold text-foreground">
           {userInitials}
         </span>
@@ -73,7 +77,7 @@ async function SidebarUserFooter() {
             </p>
           )}
         </div>
-      </div>
+      </Link>
 
       <form action={logoutAction}>
         <button

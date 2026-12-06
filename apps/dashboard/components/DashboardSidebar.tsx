@@ -220,20 +220,6 @@ export default function DashboardSidebar({
             <span>Client Portal</span>
             <IconExternalLink size={13} stroke={1.75} aria-hidden="true" />
           </Link>
-          <Link
-            href="/account"
-            onClick={() => setMobileOpen(false)}
-            aria-current={pathname === "/account" ? "page" : undefined}
-            className={`flex min-h-8 items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${
-              pathname === "/account"
-                ? "bg-card font-semibold text-foreground shadow-xs ring-1 ring-border/70"
-                : "text-muted-foreground hover:bg-background/70 hover:text-foreground"
-            }`}
-          >
-            <IconUserCog size={14} stroke={1.75} aria-hidden="true" />
-            <span>Account &amp; Security</span>
-          </Link>
-          <ThemeToggle variant="compact-label" />
         </div>
 
         {userFooterSlot}
@@ -348,6 +334,7 @@ export default function DashboardSidebar({
           </div>
 
           <div className="flex items-center gap-2">
+            <ThemeToggle variant="compact" />
             {notificationsSlot}
           </div>
         </header>
