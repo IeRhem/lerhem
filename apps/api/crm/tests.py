@@ -60,12 +60,50 @@ class ProposalsAndBillingTestSuite(TestCase):
         self.assertEqual(proposal["total_amount"], 7500.0)
         token = proposal["public_token"]
 
-        # Public client views and accepts proposal (omits internal IDs)
+        # Public client views proposal (omits internal IDs)
         pub_get = self.http.get(f"/api/v1/proposals/{token}")
         self.assertEqual(pub_get.status_code, 200)
         self.assertNotIn("inquiry_id", pub_get.json())
         self.assertNotIn("organization_id", pub_get.json())
         self.assertNotIn("converted_project_id", pub_get.json())
+
+        # Draft proposal cannot be accepted publicly or converted yet
+        draft_respond = self.http.post(
+            f"/api/v1/proposals/{token}/respond",
+            data=json.dumps(
+                {
+                    "decision": "ACCEPTED",
+                    "signer_name": "Adaeze Okonkwo",
+                }
+            ),
+            content_type="application/json",
+        )
+        self.assertEqual(draft_respond.status_code, 400)
+
+        draft_convert = self.http.post(
+            f"/api/v1/admin/proposals/{proposal['id']}/convert",
+            **self.admin_headers,
+        )
+        self.assertEqual(draft_convert.status_code, 400)
+
+        # Admin cannot bypass signature by patching status directly to ACCEPTED
+        bypass_res = self.http.patch(
+            f"/api/v1/admin/proposals/{proposal['id']}",
+            data=json.dumps({"status": ProposalStatus.ACCEPTED}),
+            content_type="application/json",
+            **self.admin_headers,
+        )
+        self.assertEqual(bypass_res.status_code, 400)
+
+        # Admin sends the proposal first
+        send_res = self.http.patch(
+            f"/api/v1/admin/proposals/{proposal['id']}",
+            data=json.dumps({"status": ProposalStatus.SENT}),
+            content_type="application/json",
+            **self.admin_headers,
+        )
+        self.assertEqual(send_res.status_code, 200)
+        self.assertEqual(send_res.json()["status"], ProposalStatus.SENT)
 
         respond_res = self.http.post(
             f"/api/v1/proposals/{token}/respond",
@@ -86,6 +124,15 @@ class ProposalsAndBillingTestSuite(TestCase):
             ).count(),
             1,
         )
+
+        # Accepted proposal cannot be reverted to DRAFT
+        revert_res = self.http.patch(
+            f"/api/v1/admin/proposals/{proposal['id']}",
+            data=json.dumps({"status": ProposalStatus.DRAFT}),
+            content_type="application/json",
+            **self.admin_headers,
+        )
+        self.assertEqual(revert_res.status_code, 400)
 
         # Convert accepted proposal -> Project + Milestones
         conv_res = self.http.post(

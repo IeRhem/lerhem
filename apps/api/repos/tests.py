@@ -1,4 +1,5 @@
 import json
+import socket
 from unittest.mock import MagicMock, patch
 from django.core.cache import cache
 from django.test import Client, TestCase
@@ -195,9 +196,15 @@ class ReposWatchdogTestSuite(TestCase):
         self.assertEqual(PackageDependency.objects.filter(repository=repo).count(), 1)
         self.assertEqual(SecurityAlert.objects.filter(repository=repo).count(), 1)
 
+    @patch(
+        "repos.scanner.socket.getaddrinfo",
+        return_value=[(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("93.184.216.34", 443))],
+    )
     @patch("repos.scanner._check_ssl_days_remaining", return_value=45)
     @patch("repos.scanner.httpx.get")
-    def test_uptime_monitor_sync_and_check(self, mock_get, _mock_ssl) -> None:
+    def test_uptime_monitor_sync_and_check(
+        self, mock_get, _mock_ssl, _mock_dns
+    ) -> None:
         mock_resp = MagicMock()
         mock_resp.status_code = 200
         mock_get.return_value = mock_resp

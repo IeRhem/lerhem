@@ -440,7 +440,12 @@ export default function PlansWorkspace({
                               const res = await updatePlanAction(plan.id, {
                                 status: isDone ? "ACTIVE" : "COMPLETED",
                               });
-                              if (res.ok) router.refresh();
+                              if (res.ok) {
+                                setFeedback(null);
+                                router.refresh();
+                              } else {
+                                setFeedback(res.message);
+                              }
                             })
                           }
                           title={isDone ? "Reopen goal" : "Mark completed"}
@@ -454,7 +459,12 @@ export default function PlansWorkspace({
                           onClick={() =>
                             startTransition(async () => {
                               const res = await deletePlanAction(plan.id);
-                              if (res.ok) router.refresh();
+                              if (res.ok) {
+                                setFeedback(null);
+                                router.refresh();
+                              } else {
+                                setFeedback(res.message);
+                              }
                             })
                           }
                           aria-label={`Delete ${plan.title}`}

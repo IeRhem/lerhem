@@ -18,21 +18,45 @@ async function ReposData({
     searchParams,
   ]);
   const api = createApiClient({ accessToken });
-  const [repos, alerts, monitors] = await Promise.all([
+  const [reposRes, alertsRes, monitorsRes] = await Promise.allSettled([
     api.adminListTrackedRepos(),
     api.adminListSecurityAlerts(),
     api.adminListUptimeMonitors(),
   ]);
+
+  const errorMessage = (reason: unknown, fallback: string) =>
+    reason instanceof Error && reason.message ? reason.message : fallback;
+
+  const repos = reposRes.status === "fulfilled" ? reposRes.value : [];
+  const alerts = alertsRes.status === "fulfilled" ? alertsRes.value : [];
+  const monitors = monitorsRes.status === "fulfilled" ? monitorsRes.value : [];
+
+  const reposError =
+    reposRes.status === "rejected"
+      ? errorMessage(reposRes.reason, "Failed to load tracked repositories.")
+      : null;
+  const alertsError =
+    alertsRes.status === "rejected"
+      ? errorMessage(alertsRes.reason, "Failed to load security alerts.")
+      : null;
+  const monitorsError =
+    monitorsRes.status === "rejected"
+      ? errorMessage(monitorsRes.reason, "Failed to load uptime monitors.")
+      : null;
 
   const initialTab =
     params.tab === "alerts" || params.tab === "uptime" ? params.tab : "repos";
 
   return (
     <ReposManagerClient
+      key={initialTab}
       repos={repos}
       alerts={alerts}
       monitors={monitors}
       initialTab={initialTab}
+      reposError={reposError}
+      alertsError={alertsError}
+      monitorsError={monitorsError}
     />
   );
 }

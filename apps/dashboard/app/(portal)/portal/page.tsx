@@ -304,12 +304,24 @@ async function ClientPortalContent() {
                     )}
 
                     {(project.staging_url || project.production_url) && (() => {
-                      const stagingMon = project.endpoints?.find(
-                        (e) => e.environment === "STAGING",
-                      );
-                      const prodMon = project.endpoints?.find(
-                        (e) => e.environment === "PRODUCTION",
-                      );
+                      const normUrl = (u?: string | null) =>
+                        (u ?? "").trim().replace(/\/+$/, "");
+                      const stagingTarget = normUrl(project.staging_url);
+                      const prodTarget = normUrl(project.production_url);
+                      const stagingMon = stagingTarget
+                        ? project.endpoints?.find(
+                            (e) =>
+                              e.environment === "STAGING" &&
+                              normUrl(e.url) === stagingTarget,
+                          )
+                        : undefined;
+                      const prodMon = prodTarget
+                        ? project.endpoints?.find(
+                            (e) =>
+                              e.environment === "PRODUCTION" &&
+                              normUrl(e.url) === prodTarget,
+                          )
+                        : undefined;
                       return (
                         <div className="flex flex-wrap items-center gap-2.5 pt-1">
                           {project.staging_url && (
@@ -858,7 +870,7 @@ async function ClientPortalContent() {
                       <StatusBadge tone={invoiceTone(inv.status)}>
                         {formatStatusLabel(inv.status)}
                       </StatusBadge>
-                      {inv.payment_url && inv.status !== "PAID" && (
+                      {inv.payment_url && inv.status === "SENT" && (
                         <a
                           href={inv.payment_url}
                           target="_blank"

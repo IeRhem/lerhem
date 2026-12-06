@@ -61,11 +61,17 @@ export default function ReposManagerClient({
   alerts,
   monitors,
   initialTab = "repos",
+  reposError = null,
+  alertsError = null,
+  monitorsError = null,
 }: {
   repos: TrackedRepositorySummaryOut[];
   alerts: SecurityAlertOut[];
   monitors: EndpointMonitorOut[];
   initialTab?: ActiveTab;
+  reposError?: string | null;
+  alertsError?: string | null;
+  monitorsError?: string | null;
 }) {
   const searchId = useId();
   const [activeTab, setActiveTab] = useState<ActiveTab>(initialTab);
@@ -89,17 +95,21 @@ export default function ReposManagerClient({
     () => alerts.filter((a) => a.status === "OPEN"),
     [alerts],
   );
-  const healthyMonitors = useMemo(
-    () => monitors.filter((m) => m.is_up === true),
+  const activeMonitors = useMemo(
+    () => monitors.filter((m) => m.is_active),
     [monitors],
+  );
+  const healthyMonitors = useMemo(
+    () => activeMonitors.filter((m) => m.is_up === true),
+    [activeMonitors],
   );
   const downMonitors = useMemo(
-    () => monitors.filter((m) => m.is_up === false),
-    [monitors],
+    () => activeMonitors.filter((m) => m.is_up === false),
+    [activeMonitors],
   );
   const pendingMonitors = useMemo(
-    () => monitors.filter((m) => m.is_up === null || m.is_up === undefined),
-    [monitors],
+    () => activeMonitors.filter((m) => m.is_up === null || m.is_up === undefined),
+    [activeMonitors],
   );
   const totalOutdated = useMemo(
     () => repos.reduce((sum, r) => sum + r.outdated_dependencies, 0),
@@ -332,7 +342,14 @@ export default function ReposManagerClient({
             </div>
           )}
 
-          {filteredRepos.length === 0 ? (
+          {reposError ? (
+            <Card
+              role="alert"
+              className="border-destructive/30 bg-destructive/5 p-6 text-sm text-destructive"
+            >
+              {reposError}
+            </Card>
+          ) : filteredRepos.length === 0 ? (
             <Card className="space-y-3 p-8 text-sm text-muted-foreground">
               <p className="font-medium text-foreground">
                 {repos.length === 0
@@ -391,7 +408,9 @@ export default function ReposManagerClient({
                           {repo.open_alerts_count} alert
                           {repo.open_alerts_count === 1 ? "" : "s"}
                         </StatusBadge>
-                      ) : repo.last_scanned_at ? (
+                      ) : repo.last_scan_status === "ERROR" ? (
+                        <StatusBadge tone="destructive">Scan Error</StatusBadge>
+                      ) : repo.last_scan_status === "OK" && repo.last_scanned_at ? (
                         <StatusBadge tone="primary">Clean</StatusBadge>
                       ) : (
                         <StatusBadge tone="neutral">Unscanned</StatusBadge>
@@ -430,10 +449,19 @@ export default function ReposManagerClient({
                   </div>
 
                   <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
-                    <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-medium text-muted-foreground">
+                    <label
+                      className={`inline-flex items-center gap-2 text-xs font-medium text-muted-foreground ${
+                        repo.is_archived ? "cursor-not-allowed opacity-60" : "cursor-pointer"
+                      }`}
+                    >
                       <input
                         type="checkbox"
-                        checked={repo.is_monitored}
+                        checked={
+                          !repo.is_archived &&
+                          repo.is_monitored &&
+                          repo.auto_scan_enabled
+                        }
+                        disabled={repo.is_archived || pending}
                         onChange={(e) =>
                           runAction(() =>
                             toggleRepoMonitoringAction(
@@ -444,7 +472,11 @@ export default function ReposManagerClient({
                         }
                         className="size-4 accent-secondary"
                       />
-                      <span>Daily watchdog</span>
+                      <span>
+                        {repo.is_archived
+                          ? "Daily watchdog (Archived)"
+                          : "Daily watchdog"}
+                      </span>
                     </label>
 
                     <div className="flex items-center gap-2">
@@ -501,7 +533,14 @@ export default function ReposManagerClient({
             ))}
           </div>
 
-          {filteredAlerts.length === 0 ? (
+          {alertsError ? (
+            <Card
+              role="alert"
+              className="border-destructive/30 bg-destructive/5 p-6 text-sm text-destructive"
+            >
+              {alertsError}
+            </Card>
+          ) : filteredAlerts.length === 0 ? (
             <Card className="flex items-center gap-3 p-8 text-sm text-muted-foreground">
               <IconShieldCheck
                 size={20}
@@ -529,6 +568,11 @@ export default function ReposManagerClient({
                           <StatusBadge tone={severityTone(alert.severity)}>
                             {alert.severity}
                           </StatusBadge>
+                          {(alertFilter === "ALL" || alert.status !== "OPEN") && (
+                            <StatusBadge tone="neutral">
+                              {alert.status}
+                            </StatusBadge>
+                          )}
                           <StatusBadge tone="outline">
                             {alert.repository_full_name}
                           </StatusBadge>
@@ -566,6 +610,24 @@ export default function ReposManagerClient({
                       </div>
 
                       <div className="flex flex-wrap items-center gap-1.5">
+                        {alert.status === "IGNORED" && (
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            disabled={pending}
+                            onClick={() =>
+                              runAction(() =>
+                                updateSecurityAlertStatusAction(
+                                  alert.id,
+                                  "OPEN",
+                                ),
+                              )
+                            }
+                          >
+                            <IconRefresh size={14} aria-hidden="true" />
+                            <span>Reopen</span>
+                          </Button>
+                        )}
                         {alert.status !== "SNOOZED" && (
                           <Button
                             variant="outline"
@@ -634,7 +696,14 @@ export default function ReposManagerClient({
       {/* TAB 3: Uptime & SSL */}
       {activeTab === "uptime" && (
         <div className="space-y-4">
-          {monitors.length === 0 ? (
+          {monitorsError ? (
+            <Card
+              role="alert"
+              className="border-destructive/30 bg-destructive/5 p-6 text-sm text-destructive"
+            >
+              {monitorsError}
+            </Card>
+          ) : monitors.length === 0 ? (
             <Card className="space-y-2 p-8 text-sm text-muted-foreground">
               <p className="font-medium text-foreground">
                 No endpoints monitored yet
@@ -673,7 +742,9 @@ export default function ReposManagerClient({
                         </a>
                       </td>
                       <td className="px-4 py-3.5">
-                        {m.is_up === true ? (
+                        {!m.is_active ? (
+                          <StatusBadge tone="neutral">Inactive</StatusBadge>
+                        ) : m.is_up === true ? (
                           <StatusBadge tone="primary">
                             UP · {m.last_status_code}
                           </StatusBadge>

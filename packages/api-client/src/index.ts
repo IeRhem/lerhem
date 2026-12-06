@@ -39,33 +39,12 @@ export type AdminTaskOut = Schemas["AdminTaskOut"];
 export type TaskCreateIn = Schemas["TaskCreateIn"];
 export type TaskDetailOut = Schemas["TaskDetailOut"];
 export type SubtaskOut = Schemas["SubtaskOut"];
-export type SubtaskCreateIn = WithOptional<
-  Schemas["SubtaskCreateIn"],
-  "notes" | "status" | "duration_minutes" | "depends_on_id" | "order"
->;
+export type SubtaskCreateIn = Schemas["SubtaskCreateIn"];
 export type SubtaskUpdateIn = Schemas["SubtaskUpdateIn"];
-export type StandaloneTaskCreateIn = WithOptional<
-  Schemas["StandaloneTaskCreateIn"],
-  | "project_id"
-  | "milestone_id"
-  | "plan_goal_id"
-  | "description"
-  | "status"
-  | "priority"
-  | "category"
-  | "is_client_visible"
-  | "internal_notes"
-  | "scheduled_date"
-  | "start_time"
-  | "duration_minutes"
-  | "due_date"
->;
+export type StandaloneTaskCreateIn = Schemas["StandaloneTaskCreateIn"];
 export type StandaloneTaskUpdateIn = Schemas["StandaloneTaskUpdateIn"];
 export type PlanGoalOut = Schemas["PlanGoalOut"];
-export type PlanGoalCreateIn = WithOptional<
-  Schemas["PlanGoalCreateIn"],
-  "parent_id" | "description" | "period_type" | "category" | "status"
->;
+export type PlanGoalCreateIn = Schemas["PlanGoalCreateIn"];
 export type PlanGoalUpdateIn = Schemas["PlanGoalUpdateIn"];
 export type PortalProjectOut = Schemas["PortalProjectOut"];
 export type PortalEndpointStatusOut = Schemas["PortalEndpointStatusOut"];
@@ -81,46 +60,20 @@ export type SecurityAlertOut = Schemas["SecurityAlertOut"];
 export type RepoSyncOut = Schemas["RepoSyncOut"];
 export type RepoScanResultOut = Schemas["RepoScanResultOut"];
 export type ScanAllReposOut = Schemas["ScanAllReposOut"];
-type WithOptional<T, K extends keyof T> = Omit<T, K> & Partial<Pick<T, K>>;
-
 export type EndpointMonitorOut = Schemas["EndpointMonitorOut"];
-export type EndpointMonitorCreateIn = WithOptional<
-  Schemas["EndpointMonitorCreateIn"],
-  "environment" | "project_id"
->;
+export type EndpointMonitorCreateIn = Schemas["EndpointMonitorCreateIn"];
 export type ProposalOut = Schemas["ProposalOut"];
 export type PublicProposalOut = Schemas["PublicProposalOut"];
-export type ProposalLineItemIn = WithOptional<
-  Schemas["ProposalLineItemIn"],
-  "description" | "due_date"
->;
-export type ProposalCreateIn = Omit<
-  WithOptional<
-    Schemas["ProposalCreateIn"],
-    | "organization_id"
-    | "inquiry_id"
-    | "summary"
-    | "scope_markdown"
-    | "currency"
-    | "valid_until"
-    | "items"
-  >,
-  "items"
-> & { items?: ProposalLineItemIn[] };
+export type ProposalLineItemIn = Schemas["ProposalLineItemIn"];
+export type ProposalCreateIn = Schemas["ProposalCreateIn"];
 export type ProposalUpdateIn = Schemas["ProposalUpdateIn"];
-export type ProposalRespondIn = WithOptional<
-  Schemas["ProposalRespondIn"],
-  "signer_name" | "feedback"
->;
+export type ProposalRespondIn = Schemas["ProposalRespondIn"];
 export type ProposalConvertOut = Schemas["ProposalConvertOut"];
 export type BillingInvoiceItemOut = Schemas["BillingInvoiceItemOut"];
-export type StandaloneInvoiceCreateIn = WithOptional<
-  Schemas["StandaloneInvoiceCreateIn"],
-  "project_id" | "description" | "currency" | "status" | "due_date" | "payment_url"
->;
+export type StandaloneInvoiceCreateIn = Schemas["StandaloneInvoiceCreateIn"];
 export type StandaloneInvoiceUpdateIn = Schemas["StandaloneInvoiceUpdateIn"];
 export type AnalyticsSummaryOut = Schemas["AnalyticsSummaryOut"];
-export type PageViewIn = WithOptional<Schemas["PageViewIn"], "referrer">;
+export type PageViewIn = Schemas["PageViewIn"];
 
 export class ApiError extends Error {
   readonly status: number;
@@ -140,25 +93,26 @@ export interface ApiClientOptions {
   fetchInit?: RequestInit;
 }
 
-function readEnv(key: string): string | undefined {
-  const proc = (
-    globalThis as { process?: { env?: Record<string, string | undefined> } }
-  ).process;
-  return proc?.env?.[key];
-}
+declare const process:
+  | { env?: Record<string, string | undefined> }
+  | undefined;
 
 export function getDefaultApiBaseUrl(): string {
+  const publicApiUrl =
+    typeof process !== "undefined" && process.env
+      ? process.env.NEXT_PUBLIC_API_URL
+      : undefined;
   if (typeof window === "undefined") {
-    return (
-      readEnv("API_INTERNAL_URL") ||
-      readEnv("NEXT_PUBLIC_API_URL") ||
-      "http://127.0.0.1:8000"
-    ).replace(/\/$/, "");
+    const internalApiUrl =
+      typeof process !== "undefined" && process.env
+        ? process.env.API_INTERNAL_URL
+        : undefined;
+    return (internalApiUrl || publicApiUrl || "http://127.0.0.1:8000").replace(
+      /\/$/,
+      "",
+    );
   }
-  return (readEnv("NEXT_PUBLIC_API_URL") || "http://localhost:8000").replace(
-    /\/$/,
-    "",
-  );
+  return (publicApiUrl || "http://localhost:8000").replace(/\/$/, "");
 }
 
 export function createApiClient(options: ApiClientOptions = {}) {

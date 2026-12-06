@@ -10,7 +10,7 @@ export default function AnalyticsTracker() {
 
   useEffect(() => {
     captureEvent("$pageview");
-    if (!pathname) return;
+    if (!pathname || window.navigator.doNotTrack === "1") return;
     const apiBase = getDefaultApiBaseUrl();
     void fetch(`${apiBase}/api/v1/analytics/pageview`, {
       method: "POST",

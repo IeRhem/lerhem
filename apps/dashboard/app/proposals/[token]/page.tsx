@@ -31,8 +31,15 @@ async function ProposalDocument({
     throw err;
   }
 
+  const todayIso = new Date().toISOString().slice(0, 10);
   const isFinal =
     proposal.status === "ACCEPTED" || proposal.status === "DECLINED";
+  const isDraft = proposal.status === "DRAFT";
+  const isExpired =
+    proposal.status === "EXPIRED" ||
+    (proposal.status === "SENT" &&
+      Boolean(proposal.valid_until) &&
+      proposal.valid_until! < todayIso);
 
   return (
     <div className="mx-auto max-w-4xl space-y-6 px-5 py-10 sm:px-8">
@@ -44,7 +51,7 @@ async function ProposalDocument({
               <p className="font-medium text-foreground">
                 Rhema Joseph · Full-Stack Systems Architecture
               </p>
-              <p>lerhem.dev · portal.lerhem.dev</p>
+              <p>lerhem.space · dash.lerhem.space</p>
             </div>
           </div>
 
@@ -148,6 +155,25 @@ async function ProposalDocument({
                   Notes: {proposal.client_feedback}
                 </p>
               )}
+            </div>
+          ) : isDraft ? (
+            <div className="space-y-1 rounded-xl border border-border bg-muted/25 p-5 text-sm">
+              <p className="font-semibold text-foreground">
+                Proposal in Draft
+              </p>
+              <p className="text-muted-foreground">
+                This proposal has not been sent for review yet and is not open
+                for responses.
+              </p>
+            </div>
+          ) : isExpired ? (
+            <div className="space-y-1 rounded-xl border border-destructive/30 bg-destructive/5 p-5 text-sm">
+              <p className="font-semibold text-foreground">
+                Proposal Expired
+              </p>
+              <p className="text-muted-foreground">
+                This proposal expired{proposal.valid_until ? ` on ${proposal.valid_until}` : ""} and can no longer accept responses. Please reach out for an updated proposal.
+              </p>
             </div>
           ) : (
             <div className="space-y-3">

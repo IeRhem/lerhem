@@ -299,7 +299,7 @@ async function AnalyticsData({
               className="text-secondary"
               aria-hidden="true"
             />
-            <span>Portfolio Traffic (lerhem.dev · {days}d)</span>
+            <span>Portfolio Traffic (lerhem.space · {days}d)</span>
           </h2>
           <div className="flex items-center gap-3 text-xs tabular-nums">
             <StatusBadge
@@ -309,7 +309,7 @@ async function AnalyticsData({
               {data.traffic.total_views} views
             </StatusBadge>
             <StatusBadge tone="neutral">
-              {data.traffic.unique_visitors} unique visitors
+              {data.traffic.visitor_days} visitor-days
             </StatusBadge>
           </div>
         </div>

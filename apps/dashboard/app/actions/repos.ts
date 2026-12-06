@@ -44,7 +44,9 @@ export async function scanTrackedRepoAction(
     revalidatePath("/overview");
     return {
       ok: true,
-      message: `Scanned ${res.full_name}: ${res.dependencies_found} packages, ${res.new_alerts} new alert(s), ${res.major_upgrades} major upgrade(s).`,
+      message: res.incomplete
+        ? `Scanned ${res.full_name} (incomplete coverage): ${res.dependencies_found} packages, ${res.new_alerts} new alert(s), ${res.major_upgrades} major upgrade(s).`
+        : `Scanned ${res.full_name}: ${res.dependencies_found} packages, ${res.new_alerts} new alert(s), ${res.major_upgrades} major upgrade(s).`,
     };
   } catch (err) {
     return {
@@ -64,7 +66,7 @@ export async function scanAllTrackedReposAction(): Promise<RepoActionResult> {
       ok: true,
       message: res.queued
         ? "Background scan queued for all monitored repositories. Refresh shortly for updated results."
-        : `Scanned ${res.scanned_count} repos (${res.failed_count} failed, ${res.total_new_alerts} new alerts).`,
+        : `Scanned ${res.scanned_count} repos (${res.incomplete_count ?? 0} incomplete, ${res.failed_count} failed, ${res.total_new_alerts} new alerts).`,
     };
   } catch (err) {
     return {
@@ -76,12 +78,13 @@ export async function scanAllTrackedReposAction(): Promise<RepoActionResult> {
 
 export async function toggleRepoMonitoringAction(
   repoId: string,
-  isMonitored: boolean,
+  enabled: boolean,
 ): Promise<RepoActionResult> {
   const { accessToken } = await requireAdminSession();
   try {
     await createApiClient({ accessToken }).adminUpdateTrackedRepo(repoId, {
-      is_monitored: isMonitored,
+      is_monitored: enabled,
+      auto_scan_enabled: enabled,
     });
     revalidatePath("/repos");
     return { ok: true };
@@ -123,7 +126,7 @@ export async function syncUptimeMonitorsAction(): Promise<RepoActionResult> {
     revalidatePath("/overview");
     return {
       ok: true,
-      message: `Checked ${res.length} endpoint monitor(s).`,
+      message: `Synchronized ${res.length} endpoint monitor(s).`,
     };
   } catch (err) {
     return {

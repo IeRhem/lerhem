@@ -83,6 +83,15 @@ export default function TaskNodeGraphModal({
   const [newSubNotes, setNewSubNotes] = useState("");
   const [newSubDuration, setNewSubDuration] = useState("30");
   const [newSubParentId, setNewSubParentId] = useState<string>("");
+  const [trackedTaskId, setTrackedTaskId] = useState<string | null>(
+    task?.id ?? null,
+  );
+
+  if ((task?.id ?? null) !== trackedTaskId) {
+    setTrackedTaskId(task?.id ?? null);
+    setNewSubParentId("");
+    setFeedback(null);
+  }
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -567,7 +576,12 @@ export default function TaskNodeGraphModal({
                           const res = await updateSubtaskAction(st.id, {
                             status: isDone ? "BACKLOG" : "DONE",
                           });
-                          if (res.ok) router.refresh();
+                          if (res.ok) {
+                            setFeedback(null);
+                            router.refresh();
+                          } else {
+                            setFeedback(res.message);
+                          }
                         })
                       }
                       className="inline-flex cursor-pointer items-center gap-1 rounded-md px-1.5 py-0.5 text-[10px] font-medium text-task-surface-fg/80 hover:bg-white/10"

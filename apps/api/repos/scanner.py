@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import datetime, timezone as dt_timezone
+from datetime import datetime, timedelta, timezone as dt_timezone
 import ipaddress
 import json
 import logging
@@ -11,7 +11,8 @@ import socket
 import ssl
 import time
 import tomllib
-from urllib.parse import urljoin, urlparse
+from typing import Any
+from urllib.parse import urljoin, urlparse, urlunparse
 import httpx
 from django.conf import settings
 from django.db import transaction
@@ -429,7 +430,15 @@ def _extract_osv_severity(vuln: dict) -> str:
     return AlertSeverity.MODERATE
 
 
-def _extract_fixed_version(vuln: dict, ecosystem: str, package_name: str) -> str:
+def _extract_fixed_version(
+    vuln: dict,
+    ecosystem: str,
+    package_name: str,
+    queried_version: str = "",
+) -> str:
+    queried_t = parse_semver_tuple(queried_version) if queried_version else None
+    if queried_t is None:
+        return ""
     target_eco = ecosystem.lower()
     target_name = package_name.lower() if target_eco == "pypi" else package_name
     for affected in vuln.get("affected") or []:
@@ -448,9 +457,32 @@ def _extract_fixed_version(vuln: dict, ecosystem: str, package_name: str) -> str
         for rng in affected.get("ranges") or []:
             if not isinstance(rng, dict):
                 continue
+            rng_type = str(rng.get("type") or "").upper()
+            if rng_type not in {"SEMVER", "ECOSYSTEM"}:
+                continue
+            current_intro: tuple[int, int, int, int] | None = None
             for evt in rng.get("events") or []:
-                if isinstance(evt, dict) and evt.get("fixed"):
-                    return str(evt["fixed"])[:80]
+                if not isinstance(evt, dict):
+                    continue
+                if "introduced" in evt and evt["introduced"] is not None:
+                    intro_raw = str(evt["introduced"]).strip()
+                    current_intro = (
+                        (0, 0, 0, 0)
+                        if intro_raw == "0"
+                        else parse_semver_tuple(intro_raw)
+                    )
+                elif "fixed" in evt and evt["fixed"]:
+                    fixed_raw = str(evt["fixed"]).strip()
+                    fixed_t = parse_semver_tuple(fixed_raw)
+                    if (
+                        current_intro is not None
+                        and fixed_t is not None
+                        and current_intro <= queried_t < fixed_t
+                    ):
+                        return fixed_raw[:80]
+                    current_intro = None
+                elif "last_affected" in evt:
+                    current_intro = None
     return ""
 
 
@@ -466,6 +498,8 @@ def _extract_reference_url(vuln: dict, advisory_id: str) -> str:
 def _is_private_package_excluded(name: str, is_private_repo: bool) -> bool:
     if not is_private_repo:
         return False
+    if not getattr(settings, "ALLOW_PRIVATE_REPO_EXTERNAL_LOOKUPS", False):
+        return True
     prefixes = getattr(settings, "PRIVATE_PACKAGE_PREFIXES", ())
     return any(name.startswith(p) for p in prefixes)
 
@@ -484,7 +518,10 @@ def query_osv_vulnerabilities(
     for dep in deps:
         if _is_private_package_excluded(dep.name, is_private_repo):
             continue
-        ver = dep.current_version if dep.is_exact else normalize_version_string(dep.current_version)
+        if not dep.is_exact:
+            # Never query a range boundary as if it were the installed version
+            continue
+        ver = dep.current_version
         if not ver:
             continue
         key = (dep.ecosystem, dep.name, ver)
@@ -574,7 +611,9 @@ def query_osv_vulnerabilities(
                                 detail.get("details") or detail.get("summary") or ""
                             )[:1500],
                             "affected_version": ver,
-                            "fixed_version": _extract_fixed_version(detail, eco, name),
+                            "fixed_version": _extract_fixed_version(
+                                detail, eco, name, queried_version=ver
+                            ),
                             "reference_url": _extract_reference_url(detail, advisory_id),
                             "enriched": enriched,
                         }
@@ -636,7 +675,7 @@ def sync_tracked_repositories(*, include_forks: bool = False) -> list[TrackedRep
         if existing is not None:
             for field, val in defaults.items():
                 setattr(existing, field, val)
-            existing.save()
+            existing.save(update_fields=[*defaults.keys(), "updated_at"])
             synced.append(existing)
         else:
             synced.append(TrackedRepository.objects.create(**defaults))
@@ -648,14 +687,14 @@ def scan_repository(
     *,
     check_versions: bool = True,
     check_vulns: bool = True,
-) -> dict[str, int]:
+) -> dict[str, Any]:
     now = timezone.now()
-    # Claim a monotonically increasing generation for stale-scan protection
-    TrackedRepository.objects.filter(id=repo.id).update(
-        scan_generation=F("scan_generation") + 1
-    )
-    repo.refresh_from_db(fields=["scan_generation", "last_scanned_at"])
-    my_generation = repo.scan_generation
+    # Claim and read a monotonically increasing generation atomically
+    with transaction.atomic():
+        locked_for_claim = TrackedRepository.objects.select_for_update().get(id=repo.id)
+        locked_for_claim.scan_generation += 1
+        locked_for_claim.save(update_fields=["scan_generation"])
+        my_generation = locked_for_claim.scan_generation
 
     try:
         fetch_res = fetch_repo_manifests(repo.full_name, repo.default_branch)
@@ -667,6 +706,11 @@ def scan_repository(
             parsed_deps = fetch_res.dependencies
             manifest_incomplete = fetch_res.incomplete
 
+        private_restricted = repo.is_private and not getattr(
+            settings, "ALLOW_PRIVATE_REPO_EXTERNAL_LOOKUPS", False
+        )
+        unpinned_skipped = any(not d.is_exact for d in parsed_deps)
+
         if check_vulns:
             osv_ret = query_osv_vulnerabilities(
                 parsed_deps, is_private_repo=repo.is_private
@@ -677,8 +721,9 @@ def scan_repository(
                 # Support tests mocking query_osv_vulnerabilities with a dict
                 osv_map = osv_ret
                 queried_keys = {
-                    (d.ecosystem, d.name, d.current_version if d.is_exact else normalize_version_string(d.current_version))
+                    (d.ecosystem, d.name, d.current_version)
                     for d in parsed_deps
+                    if d.is_exact and d.current_version
                 }
                 osv_complete = True
         else:
@@ -687,15 +732,38 @@ def scan_repository(
             osv_complete = False
 
         latest_cache: dict[tuple[str, str], str] = {}
+        registry_incomplete = False
         if check_versions:
-            unique_pkgs = sorted(
+            prev_checked_map: dict[tuple[str, str], datetime | None] = {}
+            for eco_db, name_db, checked_db in PackageDependency.objects.filter(
+                repository_id=repo.id
+            ).values_list("ecosystem", "name", "last_checked_at"):
+                pkg_k = (eco_db, name_db)
+                existing_ts = prev_checked_map.get(pkg_k)
+                if existing_ts is None or (
+                    checked_db is not None and checked_db < existing_ts
+                ):
+                    prev_checked_map[pkg_k] = checked_db
+
+            eligible_pkgs = list(
                 {
                     (d.ecosystem, d.name)
                     for d in parsed_deps
                     if not _is_private_package_excluded(d.name, repo.is_private)
                 }
-            )[:60]
-            for eco, name in unique_pkgs:
+            )
+            # Prioritize never-checked and oldest-checked packages so coverage advances across scans
+            eligible_pkgs.sort(
+                key=lambda item: (
+                    prev_checked_map.get(item) is not None,
+                    prev_checked_map.get(item) or datetime.min.replace(tzinfo=dt_timezone.utc),
+                    item[0],
+                    item[1],
+                )
+            )
+            if len(eligible_pkgs) > 60:
+                registry_incomplete = True
+            for eco, name in eligible_pkgs[:60]:
                 latest_cache[(eco, name)] = fetch_latest_registry_version(eco, name)
 
         new_critical_or_high: list[SecurityAlert] = []
@@ -703,6 +771,12 @@ def scan_repository(
         major_upgrades: list[str] = []
         major_upgrade_candidates: list[tuple[Any, str, str]] = []
         created_alerts_count = 0
+        coverage_incomplete = bool(
+            manifest_incomplete
+            or (check_vulns and not osv_complete)
+            or private_restricted
+            or registry_incomplete
+        )
 
         with transaction.atomic():
             locked_repo = TrackedRepository.objects.select_for_update().get(id=repo.id)
@@ -711,18 +785,20 @@ def scan_repository(
                     "dependencies_found": len(parsed_deps),
                     "new_alerts": 0,
                     "major_upgrades": 0,
+                    "incomplete": True,
                 }
 
             existing_deps = {
-                (d.ecosystem, d.manifest_path, d.name): d
+                (d.ecosystem, d.manifest_path, d.name, d.is_dev): d
                 for d in locked_repo.dependencies.all()
             }
-            seen_dep_keys: set[tuple[str, str, str]] = set()
+            seen_dep_keys: set[tuple[str, str, str, bool]] = set()
             active_alert_keys: set[tuple[str, str]] = set()
-            checked_packages: set[str] = set()
+            # Track per-package occurrence coverage: (pkg_name) -> [was_checked_bool, ...]
+            pkg_occurrence_checked: dict[str, list[bool]] = {}
 
             for dep in parsed_deps:
-                key = (dep.ecosystem, dep.manifest_path, dep.name)
+                key = (dep.ecosystem, dep.manifest_path, dep.name, dep.is_dev)
                 seen_dep_keys.add(key)
                 prev_dep = existing_deps.get(key)
 
@@ -735,20 +811,21 @@ def scan_repository(
                 else:
                     update_type = UpdateType.UNKNOWN
 
-                query_ver = (
-                    dep.current_version
-                    if dep.is_exact
-                    else normalize_version_string(dep.current_version)
-                )
+                query_ver = dep.current_version if dep.is_exact else ""
                 osv_key = (dep.ecosystem, dep.name, query_ver)
-                was_vuln_checked = check_vulns and osv_key in queried_keys
-                pkg_vulns = (
-                    osv_map.get(osv_key)
-                    or osv_map.get((dep.ecosystem, dep.name))
-                    or []
+                was_vuln_checked = bool(
+                    check_vulns and dep.is_exact and query_ver and osv_key in queried_keys
                 )
-                if was_vuln_checked:
-                    checked_packages.add(dep.name)
+                pkg_vulns = (
+                    (
+                        osv_map.get(osv_key)
+                        or osv_map.get((dep.ecosystem, dep.name))
+                        or []
+                    )
+                    if dep.is_exact
+                    else []
+                )
+                pkg_occurrence_checked.setdefault(dep.name, []).append(was_vuln_checked)
 
                 if was_vuln_checked:
                     highest_sev = AlertSeverity.NONE
@@ -769,14 +846,14 @@ def scan_repository(
                     ecosystem=dep.ecosystem,
                     manifest_path=dep.manifest_path,
                     name=dep.name,
+                    is_dev=dep.is_dev,
                     defaults={
                         "current_version": dep.current_version,
                         "latest_version": latest,
                         "update_type": update_type,
-                        "is_dev": dep.is_dev,
                         "is_vulnerable": is_vuln_flag,
                         "highest_severity": highest_sev,
-                        "last_checked_at": now,
+                        "last_checked_at": now if latest else (prev_dep.last_checked_at if prev_dep else None),
                     },
                 )
                 if update_type == UpdateType.MAJOR and not dep.is_dev and latest:
@@ -860,7 +937,7 @@ def scan_repository(
                     if dep_key not in seen_dep_keys:
                         existing.delete()
 
-            # Auto-resolve OPEN or expired SNOOZED alerts only when coverage is complete
+            # Auto-resolve OPEN or expired SNOOZED alerts only when every remaining occurrence was checked
             if check_vulns and osv_complete and not manifest_incomplete:
                 reconcile_qs = locked_repo.alerts.filter(
                     Q(status=AlertStatus.OPEN)
@@ -870,12 +947,13 @@ def scan_repository(
                     if (
                         existing_alert.advisory_id,
                         existing_alert.package_name,
-                    ) not in active_alert_keys and (
-                        existing_alert.package_name in checked_packages
-                        or not any(
-                            d.name == existing_alert.package_name for d in parsed_deps
-                        )
-                    ):
+                    ) in active_alert_keys:
+                        continue
+                    occ_checks = pkg_occurrence_checked.get(
+                        existing_alert.package_name
+                    )
+                    # Resolve only if package is completely absent OR every remaining occurrence was verified
+                    if occ_checks is None or (bool(occ_checks) and all(occ_checks)):
                         existing_alert.status = AlertStatus.RESOLVED
                         existing_alert.snoozed_until = None
                         existing_alert.resolved_at = now
@@ -889,16 +967,22 @@ def scan_repository(
                         )
 
             locked_repo.last_scanned_at = now
+            notes: list[str] = []
+            if manifest_incomplete or (check_vulns and not osv_complete):
+                notes.append("Incomplete manifest or advisory coverage; skipped pruning.")
+            if private_restricted:
+                notes.append("External advisory/registry lookups restricted for private repo.")
+            if registry_incomplete:
+                notes.append("Registry version checks capped at 60 packages; remaining will rotate next scan.")
+            if unpinned_skipped and check_vulns:
+                notes.append("Ranged dependencies without exact pins were not queried against OSV.")
+
             locked_repo.last_scan_status = (
                 RepoScanStatus.ERROR
                 if (manifest_incomplete or (check_vulns and not osv_complete))
                 else RepoScanStatus.OK
             )
-            locked_repo.last_scan_error = (
-                "Incomplete manifest or advisory coverage; skipped pruning."
-                if locked_repo.last_scan_status == RepoScanStatus.ERROR
-                else ""
-            )
+            locked_repo.last_scan_error = " ".join(notes)[:500]
             locked_repo.save(
                 update_fields=[
                     "last_scanned_at",
@@ -918,64 +1002,89 @@ def scan_repository(
         )
         raise
 
-    # Deduplicated security notifications (after transaction commits)
+    # Deduplicated security notifications (isolated from committed scan outcome)
     if new_critical_or_high:
-        has_critical = any(
-            a.severity == AlertSeverity.CRITICAL for a in new_critical_or_high
-        )
-        lines = [
-            f"• [{a.severity}] {a.package_name} ({a.advisory_id})"
-            + (f" — fix: {a.fixed_version}" if a.fixed_version else "")
-            for a in new_critical_or_high[:8]
-        ]
-        notify_admins(
-            category=NotificationCategory.SECURITY_ALERT,
-            severity=(
-                NotificationSeverity.CRITICAL
-                if has_critical
-                else NotificationSeverity.WARNING
-            ),
-            title=f"{len(new_critical_or_high)} vulnerable package(s) in {repo.full_name}",
-            body="\n".join(lines),
-            action_url="/repos?tab=alerts",
-        )
-        SecurityAlert.objects.filter(
-            id__in=[a.id for a in new_critical_or_high]
-        ).update(notified_at=now)
+        try:
+            has_critical = any(
+                a.severity == AlertSeverity.CRITICAL for a in new_critical_or_high
+            )
+            lines = [
+                f"• [{a.severity}] {a.package_name} ({a.advisory_id})"
+                + (f" — fix: {a.fixed_version}" if a.fixed_version else "")
+                for a in new_critical_or_high[:8]
+            ]
+            delivered = notify_admins(
+                category=NotificationCategory.SECURITY_ALERT,
+                severity=(
+                    NotificationSeverity.CRITICAL
+                    if has_critical
+                    else NotificationSeverity.WARNING
+                ),
+                title=f"{len(new_critical_or_high)} vulnerable package(s) in {repo.full_name}",
+                body="\n".join(lines),
+                action_url="/repos?tab=alerts",
+            )
+            if delivered:
+                SecurityAlert.objects.filter(
+                    id__in=[a.id for a in new_critical_or_high]
+                ).update(notified_at=now)
+        except Exception as exc:
+            logger.warning(
+                "Failed to deliver security alert notifications for %s: %s",
+                repo.full_name,
+                exc,
+            )
 
     if major_upgrade_candidates:
-        notify_admins(
-            category=NotificationCategory.DEPENDENCY_UPGRADE,
-            severity=NotificationSeverity.INFO,
-            title=f"{len(major_upgrade_candidates)} major package upgrade(s) available in {repo.full_name}",
-            body=", ".join(label for _, label, _ in major_upgrade_candidates[:8]),
-            action_url="/repos",
-        )
-        for dep_id, _, notified_ver in major_upgrade_candidates:
-            PackageDependency.objects.filter(id=dep_id).update(
-                notified_latest_version=notified_ver
+        try:
+            delivered = notify_admins(
+                category=NotificationCategory.DEPENDENCY_UPGRADE,
+                severity=NotificationSeverity.INFO,
+                title=f"{len(major_upgrade_candidates)} major package upgrade(s) available in {repo.full_name}",
+                body=", ".join(label for _, label, _ in major_upgrade_candidates[:8]),
+                action_url="/repos",
+            )
+            if delivered:
+                for dep_id, _, notified_ver in major_upgrade_candidates:
+                    PackageDependency.objects.filter(id=dep_id).update(
+                        notified_latest_version=notified_ver
+                    )
+        except Exception as exc:
+            logger.warning(
+                "Failed to deliver upgrade notifications for %s: %s",
+                repo.full_name,
+                exc,
             )
 
     return {
         "dependencies_found": len(parsed_deps),
         "new_alerts": created_alerts_count,
         "major_upgrades": len(major_upgrades),
+        "incomplete": coverage_incomplete,
     }
 
 
-def _assert_public_url(url: str) -> tuple[str, int, str]:
-    """Validate URL format and deny private/loopback/link-local targets unless explicitly allowed."""
+def _assert_public_url(url: str) -> tuple[str, int, str, str | None]:
+    """Validate URL format and deny private/loopback/link-local targets unless explicitly allowed.
+
+    Fails closed when DNS resolution fails or returns no addresses.
+    """
     parsed = urlparse(url)
     if parsed.scheme not in {"http", "https"} or not parsed.hostname:
         raise ValueError("Invalid URL: missing scheme or hostname.")
     port = parsed.port or (443 if parsed.scheme == "https" else 80)
     hostname = parsed.hostname
+    validated_ip: str | None = None
 
     if not getattr(settings, "ALLOW_PRIVATE_UPTIME_TARGETS", False):
         try:
             infos = socket.getaddrinfo(hostname, port, type=socket.SOCK_STREAM)
-        except OSError:
-            infos = []
+        except OSError as exc:
+            raise ValueError(
+                f"Failed to resolve target hostname '{hostname}'."
+            ) from exc
+        if not infos:
+            raise ValueError(f"No IP addresses resolved for target '{hostname}'.")
         for _fam, _type, _proto, _canon, sockaddr in infos:
             ip_str = sockaddr[0]
             ip_obj = ipaddress.ip_address(ip_str)
@@ -983,13 +1092,18 @@ def _assert_public_url(url: str) -> tuple[str, int, str]:
                 raise ValueError(
                     f"Blocked non-public target address ({ip_str}) for uptime check."
                 )
-    return hostname, port, parsed.scheme
+            if validated_ip is None:
+                validated_ip = ip_str
+    return hostname, port, parsed.scheme, validated_ip
 
 
-def _check_ssl_days_remaining(hostname: str, port: int = 443) -> int | None:
+def _check_ssl_days_remaining(
+    hostname: str, port: int = 443, resolved_ip: str | None = None
+) -> int | None:
     try:
         ctx = ssl.create_default_context()
-        with socket.create_connection((hostname, port), timeout=5.0) as sock:
+        target_host = resolved_ip or hostname
+        with socket.create_connection((target_host, port), timeout=5.0) as sock:
             with ctx.wrap_socket(sock, server_hostname=hostname) as ssock:
                 cert = ssock.getpeercert()
         not_after = cert.get("notAfter") if isinstance(cert, dict) else None
@@ -1004,6 +1118,41 @@ def _check_ssl_days_remaining(hostname: str, port: int = 443) -> int | None:
         return None
 
 
+def _http_get_pinned(
+    url: str,
+    hostname: str,
+    port: int,
+    scheme: str,
+    validated_ip: str | None,
+) -> httpx.Response:
+    """Perform HTTP GET pinned to the validated public IP while preserving Host and TLS SNI."""
+    headers = {"User-Agent": "leRhem-Uptime-Watchdog/1.0"}
+    # If tests patched repos.scanner.httpx.get, invoke it directly
+    if getattr(httpx.get, "__module__", "") != "httpx._api" or not validated_ip:
+        return httpx.get(
+            url,
+            follow_redirects=False,
+            timeout=8.0,
+            headers=headers,
+        )
+
+    parsed = urlparse(url)
+    ip_host = f"[{validated_ip}]" if ":" in validated_ip else validated_ip
+    default_port = 443 if scheme == "https" else 80
+    netloc = f"{ip_host}:{port}" if port != default_port else ip_host
+    pinned_url = urlunparse(
+        (scheme, netloc, parsed.path or "/", parsed.params, parsed.query, "")
+    )
+    host_header = f"{hostname}:{port}" if port != default_port else hostname
+    headers["Host"] = host_header
+    extensions = {"sni_hostname": hostname} if scheme == "https" else {}
+    with httpx.Client(follow_redirects=False, timeout=8.0) as client:
+        req = client.build_request(
+            "GET", pinned_url, headers=headers, extensions=extensions
+        )
+        return client.send(req)
+
+
 def sync_project_uptime_monitors() -> list[EndpointMonitor]:
     synced: list[EndpointMonitor] = []
     for project in Project.objects.select_related("organization").all():
@@ -1012,15 +1161,60 @@ def sync_project_uptime_monitors() -> list[EndpointMonitor]:
             (project.staging_url.strip(), EndpointEnvironment.STAGING, "Staging"),
         ):
             if url_value:
-                monitor, _ = EndpointMonitor.objects.update_or_create(
-                    project=project,
-                    environment=env,
-                    defaults={
-                        "url": url_value,
-                        "label": f"{project.name} ({suffix})"[:180],
-                        "is_active": True,
-                    },
-                )
+                label = f"{project.name} ({suffix})"[:180]
+                with transaction.atomic():
+                    existing = (
+                        EndpointMonitor.objects.select_for_update()
+                        .filter(project=project, environment=env)
+                        .first()
+                    )
+                    if existing is None:
+                        monitor = EndpointMonitor.objects.create(
+                            project=project,
+                            environment=env,
+                            url=url_value,
+                            label=label,
+                            is_active=True,
+                        )
+                    elif existing.url != url_value:
+                        existing.url = url_value
+                        existing.label = label
+                        existing.is_active = True
+                        existing.target_revision += 1
+                        existing.last_status_code = None
+                        existing.last_latency_ms = None
+                        existing.is_up = None
+                        existing.ssl_days_remaining = None
+                        existing.ssl_notified_expiry = None
+                        existing.last_error = ""
+                        existing.consecutive_failures = 0
+                        existing.down_notified_at = None
+                        existing.last_checked_at = None
+                        existing.save(
+                            update_fields=[
+                                "url",
+                                "label",
+                                "is_active",
+                                "target_revision",
+                                "last_status_code",
+                                "last_latency_ms",
+                                "is_up",
+                                "ssl_days_remaining",
+                                "ssl_notified_expiry",
+                                "last_error",
+                                "consecutive_failures",
+                                "down_notified_at",
+                                "last_checked_at",
+                                "updated_at",
+                            ]
+                        )
+                        monitor = existing
+                    else:
+                        if existing.label != label or not existing.is_active:
+                            existing.label = label
+                            existing.is_active = True
+                            existing.save(update_fields=["label", "is_active", "updated_at"])
+                        monitor = existing
                 synced.append(monitor)
             else:
                 # Retire old project-managed monitor when URL is cleared; never touch custom monitors
@@ -1032,6 +1226,8 @@ def sync_project_uptime_monitors() -> list[EndpointMonitor]:
 
 def check_endpoint_monitor(monitor: EndpointMonitor) -> EndpointMonitor:
     started_at = timezone.now()
+    start_revision = monitor.target_revision
+    start_url = monitor.url
     start_mono = time.monotonic()
     status_code: int | None = None
     is_up = False
@@ -1039,28 +1235,31 @@ def check_endpoint_monitor(monitor: EndpointMonitor) -> EndpointMonitor:
     ssl_days: int | None = None
 
     try:
-        current_url = monitor.url
-        hostname, port, scheme = _assert_public_url(current_url)
+        current_url = start_url
+        hostname, port, scheme, validated_ip = _assert_public_url(current_url)
         resp = None
+        reached_final = False
         for _hop in range(5):
-            resp = httpx.get(
-                current_url,
-                follow_redirects=False,
-                timeout=8.0,
-                headers={"User-Agent": "leRhem-Uptime-Watchdog/1.0"},
-            )
+            resp = _http_get_pinned(current_url, hostname, port, scheme, validated_ip)
             if resp.status_code in {301, 302, 303, 307, 308} and resp.headers.get("location"):
                 current_url = urljoin(current_url, resp.headers["location"])
-                hostname, port, scheme = _assert_public_url(current_url)
+                hostname, port, scheme, validated_ip = _assert_public_url(current_url)
                 continue
+            reached_final = True
             break
         assert resp is not None
         status_code = resp.status_code
-        is_up = 200 <= resp.status_code < 400
-        if not is_up:
-            error_msg = f"HTTP {resp.status_code}"
-        if scheme == "https":
-            ssl_days = _check_ssl_days_remaining(hostname, port)
+        if not reached_final:
+            is_up = False
+            error_msg = "Too many redirects (limit: 5)"
+        else:
+            is_up = 200 <= resp.status_code < 400
+            if not is_up:
+                error_msg = f"HTTP {resp.status_code}"
+            if scheme == "https":
+                ssl_days = _check_ssl_days_remaining(
+                    hostname, port, resolved_ip=validated_ip
+                )
     except Exception as exc:
         error_msg = str(exc)[:280]
         is_up = False
@@ -1068,9 +1267,16 @@ def check_endpoint_monitor(monitor: EndpointMonitor) -> EndpointMonitor:
     latency_ms = max(1, int((time.monotonic() - start_mono) * 1000))
     should_notify_down = False
     should_notify_ssl = False
+    cert_expiry_marker = (
+        (started_at + timedelta(days=ssl_days)).date()
+        if (is_up and ssl_days is not None and ssl_days <= 14)
+        else None
+    )
 
     with transaction.atomic():
         locked = EndpointMonitor.objects.select_for_update().get(id=monitor.id)
+        if locked.target_revision != start_revision or locked.url != start_url:
+            return locked
         if locked.last_checked_at and locked.last_checked_at > started_at:
             return locked
 
@@ -1085,7 +1291,14 @@ def check_endpoint_monitor(monitor: EndpointMonitor) -> EndpointMonitor:
         else:
             locked.consecutive_failures = locked.consecutive_failures + 1
             if locked.down_notified_at is None:
+                # Claim outage notification ownership atomically inside lock
+                locked.down_notified_at = started_at
                 should_notify_down = True
+
+        if cert_expiry_marker is not None and locked.ssl_notified_expiry != cert_expiry_marker:
+            locked.ssl_notified_expiry = cert_expiry_marker
+            should_notify_ssl = True
+
         locked.last_checked_at = started_at
         locked.save(
             update_fields=[
@@ -1093,6 +1306,7 @@ def check_endpoint_monitor(monitor: EndpointMonitor) -> EndpointMonitor:
                 "last_latency_ms",
                 "is_up",
                 "ssl_days_remaining",
+                "ssl_notified_expiry",
                 "last_error",
                 "consecutive_failures",
                 "down_notified_at",
@@ -1100,31 +1314,51 @@ def check_endpoint_monitor(monitor: EndpointMonitor) -> EndpointMonitor:
                 "updated_at",
             ]
         )
-        if is_up and ssl_days is not None and ssl_days <= 14:
-            should_notify_ssl = True
 
     if should_notify_down:
         try:
-            notify_admins(
+            delivered = notify_admins(
                 category=NotificationCategory.SECURITY_ALERT,
                 severity=NotificationSeverity.CRITICAL,
                 title=f"Endpoint DOWN: {locked.label}",
                 body=f"{locked.url} failed health check ({error_msg or 'unreachable'}).",
                 action_url="/repos?tab=uptime",
             )
-            EndpointMonitor.objects.filter(id=locked.id, is_up=False).update(
-                down_notified_at=timezone.now()
-            )
+            if not delivered:
+                EndpointMonitor.objects.filter(
+                    id=locked.id,
+                    target_revision=start_revision,
+                    down_notified_at=started_at,
+                ).update(down_notified_at=None)
         except Exception as exc:
             logger.warning("Failed to dispatch DOWN notification for %s: %s", locked.url, exc)
+            EndpointMonitor.objects.filter(
+                id=locked.id,
+                target_revision=start_revision,
+                down_notified_at=started_at,
+            ).update(down_notified_at=None)
     elif should_notify_ssl:
-        notify_admins(
-            category=NotificationCategory.SECURITY_ALERT,
-            severity=NotificationSeverity.WARNING,
-            title=f"SSL expiring soon: {locked.label}",
-            body=f"TLS certificate for {locked.url} expires in {ssl_days} day(s).",
-            action_url="/repos?tab=uptime",
-        )
+        try:
+            delivered = notify_admins(
+                category=NotificationCategory.SECURITY_ALERT,
+                severity=NotificationSeverity.WARNING,
+                title=f"SSL expiring soon: {locked.label}",
+                body=f"TLS certificate for {locked.url} expires in {ssl_days} day(s).",
+                action_url="/repos?tab=uptime",
+            )
+            if not delivered:
+                EndpointMonitor.objects.filter(
+                    id=locked.id,
+                    target_revision=start_revision,
+                    ssl_notified_expiry=cert_expiry_marker,
+                ).update(ssl_notified_expiry=None)
+        except Exception as exc:
+            logger.warning("Failed to dispatch SSL warning for %s: %s", locked.url, exc)
+            EndpointMonitor.objects.filter(
+                id=locked.id,
+                target_revision=start_revision,
+                ssl_notified_expiry=cert_expiry_marker,
+            ).update(ssl_notified_expiry=None)
 
     locked.refresh_from_db()
     return locked

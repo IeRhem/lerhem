@@ -125,7 +125,29 @@ export default function TasksBoardClient({
 
   const anchorDate = useMemo(() => parseDateKey(anchorDateKey), [anchorDateKey]);
   const weekDays = useMemo(() => getWeekDays(anchorDate), [anchorDate]);
-  const todayKey = useMemo(() => toDateKey(new Date()), []);
+  const [todayKey, setTodayKey] = useState(() => toDateKey(new Date()));
+
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout>;
+    const scheduleMidnightRefresh = () => {
+      const now = new Date();
+      const nextMidnight = new Date(
+        now.getFullYear(),
+        now.getMonth(),
+        now.getDate() + 1,
+        0,
+        0,
+        1,
+      );
+      const delayMs = Math.max(1000, nextMidnight.getTime() - now.getTime());
+      timer = setTimeout(() => {
+        setTodayKey(toDateKey(new Date()));
+        scheduleMidnightRefresh();
+      }, delayMs);
+    };
+    scheduleMidnightRefresh();
+    return () => clearTimeout(timer);
+  }, []);
 
   const selectedTask = useMemo(
     () => tasks.find((t) => t.id === selectedTaskId) ?? null,
@@ -151,6 +173,11 @@ export default function TasksBoardClient({
       return true;
     });
   }, [tasks, categoryFilter, planFilter, searchQuery]);
+
+  const undatedTasks = useMemo(
+    () => filteredTasks.filter((t) => !t.scheduled_date && !t.due_date),
+    [filteredTasks],
+  );
 
   // Floating Year Goals list
   const yearGoals = useMemo(() => {
@@ -258,7 +285,11 @@ export default function TasksBoardClient({
               </button>
               <button
                 type="button"
-                onClick={() => setAnchorDateKey(todayKey)}
+                onClick={() => {
+                  const freshToday = toDateKey(new Date());
+                  setTodayKey(freshToday);
+                  setAnchorDateKey(freshToday);
+                }}
                 className="cursor-pointer rounded-full px-2.5 py-0.5 text-xs font-semibold text-foreground hover:bg-background"
               >
                 Today
@@ -348,7 +379,11 @@ export default function TasksBoardClient({
 
             <button
               type="button"
-              onClick={() => setGoalsDialogOpen((prev) => !prev)}
+              onClick={() =>
+                setGoalsDialogOpen((prev) =>
+                  prev && goalsDialogPinned ? true : !prev,
+                )
+              }
               aria-expanded={goalsDialogOpen}
               className={`inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full border px-3.5 text-xs font-semibold transition-colors ${
                 goalsDialogOpen
@@ -529,13 +564,49 @@ export default function TasksBoardClient({
               })}
             </div>
 
-            {/* Anytime / Unscheduled Tasks Strip */}
+            {/* Undated / Backlog Queue (tasks with neither scheduled_date nor due_date) */}
+            {undatedTasks.length > 0 && (
+              <div className="flex flex-wrap items-center gap-1.5 border-b border-border/60 bg-muted/20 px-3 py-2">
+                <span className="me-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                  Unscheduled ({undatedTasks.length})
+                </span>
+                {undatedTasks.map((task) => {
+                  const cat = getCategoryMeta(task.category);
+                  return (
+                    <button
+                      key={task.id}
+                      type="button"
+                      onClick={() => handleSelectTask(task.id)}
+                      className={`inline-flex max-w-60 cursor-pointer items-center gap-1.5 rounded-xl px-2.5 py-1 text-start text-[11px] font-semibold shadow-2xs transition-transform hover:scale-[1.01] ${cat.cardClass}`}
+                    >
+                      <span
+                        className={`truncate ${
+                          task.status === "DONE" ? "line-through opacity-70" : ""
+                        }`}
+                      >
+                        {task.title}
+                      </span>
+                      <span className="shrink-0 text-[10px] opacity-75 tabular-nums">
+                        {formatDuration(task.duration_minutes)}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
+            {/* Anytime / Unscheduled & Off-Hours Tasks Strip */}
             {visibleDays.some((day) => {
               const key = toDateKey(day);
-              return filteredTasks.some(
-                (t) =>
-                  (t.scheduled_date || t.due_date) === key && !t.start_time,
-              );
+              return filteredTasks.some((t) => {
+                if ((t.scheduled_date || t.due_date) !== key) return false;
+                if (!t.start_time) return true;
+                const mins = parseStartMinutes(t.start_time);
+                return (
+                  mins !== null &&
+                  (mins < HOURS_START * 60 || mins >= (HOURS_END + 1) * 60)
+                );
+              });
             }) && (
               <div
                 className="grid border-b border-border/60 bg-muted/15"
@@ -548,11 +619,15 @@ export default function TasksBoardClient({
                 </div>
                 {visibleDays.map((day) => {
                   const key = toDateKey(day);
-                  const anytime = filteredTasks.filter(
-                    (t) =>
-                      (t.scheduled_date || t.due_date) === key &&
-                      !t.start_time,
-                  );
+                  const anytime = filteredTasks.filter((t) => {
+                    if ((t.scheduled_date || t.due_date) !== key) return false;
+                    if (!t.start_time) return true;
+                    const mins = parseStartMinutes(t.start_time);
+                    return (
+                      mins !== null &&
+                      (mins < HOURS_START * 60 || mins >= (HOURS_END + 1) * 60)
+                    );
+                  });
                   return (
                     <div key={key} className="space-y-1 p-1.5">
                       {anytime.map((task) => {
@@ -566,7 +641,12 @@ export default function TasksBoardClient({
                           >
                             <span className="truncate">{task.title}</span>
                             <span className="shrink-0 text-[10px] opacity-75 tabular-nums">
-                              {formatDuration(task.duration_minutes)}
+                              {task.start_time
+                                ? formatTimeRange(
+                                    task.start_time,
+                                    task.duration_minutes,
+                                  )
+                                : formatDuration(task.duration_minutes)}
                             </span>
                           </button>
                         );
@@ -603,11 +683,77 @@ export default function TasksBoardClient({
                 {visibleDays.map((day) => {
                   const key = toDateKey(day);
                   const isToday = key === todayKey;
-                  const timedTasks = filteredTasks.filter(
-                    (t) =>
-                      (t.scheduled_date || t.due_date) === key &&
-                      Boolean(t.start_time),
-                  );
+                  const timedTasks = filteredTasks
+                    .filter((t) => {
+                      if ((t.scheduled_date || t.due_date) !== key || !t.start_time) {
+                        return false;
+                      }
+                      const mins = parseStartMinutes(t.start_time);
+                      return (
+                        mins !== null &&
+                        mins >= HOURS_START * 60 &&
+                        mins < (HOURS_END + 1) * 60
+                      );
+                    })
+                    .map((task) => {
+                      const startMin =
+                        parseStartMinutes(task.start_time) ?? HOURS_START * 60;
+                      const endMin = startMin + Math.max(30, task.duration_minutes);
+                      return { task, startMin, endMin };
+                    })
+                    .sort(
+                      (a, b) =>
+                        a.startMin - b.startMin || b.endMin - a.endMin,
+                    );
+
+                  // Allocate horizontal lanes for overlapping tasks within each cluster
+                  const layoutItems: Array<{
+                    task: TaskDetailOut;
+                    startMin: number;
+                    lane: number;
+                    totalLanes: number;
+                  }> = [];
+                  let clusterStart = 0;
+                  while (clusterStart < timedTasks.length) {
+                    let clusterEnd = clusterStart + 1;
+                    let maxEnd = timedTasks[clusterStart]!.endMin;
+                    while (
+                      clusterEnd < timedTasks.length &&
+                      timedTasks[clusterEnd]!.startMin < maxEnd
+                    ) {
+                      maxEnd = Math.max(maxEnd, timedTasks[clusterEnd]!.endMin);
+                      clusterEnd++;
+                    }
+                    const laneEnds: number[] = [];
+                    const assigned: Array<{
+                      task: TaskDetailOut;
+                      startMin: number;
+                      lane: number;
+                    }> = [];
+                    for (let i = clusterStart; i < clusterEnd; i++) {
+                      const item = timedTasks[i]!;
+                      let laneIdx = laneEnds.findIndex(
+                        (end) => end <= item.startMin,
+                      );
+                      if (laneIdx === -1) {
+                        laneIdx = laneEnds.length;
+                        laneEnds.push(item.endMin);
+                      } else {
+                        laneEnds[laneIdx] = item.endMin;
+                      }
+                      assigned.push({
+                        task: item.task,
+                        startMin: item.startMin,
+                        lane: laneIdx,
+                      });
+                    }
+                    const totalLanes = Math.max(1, laneEnds.length);
+                    for (const entry of assigned) {
+                      layoutItems.push({ ...entry, totalLanes });
+                    }
+                    clusterStart = clusterEnd;
+                  }
+
                   return (
                     <div
                       key={key}
@@ -633,20 +779,18 @@ export default function TasksBoardClient({
                       ))}
 
                       {/* Time-Blocked Rounded Semantic Cards */}
-                      {timedTasks.map((task) => {
-                        const startMin =
-                          parseStartMinutes(task.start_time) ??
-                          HOURS_START * 60;
-                        const clampedStart = Math.max(
-                          HOURS_START * 60,
-                          Math.min((HOURS_END + 1) * 60 - 30, startMin),
-                        );
+                      {layoutItems.map(({ task, startMin, lane, totalLanes }) => {
                         const topPx =
-                          ((clampedStart - HOURS_START * 60) / 60) *
+                          ((startMin - HOURS_START * 60) / 60) *
                           HOUR_HEIGHT_PX;
+                        const maxGridHeight =
+                          TIMELINE_HOURS.length * HOUR_HEIGHT_PX - topPx - 6;
                         const heightPx = Math.max(
-                          64,
-                          (task.duration_minutes / 60) * HOUR_HEIGHT_PX - 6,
+                          56,
+                          Math.min(
+                            maxGridHeight,
+                            (task.duration_minutes / 60) * HOUR_HEIGHT_PX - 6,
+                          ),
                         );
                         const cat = getCategoryMeta(task.category);
                         const subtasks = task.subtasks ?? [];
@@ -669,8 +813,10 @@ export default function TasksBoardClient({
                             style={{
                               top: `${topPx + 3}px`,
                               height: `${heightPx}px`,
+                              left: `calc(${(lane / totalLanes) * 100}% + 4px)`,
+                              width: `calc(${(1 / totalLanes) * 100}% - 8px)`,
                             }}
-                            className={`absolute inset-x-1.5 z-10 flex cursor-pointer flex-col justify-between overflow-hidden rounded-2xl p-3 text-start shadow-sm transition-transform hover:scale-[1.015] focus-visible:outline-2 focus-visible:outline-ring ${cat.cardClass}`}
+                            className={`absolute z-10 flex cursor-pointer flex-col justify-between overflow-hidden rounded-2xl p-3 text-start shadow-sm transition-transform hover:scale-[1.015] focus-visible:outline-2 focus-visible:outline-ring ${cat.cardClass}`}
                           >
                             <div className="min-w-0">
                               <div className="flex items-start justify-between gap-1">

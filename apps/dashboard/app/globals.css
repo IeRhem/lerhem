@@ -7,7 +7,7 @@ html {
 
 @media (min-width: 1024px) {
   html {
-    scroll-padding-block-start: 2rem;
+    scroll-padding-block-start: 4.5rem;
   }
 }
 

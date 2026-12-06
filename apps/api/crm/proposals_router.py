@@ -1,5 +1,6 @@
 from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
+import logging
 import math
 import uuid
 from uuid import UUID
@@ -41,8 +42,23 @@ from .models import (
 
 admin_billing_router = Router(tags=["Admin Proposals & Billing"], auth=admin_auth)
 public_proposals_router = Router(tags=["Public Proposals"])
+logger = logging.getLogger(__name__)
 
 MAX_MONETARY_AMOUNT = Decimal("9999999999.99")
+ALLOWED_PROPOSAL_STATUS_TRANSITIONS: dict[str, set[str]] = {
+    ProposalStatus.DRAFT: {
+        ProposalStatus.DRAFT,
+        ProposalStatus.SENT,
+        ProposalStatus.EXPIRED,
+    },
+    ProposalStatus.SENT: {
+        ProposalStatus.SENT,
+        ProposalStatus.EXPIRED,
+    },
+    ProposalStatus.ACCEPTED: {ProposalStatus.ACCEPTED},
+    ProposalStatus.DECLINED: {ProposalStatus.DECLINED},
+    ProposalStatus.EXPIRED: {ProposalStatus.EXPIRED},
+}
 
 
 def _validate_money_value(value: float, *, allow_zero: bool) -> float:
@@ -67,7 +83,12 @@ def _validate_money_value(value: float, *, allow_zero: bool) -> float:
 class ProposalLineItemIn(Schema):
     title: str = Field(..., min_length=2, max_length=200)
     description: str = ""
-    amount: float = Field(..., ge=0)
+    amount: float = Field(
+        ...,
+        ge=0,
+        le=9999999999.99,
+        json_schema_extra={"multipleOf": 0.01},
+    )
     due_date: date | None = None
 
     @field_validator("amount")
@@ -201,7 +222,12 @@ class StandaloneInvoiceCreateIn(Schema):
     project_id: UUID | None = None
     title: str = Field(..., min_length=2, max_length=200)
     description: str = ""
-    amount: float = Field(..., gt=0)
+    amount: float = Field(
+        ...,
+        ge=0.01,
+        le=9999999999.99,
+        json_schema_extra={"multipleOf": 0.01},
+    )
     currency: str = "USD"
     status: str = "DRAFT"
     due_date: date | None = None
@@ -216,7 +242,12 @@ class StandaloneInvoiceCreateIn(Schema):
 class StandaloneInvoiceUpdateIn(Schema):
     title: str | None = None
     description: str | None = None
-    amount: float | None = Field(default=None, gt=0)
+    amount: float | None = Field(
+        default=None,
+        ge=0.01,
+        le=9999999999.99,
+        json_schema_extra={"multipleOf": 0.01},
+    )
     status: str | None = None
     due_date: date | None = None
     payment_url: str | None = None
@@ -445,6 +476,15 @@ def update_proposal(request, proposal_id: UUID, payload: ProposalUpdateIn):
         )
         prev_status = proposal.status
 
+        if "status" in updates:
+            target_status = updates["status"]
+            allowed_targets = ALLOWED_PROPOSAL_STATUS_TRANSITIONS.get(prev_status, set())
+            if target_status not in allowed_targets:
+                raise HttpError(
+                    400,
+                    f"Cannot transition proposal status from '{prev_status}' to '{target_status}'.",
+                )
+
         editing_terms = bool(term_fields.intersection(updates.keys())) or (
             items_payload is not None
         )
@@ -467,6 +507,27 @@ def update_proposal(request, proposal_id: UUID, payload: ProposalUpdateIn):
             and prev_status != ProposalStatus.SENT
         )
         if transitioning_to_sent:
+            if (
+                proposal.valid_until is not None
+                and proposal.valid_until < timezone.localdate()
+            ):
+                raise HttpError(
+                    400,
+                    "Cannot send a proposal that has already expired. Update valid_until and try again.",
+                )
+            if proposal.organization_id:
+                linked_org = ClientOrganization.objects.filter(
+                    id=proposal.organization_id
+                ).first()
+                if (
+                    linked_org is not None
+                    and (linked_org.currency or "USD").upper()
+                    != (proposal.currency or "USD").upper()
+                ):
+                    raise HttpError(
+                        400,
+                        f"Currency mismatch: proposal uses {proposal.currency} but organization '{linked_org.name}' is billed in {linked_org.currency}.",
+                    )
             proposal.sent_at = timezone.now()
             if proposal.inquiry_id:
                 inquiry = Inquiry.objects.filter(id=proposal.inquiry_id).first()
@@ -543,6 +604,12 @@ def convert_proposal_to_project(request, proposal_id: UUID):
                     milestones_created=existing_proj.milestones.count(),
                 )
 
+        if proposal.status != ProposalStatus.ACCEPTED:
+            raise HttpError(
+                400,
+                "Proposal must be accepted before converting it into a project.",
+            )
+
         org = (
             ClientOrganization.objects.filter(id=proposal.organization_id).first()
             if proposal.organization_id
@@ -598,15 +665,10 @@ def convert_proposal_to_project(request, proposal_id: UUID):
             )
 
         proposal.converted_project = project
-        if proposal.status != ProposalStatus.ACCEPTED:
-            proposal.status = ProposalStatus.ACCEPTED
-            proposal.accepted_at = proposal.accepted_at or timezone.now()
         proposal.save(
             update_fields=[
                 "organization",
                 "converted_project",
-                "status",
-                "accepted_at",
                 "updated_at",
             ]
         )
@@ -656,7 +718,6 @@ def public_respond_proposal(request, public_token: str, payload: ProposalRespond
         raise HttpError(400, "Please enter your full name to accept the proposal.")
 
     now = timezone.now()
-    today = timezone.localdate()
     xff = request.META.get("HTTP_X_FORWARDED_FOR", "")
     client_ip = (
         xff.split(",")[0].strip() if xff else request.META.get("REMOTE_ADDR", "")
@@ -667,6 +728,12 @@ def public_respond_proposal(request, public_token: str, payload: ProposalRespond
             Proposal.objects.select_for_update(),
             public_token=public_token,
         )
+        today = timezone.localdate()
+        if proposal.status == ProposalStatus.DRAFT:
+            raise HttpError(
+                400,
+                "This proposal has not been sent yet and cannot receive a response.",
+            )
         if proposal.status in {
             ProposalStatus.ACCEPTED,
             ProposalStatus.DECLINED,
@@ -695,22 +762,29 @@ def public_respond_proposal(request, public_token: str, payload: ProposalRespond
 
         proposal.save()
 
-    # Notify admins only after the atomic transition commits
-    if decision == ProposalStatus.ACCEPTED:
-        notify_admins(
-            category=NotificationCategory.BILLING,
-            severity=NotificationSeverity.WARNING,
-            title=f"Proposal ACCEPTED: {proposal.title}",
-            body=f"{signer} accepted '{proposal.title}' ({proposal.currency}). Ready to convert into a project.",
-            action_url="/billing",
-        )
-    else:
-        notify_admins(
-            category=NotificationCategory.BILLING,
-            severity=NotificationSeverity.INFO,
-            title=f"Proposal declined: {proposal.title}",
-            body=f"{proposal.client_name} declined '{proposal.title}'. Feedback: {proposal.client_feedback or 'none'}",
-            action_url="/billing",
+    # Notify admins only after the atomic transition commits; isolate notification failures
+    try:
+        if decision == ProposalStatus.ACCEPTED:
+            notify_admins(
+                category=NotificationCategory.BILLING,
+                severity=NotificationSeverity.WARNING,
+                title=f"Proposal ACCEPTED: {proposal.title}"[:200],
+                body=f"{signer} accepted '{proposal.title}' ({proposal.currency}). Ready to convert into a project.",
+                action_url="/billing",
+            )
+        else:
+            notify_admins(
+                category=NotificationCategory.BILLING,
+                severity=NotificationSeverity.INFO,
+                title=f"Proposal declined: {proposal.title}"[:200],
+                body=f"{proposal.client_name} declined '{proposal.title}'. Feedback: {proposal.client_feedback or 'none'}",
+                action_url="/billing",
+            )
+    except Exception as exc:  # pragma: no cover
+        logger.warning(
+            "Failed to dispatch proposal response notification for %s: %s",
+            proposal.id,
+            exc,
         )
 
     proposal = (
@@ -887,21 +961,38 @@ def create_standalone_invoice(request, payload: StandaloneInvoiceCreateIn):
 def update_standalone_invoice(
     request, invoice_id: UUID, payload: StandaloneInvoiceUpdateIn
 ):
-    inv = get_object_or_404(
-        StandaloneInvoice.objects.select_related("organization", "project"),
-        id=invoice_id,
-    )
     updates = payload.dict(exclude_unset=True)
     if "status" in updates and updates["status"] not in StandaloneInvoiceStatus.values:
         raise HttpError(400, f"Invalid invoice status '{updates['status']}'.")
-    for field, value in updates.items():
-        if field == "amount" and value is not None:
-            setattr(inv, field, Decimal(str(value)).quantize(Decimal("0.01")))
-        elif value is not None or field == "due_date":
-            setattr(inv, field, value.strip() if isinstance(value, str) else value)
-    if inv.status == StandaloneInvoiceStatus.PAID and inv.paid_at is None:
-        inv.paid_at = timezone.now()
-    inv.save()
+
+    with transaction.atomic():
+        inv = get_object_or_404(
+            StandaloneInvoice.objects.select_for_update(),
+            id=invoice_id,
+        )
+        update_fields: set[str] = set()
+        for field, value in updates.items():
+            if field == "amount" and value is not None:
+                setattr(inv, field, Decimal(str(value)).quantize(Decimal("0.01")))
+                update_fields.add(field)
+            elif value is not None or field == "due_date":
+                setattr(inv, field, value.strip() if isinstance(value, str) else value)
+                update_fields.add(field)
+        if (
+            "status" in update_fields
+            and inv.status == StandaloneInvoiceStatus.PAID
+            and inv.paid_at is None
+        ):
+            inv.paid_at = timezone.now()
+            update_fields.add("paid_at")
+        if update_fields:
+            update_fields.add("updated_at")
+            inv.save(update_fields=sorted(update_fields))
+
+    inv = (
+        StandaloneInvoice.objects.select_related("organization", "project")
+        .get(id=invoice_id)
+    )
     today = timezone.localdate()
     return BillingInvoiceItemOut(
         id=inv.id,

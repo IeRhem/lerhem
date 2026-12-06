@@ -343,3 +343,11 @@ BACHS_WEBHOOK_SECRET = os.environ.get("BACHS_WEBHOOK_SECRET", "").strip()
 ASYNC_BACKGROUND_JOBS = (
     os.environ.get("ASYNC_BACKGROUND_JOBS", "False").lower() == "true"
 )
+ALLOW_PRIVATE_REPO_EXTERNAL_LOOKUPS = (
+    os.environ.get("ALLOW_PRIVATE_REPO_EXTERNAL_LOOKUPS", "False").lower() == "true"
+)
+PRIVATE_PACKAGE_PREFIXES = tuple(
+    p.strip()
+    for p in os.environ.get("PRIVATE_PACKAGE_PREFIXES", "").split(",")
+    if p.strip()
+)

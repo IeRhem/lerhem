@@ -1,6 +1,12 @@
 "use client";
 
-import { useActionState, useMemo, useState, useTransition } from "react";
+import {
+  useActionState,
+  useMemo,
+  useRef,
+  useState,
+  useTransition,
+} from "react";
 import Link from "next/link";
 import {
   IconCheck,
@@ -93,6 +99,36 @@ export default function BillingManagerClient({
   const [pending, startTransition] = useTransition();
   const [feedback, setFeedback] = useState<BillingActionResult | null>(null);
 
+  const nextItemIdRef = useRef(2);
+  const makeInitialDraftItems = (): DraftLineItem[] => [
+    {
+      id: `item-${nextItemIdRef.current++}`,
+      title: "Phase 1 — Discovery & Architecture",
+      description: "",
+      amount: "1500",
+      due_date: "",
+    },
+  ];
+  const emptyProposalFields = {
+    title: "",
+    client_name: "",
+    client_email: "",
+    organization_id: "",
+    currency: "USD",
+    valid_until: "",
+    summary: "",
+    scope_markdown: "",
+  };
+  const makeInitialInvoiceFields = () => ({
+    organization_id: clients[0]?.id ?? "",
+    title: "",
+    amount: "",
+    currency: "USD",
+    status: "SENT",
+    due_date: "",
+    payment_url: "",
+  });
+
   const [draftItems, setDraftItems] = useState<DraftLineItem[]>([
     {
       id: "item-1",
@@ -102,13 +138,32 @@ export default function BillingManagerClient({
       due_date: "",
     },
   ]);
+  const [proposalFields, setProposalFields] = useState(emptyProposalFields);
+  const [invoiceFields, setInvoiceFields] = useState(makeInitialInvoiceFields);
+  const [proposalNoticeDismissed, setProposalNoticeDismissed] = useState(false);
+  const [invoiceNoticeDismissed, setInvoiceNoticeDismissed] = useState(false);
 
   const [proposalState, proposalFormAction] = useActionState(
-    createProposalAction,
+    async (prev: BillingActionResult, formData: FormData) => {
+      setProposalNoticeDismissed(false);
+      const res = await createProposalAction(prev, formData);
+      if (res.ok) {
+        setProposalFields(emptyProposalFields);
+        setDraftItems(makeInitialDraftItems());
+      }
+      return res;
+    },
     initialState,
   );
   const [invoiceState, invoiceFormAction] = useActionState(
-    createStandaloneInvoiceAction,
+    async (prev: BillingActionResult, formData: FormData) => {
+      setInvoiceNoticeDismissed(false);
+      const res = await createStandaloneInvoiceAction(prev, formData);
+      if (res.ok) {
+        setInvoiceFields(makeInitialInvoiceFields());
+      }
+      return res;
+    },
     initialState,
   );
 
@@ -539,7 +594,7 @@ export default function BillingManagerClient({
                                 }
                               >
                                 <IconSend size={13} aria-hidden="true" />
-                                <span>Send</span>
+                                <span>Mark Sent</span>
                               </Button>
                             )}
                           {inv.source === "STANDALONE" &&
@@ -591,7 +646,10 @@ export default function BillingManagerClient({
       {/* New Proposal Modal */}
       <ModalDialog
         open={proposalModalOpen}
-        onClose={() => setProposalModalOpen(false)}
+        onClose={() => {
+          setProposalModalOpen(false);
+          setProposalNoticeDismissed(true);
+        }}
         title="New Client Proposal"
         description="Define scope and milestone deliverables. Converting an accepted proposal auto-creates the project and milestones."
       >
@@ -608,7 +666,7 @@ export default function BillingManagerClient({
               })),
             )}
           />
-          {proposalState.message && (
+          {!proposalNoticeDismissed && proposalState.message && (
             <div
               role={proposalState.ok ? "status" : "alert"}
               className={`rounded-xl border p-3 text-xs font-medium ${
@@ -624,14 +682,36 @@ export default function BillingManagerClient({
             name="title"
             label="Proposal title"
             placeholder="e.g. KoboFlow Settlement Dashboard"
+            value={proposalFields.title}
+            onChange={(e) =>
+              setProposalFields((p) => ({ ...p, title: e.currentTarget.value }))
+            }
             required
           />
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <Input name="client_name" label="Client name" required />
+            <Input
+              name="client_name"
+              label="Client name"
+              value={proposalFields.client_name}
+              onChange={(e) =>
+                setProposalFields((p) => ({
+                  ...p,
+                  client_name: e.currentTarget.value,
+                }))
+              }
+              required
+            />
             <Input
               name="client_email"
               type="email"
               label="Client email"
+              value={proposalFields.client_email}
+              onChange={(e) =>
+                setProposalFields((p) => ({
+                  ...p,
+                  client_email: e.currentTarget.value,
+                }))
+              }
               required
             />
           </div>
@@ -646,7 +726,13 @@ export default function BillingManagerClient({
               <select
                 id="prop-org"
                 name="organization_id"
-                defaultValue=""
+                value={proposalFields.organization_id}
+                onChange={(e) =>
+                  setProposalFields((p) => ({
+                    ...p,
+                    organization_id: e.currentTarget.value,
+                  }))
+                }
                 className="form-control rounded-xl border border-input bg-background px-3 py-2.5 text-sm text-foreground"
               >
                 <option value="">Create on convert</option>
@@ -667,7 +753,13 @@ export default function BillingManagerClient({
               <select
                 id="prop-curr"
                 name="currency"
-                defaultValue="USD"
+                value={proposalFields.currency}
+                onChange={(e) =>
+                  setProposalFields((p) => ({
+                    ...p,
+                    currency: e.currentTarget.value,
+                  }))
+                }
                 className="form-control rounded-xl border border-input bg-background px-3 py-2.5 text-sm text-foreground"
               >
                 {currencies.map((c) => (
@@ -677,19 +769,41 @@ export default function BillingManagerClient({
                 ))}
               </select>
             </div>
-            <Input name="valid_until" type="date" label="Valid until" />
+            <Input
+              name="valid_until"
+              type="date"
+              label="Valid until"
+              value={proposalFields.valid_until}
+              onChange={(e) =>
+                setProposalFields((p) => ({
+                  ...p,
+                  valid_until: e.currentTarget.value,
+                }))
+              }
+            />
           </div>
           <Textarea
             name="summary"
             label="Executive summary"
             rows={2}
             placeholder="High-level objective and delivery timeline."
+            value={proposalFields.summary}
+            onChange={(e) =>
+              setProposalFields((p) => ({ ...p, summary: e.currentTarget.value }))
+            }
           />
           <Textarea
             name="scope_markdown"
             label="Detailed scope & terms"
             rows={3}
             placeholder="Architecture, deliverables, and payment terms."
+            value={proposalFields.scope_markdown}
+            onChange={(e) =>
+              setProposalFields((p) => ({
+                ...p,
+                scope_markdown: e.currentTarget.value,
+              }))
+            }
           />
 
           <div className="space-y-2.5">
@@ -705,7 +819,7 @@ export default function BillingManagerClient({
                   setDraftItems((prev) => [
                     ...prev,
                     {
-                      id: `item-${prev.length + 1}`,
+                      id: `item-${nextItemIdRef.current++}`,
                       title: "",
                       description: "",
                       amount: "0",
@@ -803,12 +917,15 @@ export default function BillingManagerClient({
       {/* New Standalone Invoice Modal */}
       <ModalDialog
         open={invoiceModalOpen}
-        onClose={() => setInvoiceModalOpen(false)}
+        onClose={() => {
+          setInvoiceModalOpen(false);
+          setInvoiceNoticeDismissed(true);
+        }}
         title="New Standalone Invoice"
         description="Issue a retainer, maintenance, or ad-hoc invoice outside of project milestones."
       >
         <form action={invoiceFormAction} className="space-y-4">
-          {invoiceState.message && (
+          {!invoiceNoticeDismissed && invoiceState.message && (
             <div
               role={invoiceState.ok ? "status" : "alert"}
               className={`rounded-xl border p-3 text-xs font-medium ${
@@ -830,6 +947,13 @@ export default function BillingManagerClient({
             <select
               id="inv-org"
               name="organization_id"
+              value={invoiceFields.organization_id}
+              onChange={(e) =>
+                setInvoiceFields((p) => ({
+                  ...p,
+                  organization_id: e.currentTarget.value,
+                }))
+              }
               required
               className="form-control rounded-xl border border-input bg-background px-3 py-2.5 text-sm text-foreground"
             >
@@ -844,6 +968,10 @@ export default function BillingManagerClient({
             name="title"
             label="Invoice title"
             placeholder="e.g. Monthly Maintenance Retainer"
+            value={invoiceFields.title}
+            onChange={(e) =>
+              setInvoiceFields((p) => ({ ...p, title: e.currentTarget.value }))
+            }
             required
           />
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -853,6 +981,10 @@ export default function BillingManagerClient({
               step="0.01"
               min="0.01"
               label="Amount"
+              value={invoiceFields.amount}
+              onChange={(e) =>
+                setInvoiceFields((p) => ({ ...p, amount: e.currentTarget.value }))
+              }
               required
             />
             <div className="flex flex-col gap-1.5">
@@ -865,7 +997,13 @@ export default function BillingManagerClient({
               <select
                 id="inv-curr"
                 name="currency"
-                defaultValue="USD"
+                value={invoiceFields.currency}
+                onChange={(e) =>
+                  setInvoiceFields((p) => ({
+                    ...p,
+                    currency: e.currentTarget.value,
+                  }))
+                }
                 className="form-control rounded-xl border border-input bg-background px-3 py-2.5 text-sm text-foreground"
               >
                 {currencies.map((c) => (
@@ -885,7 +1023,13 @@ export default function BillingManagerClient({
               <select
                 id="inv-status"
                 name="status"
-                defaultValue="SENT"
+                value={invoiceFields.status}
+                onChange={(e) =>
+                  setInvoiceFields((p) => ({
+                    ...p,
+                    status: e.currentTarget.value,
+                  }))
+                }
                 className="form-control rounded-xl border border-input bg-background px-3 py-2.5 text-sm text-foreground"
               >
                 <option value="DRAFT">Draft</option>
@@ -895,12 +1039,30 @@ export default function BillingManagerClient({
             </div>
           </div>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <Input name="due_date" type="date" label="Due date" />
+            <Input
+              name="due_date"
+              type="date"
+              label="Due date"
+              value={invoiceFields.due_date}
+              onChange={(e) =>
+                setInvoiceFields((p) => ({
+                  ...p,
+                  due_date: e.currentTarget.value,
+                }))
+              }
+            />
             <Input
               name="payment_url"
               type="url"
               label="Payment URL (optional)"
               placeholder="https://..."
+              value={invoiceFields.payment_url}
+              onChange={(e) =>
+                setInvoiceFields((p) => ({
+                  ...p,
+                  payment_url: e.currentTarget.value,
+                }))
+              }
             />
           </div>
           <div className="flex justify-end gap-2 pt-2">

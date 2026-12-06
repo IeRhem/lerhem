@@ -217,19 +217,54 @@ def _serialize_portal_project(project: Project) -> PortalProjectOut:
     all_tasks = list(project.tasks.all())
     visible_tasks = [t for t in all_tasks if t.is_client_visible]
     visible_docs = [d for d in project.documents.all() if d.is_client_visible]
-    active_endpoints = [
-        PortalEndpointStatusOut(
-            environment=mon.environment,
-            url=mon.url,
-            is_up=mon.is_up,
-            last_status_code=mon.last_status_code,
-            last_latency_ms=mon.last_latency_ms,
-            ssl_days_remaining=mon.ssl_days_remaining,
-            last_checked_at=mon.last_checked_at,
+    staging_target = (project.staging_url or "").strip().rstrip("/")
+    production_target = (project.production_url or "").strip().rstrip("/")
+    active_endpoints: list[PortalEndpointStatusOut] = []
+    for mon in project.endpoint_monitors.all():
+        if not mon.is_active:
+            continue
+        mon_url_norm = (mon.url or "").strip().rstrip("/")
+        if mon.environment == "STAGING" and staging_target and mon_url_norm != staging_target:
+            active_endpoints.append(
+                PortalEndpointStatusOut(
+                    environment=mon.environment,
+                    url=staging_target,
+                    is_up=None,
+                    last_status_code=None,
+                    last_latency_ms=None,
+                    ssl_days_remaining=None,
+                    last_checked_at=None,
+                )
+            )
+            continue
+        if (
+            mon.environment == "PRODUCTION"
+            and production_target
+            and mon_url_norm != production_target
+        ):
+            active_endpoints.append(
+                PortalEndpointStatusOut(
+                    environment=mon.environment,
+                    url=production_target,
+                    is_up=None,
+                    last_status_code=None,
+                    last_latency_ms=None,
+                    ssl_days_remaining=None,
+                    last_checked_at=None,
+                )
+            )
+            continue
+        active_endpoints.append(
+            PortalEndpointStatusOut(
+                environment=mon.environment,
+                url=mon.url,
+                is_up=mon.is_up,
+                last_status_code=mon.last_status_code,
+                last_latency_ms=mon.last_latency_ms,
+                ssl_days_remaining=mon.ssl_days_remaining,
+                last_checked_at=mon.last_checked_at,
+            )
         )
-        for mon in project.endpoint_monitors.all()
-        if mon.is_active
-    ]
     return PortalProjectOut(
         id=project.id,
         organization_name=project.organization.name,
@@ -627,43 +662,6 @@ def admin_create_task(request, project_id: UUID, payload: TaskCreateIn):
     return 201, _serialize_admin_task(task)
 
 
-@admin_projects_router.patch(
-    "/tasks/{task_id}",
-    response=AdminTaskOut,
-    operation_id="adminUpdateTask",
-)
-def admin_update_task(request, task_id: UUID, payload: TaskUpdateIn):
-    task = get_object_or_404(Task, id=task_id)
-    updates = payload.dict(exclude_unset=True)
-    if "status" in updates and updates["status"] not in TaskStatus.values:
-        raise HttpError(400, f"Invalid task status '{updates['status']}'.")
-    if "priority" in updates and updates["priority"] not in TaskPriority.values:
-        raise HttpError(400, f"Invalid task priority '{updates['priority']}'.")
-    if "milestone_id" in updates:
-        milestone_id = updates.pop("milestone_id")
-        task.milestone = (
-            get_object_or_404(Milestone, id=milestone_id, project=task.project)
-            if milestone_id
-            else None
-        )
-    for field, value in updates.items():
-        setattr(task, field, value)
-    task.save()
-    task = Task.objects.prefetch_related("comments__author").get(id=task.id)
-    return _serialize_admin_task(task)
-
-
-@admin_projects_router.delete(
-    "/tasks/{task_id}",
-    response={204: None},
-    operation_id="adminDeleteTask",
-)
-def admin_delete_task(request, task_id: UUID):
-    task = get_object_or_404(Task, id=task_id)
-    task.delete()
-    return 204, None
-
-
 def _portal_projects_for_user(user):
     qs = _project_queryset()
     if user.role == UserRole.ADMIN or user.is_superuser:
@@ -776,6 +774,8 @@ def portal_create_task_comment(
     if user.role != UserRole.ADMIN and not user.is_superuser:
         has_access = (
             task.is_client_visible
+            and task.project_id is not None
+            and task.project is not None
             and ClientMembership.objects.filter(
                 user=user,
                 organization_id=task.project.organization_id,
@@ -797,7 +797,7 @@ def portal_create_task_comment(
             body=f"{user.full_name or user.email}: {comment.body[:180]}",
             action_url="/projects",
         )
-    elif task.is_client_visible:
+    elif task.is_client_visible and task.project_id is not None and task.project is not None:
         notify_organization_clients(
             organization=task.project.organization,
             category=NotificationCategory.PROJECT_UPDATE,

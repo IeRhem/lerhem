@@ -114,8 +114,8 @@ class PackageDependency(models.Model):
     last_checked_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
-        ordering = ["-is_vulnerable", "ecosystem", "name", "manifest_path"]
-        unique_together = [("repository", "ecosystem", "manifest_path", "name")]
+        ordering = ["-is_vulnerable", "ecosystem", "name", "manifest_path", "is_dev"]
+        unique_together = [("repository", "ecosystem", "manifest_path", "name", "is_dev")]
 
     def __str__(self) -> str:
         return f"{self.repository.full_name}: {self.name}@{self.current_version}"
@@ -180,13 +180,14 @@ class EndpointMonitor(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     project = models.ForeignKey(
         "projects.Project",
-        on_delete=models.SET_NULL,
+        on_delete=models.CASCADE,
         null=True,
         blank=True,
         related_name="endpoint_monitors",
     )
     label = models.CharField(max_length=180)
     url = models.URLField()
+    target_revision = models.PositiveIntegerField(default=0)
     environment = models.CharField(
         max_length=20,
         choices=EndpointEnvironment.choices,
@@ -197,6 +198,7 @@ class EndpointMonitor(models.Model):
     last_latency_ms = models.PositiveIntegerField(null=True, blank=True)
     is_up = models.BooleanField(null=True, blank=True)
     ssl_days_remaining = models.IntegerField(null=True, blank=True)
+    ssl_notified_expiry = models.DateField(null=True, blank=True)
     last_error = models.CharField(max_length=280, blank=True, default="")
     consecutive_failures = models.PositiveIntegerField(default=0)
     down_notified_at = models.DateTimeField(null=True, blank=True)

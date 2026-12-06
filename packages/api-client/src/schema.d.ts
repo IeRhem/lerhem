@@ -1468,7 +1468,7 @@ export interface components {
              * Avatar Url
              * @default
              */
-            avatar_url: string;
+            avatar_url?: string;
             /**
              * Email
              * Format: email
@@ -1550,7 +1550,7 @@ export interface components {
         /** AdminProjectOut */
         AdminProjectOut: {
             /** Documents */
-            documents?: components["schemas"]["ProjectDocumentOut"][];
+            documents: components["schemas"]["ProjectDocumentOut"][];
             /**
              * Id
              * Format: uuid
@@ -1736,7 +1736,7 @@ export interface components {
              * Status
              * @default DRAFT
              */
-            status: string;
+            status?: string;
         };
         /** CaseStudyPatchIn */
         CaseStudyPatchIn: {
@@ -1809,39 +1809,39 @@ export interface components {
              * Cover Image Alt
              * @default
              */
-            cover_image_alt: string;
+            cover_image_alt?: string;
             /**
              * Cover Image Url
              * @default
              */
-            cover_image_url: string;
+            cover_image_url?: string;
             /**
              * Featured Order
              * @default 0
              */
-            featured_order: number;
+            featured_order?: number;
             /** Linked Project Id */
             linked_project_id?: string | null;
             /**
              * Live Url
              * @default
              */
-            live_url: string;
+            live_url?: string;
             /**
              * Repo Url
              * @default
              */
-            repo_url: string;
+            repo_url?: string;
             /**
              * Slug
              * @default
              */
-            slug: string;
+            slug?: string;
             /**
              * Status
              * @default DRAFT
              */
-            status: string;
+            status?: string;
             /** Summary */
             summary: string;
             /** Tech Stack */
@@ -1855,17 +1855,17 @@ export interface components {
              * Billing Email
              * @default
              */
-            billing_email: string;
+            billing_email?: string;
             /**
              * Currency
              * @default USD
              */
-            currency: string;
+            currency?: string;
             /**
              * Internal Notes
              * @default
              */
-            internal_notes: string;
+            internal_notes?: string;
             /** Name */
             name: string;
             /** Slug */
@@ -1874,7 +1874,7 @@ export interface components {
              * Website
              * @default
              */
-            website: string;
+            website?: string;
         };
         /** ClientOrganizationOut */
         ClientOrganizationOut: {
@@ -1959,7 +1959,7 @@ export interface components {
              * Environment
              * @default CUSTOM
              */
-            environment: string;
+            environment?: string;
             /** Label */
             label: string;
             /** Project Id */
@@ -2110,28 +2110,28 @@ export interface components {
              * Currency
              * @default USD
              */
-            currency: string;
+            currency?: string;
             /**
              * Organization Name
              * @default
              */
-            organization_name: string;
+            organization_name?: string;
             /**
              * Project Name
              * @default
              */
-            project_name: string;
+            project_name?: string;
             /**
              * Send Invite
              * @default true
              */
-            send_invite: boolean;
+            send_invite?: boolean;
         };
         /** InquiryConvertOut */
         InquiryConvertOut: {
             inquiry: components["schemas"]["InquiryAdminOut"];
             /** Invite Url */
-            invite_url?: string | null;
+            invite_url: string | null;
             organization: components["schemas"]["ClientOrganizationOut"];
             /**
              * Project Id
@@ -2149,12 +2149,12 @@ export interface components {
              * Budget Range
              * @default
              */
-            budget_range: string;
+            budget_range?: string;
             /**
              * Company
              * @default
              */
-            company: string;
+            company?: string;
             /**
              * Email
              * Format: email
@@ -2166,19 +2166,19 @@ export interface components {
              * Phone
              * @default
              */
-            phone: string;
+            phone?: string;
             /** Project Summary */
             project_summary: string;
             /**
              * Timeline
              * @default
              */
-            timeline: string;
+            timeline?: string;
             /**
              * Website Honeypot
              * @default
              */
-            website_honeypot: string;
+            website_honeypot?: string;
         };
         /** InquiryStatusUpdateIn */
         InquiryStatusUpdateIn: {
@@ -2208,14 +2208,14 @@ export interface components {
              * Full Name
              * @default
              */
-            full_name: string;
+            full_name?: string;
             /** Organization Id */
             organization_id?: string | null;
             /**
              * Ttl Hours
              * @default 72
              */
-            ttl_hours: number;
+            ttl_hours?: number;
         };
         /** InviteListOut */
         InviteListOut: {
@@ -2247,7 +2247,7 @@ export interface components {
              */
             id: string;
             /** Magic Link Url */
-            magic_link_url?: string | null;
+            magic_link_url: string | null;
             /** Organization Id */
             organization_id: string | null;
         };
@@ -2344,29 +2344,29 @@ export interface components {
              * Cover Image Alt
              * @default
              */
-            cover_image_alt: string;
+            cover_image_alt?: string;
             /**
              * Cover Image Url
              * @default
              */
-            cover_image_url: string;
+            cover_image_url?: string;
             /** Excerpt */
             excerpt: string;
             /**
              * Reading Time Minutes
              * @default 4
              */
-            reading_time_minutes: number;
+            reading_time_minutes?: number;
             /**
              * Slug
              * @default
              */
-            slug: string;
+            slug?: string;
             /**
              * Status
              * @default DRAFT
              */
-            status: string;
+            status?: string;
             /** Tags */
             tags?: string[];
             /** Title */
@@ -2385,7 +2385,7 @@ export interface components {
              * Remember Me
              * @default true
              */
-            remember_me: boolean;
+            remember_me?: boolean;
         };
         /** LogoutIn */
         LogoutIn: {
@@ -2428,7 +2428,7 @@ export interface components {
              * Description
              * @default
              */
-            description: string;
+            description?: string;
             /** Due Date */
             due_date?: string | null;
             /** Invoice Amount */
@@ -2437,29 +2437,29 @@ export interface components {
              * Invoice Status
              * @default NONE
              */
-            invoice_status: string;
+            invoice_status?: string;
             /**
              * Order
              * @default 0
              */
-            order: number;
+            order?: number;
             /**
              * Payment Url
              * @default
              */
-            payment_url: string;
+            payment_url?: string;
             /**
              * Status
              * @default PENDING
              */
-            status: string;
+            status?: string;
             /** Title */
             title: string;
         };
         /** MilestoneOut */
         MilestoneOut: {
             /** Client Approved At */
-            client_approved_at?: string | null;
+            client_approved_at: string | null;
             /**
              * Client Approved By Name
              * @default
@@ -2589,7 +2589,7 @@ export interface components {
              * Referrer
              * @default
              */
-            referrer: string;
+            referrer?: string;
         };
         /** PasswordChangeIn */
         PasswordChangeIn: {
@@ -2597,7 +2597,7 @@ export interface components {
              * Current Password
              * @default
              */
-            current_password: string;
+            current_password?: string;
             /** New Password */
             new_password: string;
         };
@@ -2629,12 +2629,12 @@ export interface components {
              * Category
              * @default BUILD
              */
-            category: string;
+            category?: string;
             /**
              * Description
              * @default
              */
-            description: string;
+            description?: string;
             /** Parent Id */
             parent_id?: string | null;
             /**
@@ -2651,12 +2651,12 @@ export interface components {
              * Period Type
              * @default WEEKLY
              */
-            period_type: string;
+            period_type?: string;
             /**
              * Status
              * @default ACTIVE
              */
-            status: string;
+            status?: string;
             /** Title */
             title: string;
         };
@@ -2725,7 +2725,7 @@ export interface components {
              * Clear Parent
              * @default false
              */
-            clear_parent: boolean;
+            clear_parent?: boolean;
             /** Description */
             description?: string | null;
             /** Parent Id */
@@ -2744,33 +2744,33 @@ export interface components {
         /** PortalBillingOut */
         PortalBillingOut: {
             /** Proposals */
-            proposals?: components["schemas"]["PortalProposalOut"][];
+            proposals: components["schemas"]["PortalProposalOut"][];
             /** Standalone Invoices */
-            standalone_invoices?: components["schemas"]["PortalStandaloneInvoiceOut"][];
+            standalone_invoices: components["schemas"]["PortalStandaloneInvoiceOut"][];
         };
         /** PortalEndpointStatusOut */
         PortalEndpointStatusOut: {
             /** Environment */
             environment: string;
             /** Is Up */
-            is_up?: boolean | null;
+            is_up: boolean | null;
             /** Last Checked At */
-            last_checked_at?: string | null;
+            last_checked_at: string | null;
             /** Last Latency Ms */
-            last_latency_ms?: number | null;
+            last_latency_ms: number | null;
             /** Last Status Code */
-            last_status_code?: number | null;
+            last_status_code: number | null;
             /** Ssl Days Remaining */
-            ssl_days_remaining?: number | null;
+            ssl_days_remaining: number | null;
             /** Url */
             url: string;
         };
         /** PortalProjectOut */
         PortalProjectOut: {
             /** Documents */
-            documents?: components["schemas"]["ProjectDocumentOut"][];
+            documents: components["schemas"]["ProjectDocumentOut"][];
             /** Endpoints */
-            endpoints?: components["schemas"]["PortalEndpointStatusOut"][];
+            endpoints: components["schemas"]["PortalEndpointStatusOut"][];
             /**
              * Id
              * Format: uuid
@@ -2910,7 +2910,7 @@ export interface components {
              * Author Role
              * @default
              */
-            author_role: string;
+            author_role?: string;
             /** Quote */
             quote: string;
         };
@@ -2927,29 +2927,29 @@ export interface components {
              * Production Url
              * @default
              */
-            production_url: string;
+            production_url?: string;
             /**
              * Repo Full Name
              * @default
              */
-            repo_full_name: string;
+            repo_full_name?: string;
             /** Slug */
             slug: string;
             /**
              * Staging Url
              * @default
              */
-            staging_url: string;
+            staging_url?: string;
             /**
              * Status
              * @default ACTIVE
              */
-            status: string;
+            status?: string;
             /**
              * Summary
              * @default
              */
-            summary: string;
+            summary?: string;
             /** Target Launch Date */
             target_launch_date?: string | null;
         };
@@ -3025,7 +3025,7 @@ export interface components {
              * Currency
              * @default USD
              */
-            currency: string;
+            currency?: string;
             /** Inquiry Id */
             inquiry_id?: string | null;
             /** Items */
@@ -3036,12 +3036,12 @@ export interface components {
              * Scope Markdown
              * @default
              */
-            scope_markdown: string;
+            scope_markdown?: string;
             /**
              * Summary
              * @default
              */
-            summary: string;
+            summary?: string;
             /** Title */
             title: string;
             /** Valid Until */
@@ -3055,7 +3055,7 @@ export interface components {
              * Description
              * @default
              */
-            description: string;
+            description?: string;
             /** Due Date */
             due_date?: string | null;
             /** Title */
@@ -3151,12 +3151,12 @@ export interface components {
              * Feedback
              * @default
              */
-            feedback: string;
+            feedback?: string;
             /**
              * Signer Name
              * @default
              */
-            signer_name: string;
+            signer_name?: string;
         };
         /** ProposalUpdateIn */
         ProposalUpdateIn: {
@@ -3242,6 +3242,11 @@ export interface components {
             dependencies_found: number;
             /** Full Name */
             full_name: string;
+            /**
+             * Incomplete
+             * @default false
+             */
+            incomplete: boolean;
             /** Major Upgrades */
             major_upgrades: number;
             /** New Alerts */
@@ -3275,6 +3280,11 @@ export interface components {
         ScanAllReposOut: {
             /** Failed Count */
             failed_count: number;
+            /**
+             * Incomplete Count
+             * @default 0
+             */
+            incomplete_count: number;
             /**
              * Queued
              * @default false
@@ -3402,32 +3412,32 @@ export interface components {
              * Availability Note
              * @default
              */
-            availability_note: string;
+            availability_note?: string;
             /**
              * Availability Status
              * @default AVAILABLE
              */
-            availability_status: string;
+            availability_status?: string;
             /**
              * Contact Email
              * @default
              */
-            contact_email: string;
+            contact_email?: string;
             /**
              * Location
              * @default Taraba, Nigeria
              */
-            location: string;
+            location?: string;
             /**
              * Prefer Whatsapp On Contact
              * @default true
              */
-            prefer_whatsapp_on_contact: boolean;
+            prefer_whatsapp_on_contact?: boolean;
             /**
              * Whatsapp Number
              * @default
              */
-            whatsapp_number: string;
+            whatsapp_number?: string;
         };
         /** StandaloneInvoiceCreateIn */
         StandaloneInvoiceCreateIn: {
@@ -3437,12 +3447,12 @@ export interface components {
              * Currency
              * @default USD
              */
-            currency: string;
+            currency?: string;
             /**
              * Description
              * @default
              */
-            description: string;
+            description?: string;
             /** Due Date */
             due_date?: string | null;
             /**
@@ -3454,14 +3464,14 @@ export interface components {
              * Payment Url
              * @default
              */
-            payment_url: string;
+            payment_url?: string;
             /** Project Id */
             project_id?: string | null;
             /**
              * Status
              * @default DRAFT
              */
-            status: string;
+            status?: string;
             /** Title */
             title: string;
         };
@@ -3486,29 +3496,29 @@ export interface components {
              * Category
              * @default BUILD
              */
-            category: string;
+            category?: string;
             /**
              * Description
              * @default
              */
-            description: string;
+            description?: string;
             /** Due Date */
             due_date?: string | null;
             /**
              * Duration Minutes
              * @default 60
              */
-            duration_minutes: number;
+            duration_minutes?: number;
             /**
              * Internal Notes
              * @default
              */
-            internal_notes: string;
+            internal_notes?: string;
             /**
              * Is Client Visible
              * @default false
              */
-            is_client_visible: boolean;
+            is_client_visible?: boolean;
             /** Milestone Id */
             milestone_id?: string | null;
             /** Plan Goal Id */
@@ -3517,7 +3527,7 @@ export interface components {
              * Priority
              * @default MEDIUM
              */
-            priority: string;
+            priority?: string;
             /** Project Id */
             project_id?: string | null;
             /** Scheduled Date */
@@ -3528,7 +3538,7 @@ export interface components {
              * Status
              * @default BACKLOG
              */
-            status: string;
+            status?: string;
             /** Title */
             title: string;
         };
@@ -3537,25 +3547,30 @@ export interface components {
             /** Category */
             category?: string | null;
             /**
+             * Clear Due Date
+             * @default false
+             */
+            clear_due_date?: boolean;
+            /**
              * Clear Plan Goal
              * @default false
              */
-            clear_plan_goal: boolean;
+            clear_plan_goal?: boolean;
             /**
              * Clear Project
              * @default false
              */
-            clear_project: boolean;
+            clear_project?: boolean;
             /**
              * Clear Scheduled Date
              * @default false
              */
-            clear_scheduled_date: boolean;
+            clear_scheduled_date?: boolean;
             /**
              * Clear Start Time
              * @default false
              */
-            clear_start_time: boolean;
+            clear_start_time?: boolean;
             /** Description */
             description?: string | null;
             /** Due Date */
@@ -3591,19 +3606,19 @@ export interface components {
              * Duration Minutes
              * @default 30
              */
-            duration_minutes: number;
+            duration_minutes?: number;
             /**
              * Notes
              * @default
              */
-            notes: string;
+            notes?: string;
             /** Order */
             order?: number | null;
             /**
              * Status
              * @default BACKLOG
              */
-            status: string;
+            status?: string;
             /** Title */
             title: string;
         };
@@ -3648,7 +3663,7 @@ export interface components {
              * Clear Depends On
              * @default false
              */
-            clear_depends_on: boolean;
+            clear_depends_on?: boolean;
             /** Depends On Id */
             depends_on_id?: string | null;
             /** Duration Minutes */
@@ -3692,31 +3707,31 @@ export interface components {
              * Description
              * @default
              */
-            description: string;
+            description?: string;
             /** Due Date */
             due_date?: string | null;
             /**
              * Internal Notes
              * @default
              */
-            internal_notes: string;
+            internal_notes?: string;
             /**
              * Is Client Visible
              * @default false
              */
-            is_client_visible: boolean;
+            is_client_visible?: boolean;
             /** Milestone Id */
             milestone_id?: string | null;
             /**
              * Priority
              * @default MEDIUM
              */
-            priority: string;
+            priority?: string;
             /**
              * Status
              * @default BACKLOG
              */
-            status: string;
+            status?: string;
             /** Title */
             title: string;
         };
@@ -3765,7 +3780,7 @@ export interface components {
             /** Status */
             status: string;
             /** Subtasks */
-            subtasks?: components["schemas"]["SubtaskOut"][];
+            subtasks: components["schemas"]["SubtaskOut"][];
             /**
              * Subtasks Done
              * @default 0
@@ -3824,9 +3839,9 @@ export interface components {
              */
             id: string;
             /** Project Id */
-            project_id?: string | null;
+            project_id: string | null;
             /** Project Name */
-            project_name?: string | null;
+            project_name: string | null;
             /** Quote */
             quote: string;
             /** Status */
@@ -3870,7 +3885,7 @@ export interface components {
              */
             id: string;
             /** Project Name */
-            project_name?: string | null;
+            project_name: string | null;
             /** Quote */
             quote: string;
         };
@@ -3882,17 +3897,17 @@ export interface components {
              * Author Role
              * @default
              */
-            author_role: string;
+            author_role?: string;
             /**
              * Company
              * @default
              */
-            company: string;
+            company?: string;
             /**
              * Featured Order
              * @default 0
              */
-            featured_order: number;
+            featured_order?: number;
             /** Project Id */
             project_id?: string | null;
             /** Quote */
@@ -3901,7 +3916,7 @@ export interface components {
              * Status
              * @default DRAFT
              */
-            status: string;
+            status?: string;
         };
         /** TokenPairOut */
         TokenPairOut: {
@@ -4057,8 +4072,8 @@ export interface components {
             top_referrers: components["schemas"]["PathCountOut"][];
             /** Total Views */
             total_views: number;
-            /** Unique Visitors */
-            unique_visitors: number;
+            /** Visitor Days */
+            visitor_days: number;
         };
         /** UserOut */
         UserOut: {

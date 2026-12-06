@@ -40,6 +40,7 @@
           }
         },
         "required": [
+          "detail",
           "ok"
         ],
         "title": "ActionDetailOut",
@@ -119,10 +120,19 @@
         },
         "required": [
           "active_projects",
-          "total_clients",
+          "critical_security_alerts",
+          "down_monitors",
           "new_inquiries",
+          "open_security_alerts",
+          "open_tasks",
+          "outstanding_invoices_count",
+          "overdue_tasks",
+          "paid_invoices_count",
+          "pending_proposals",
           "published_case_studies",
           "published_journal_entries",
+          "total_clients",
+          "tracked_repos",
           "unread_notifications"
         ],
         "title": "AdminOverviewOut",
@@ -221,19 +231,21 @@
           }
         },
         "required": [
+          "documents",
           "id",
+          "milestones",
+          "name",
+          "organization_currency",
           "organization_id",
           "organization_name",
-          "name",
-          "slug",
-          "summary",
-          "status",
-          "repo_full_name",
-          "staging_url",
           "production_url",
-          "target_launch_date",
           "progress_percent",
-          "milestones",
+          "repo_full_name",
+          "slug",
+          "staging_url",
+          "status",
+          "summary",
+          "target_launch_date",
           "tasks",
           "updated_at"
         ],
@@ -309,16 +321,16 @@
           }
         },
         "required": [
-          "id",
-          "milestone_id",
-          "title",
-          "description",
-          "status",
-          "priority",
-          "is_client_visible",
-          "internal_notes",
-          "due_date",
           "comments",
+          "description",
+          "due_date",
+          "id",
+          "internal_notes",
+          "is_client_visible",
+          "milestone_id",
+          "priority",
+          "status",
+          "title",
           "updated_at"
         ],
         "title": "AdminTaskOut",
@@ -347,10 +359,10 @@
           }
         },
         "required": [
-          "revenue_by_currency",
-          "funnel",
           "delivery",
+          "funnel",
           "ops_health",
+          "revenue_by_currency",
           "traffic"
         ],
         "title": "AnalyticsSummaryOut",
@@ -447,23 +459,23 @@
           }
         },
         "required": [
+          "amount",
+          "created_at",
+          "currency",
+          "due_date",
           "id",
-          "source",
           "invoice_number",
+          "invoice_sheet_path",
+          "is_overdue",
           "organization_id",
           "organization_name",
+          "payment_url",
           "project_id",
           "project_name",
           "project_slug",
-          "title",
-          "amount",
-          "currency",
+          "source",
           "status",
-          "due_date",
-          "is_overdue",
-          "payment_url",
-          "invoice_sheet_path",
-          "created_at"
+          "title"
         ],
         "title": "BillingInvoiceItemOut",
         "type": "object"
@@ -562,22 +574,22 @@
           }
         },
         "required": [
-          "id",
-          "slug",
-          "title",
-          "category",
-          "summary",
           "body_markdown",
-          "cover_image_url",
+          "category",
           "cover_image_alt",
-          "live_url",
-          "repo_url",
-          "tech_stack",
-          "featured_order",
-          "published_at",
-          "status",
-          "linked_project_id",
+          "cover_image_url",
           "created_at",
+          "featured_order",
+          "id",
+          "linked_project_id",
+          "live_url",
+          "published_at",
+          "repo_url",
+          "slug",
+          "status",
+          "summary",
+          "tech_stack",
+          "title",
           "updated_at"
         ],
         "title": "CaseStudyAdminOut",
@@ -824,19 +836,19 @@
           }
         },
         "required": [
-          "id",
-          "slug",
-          "title",
-          "category",
-          "summary",
           "body_markdown",
-          "cover_image_url",
+          "category",
           "cover_image_alt",
-          "live_url",
-          "repo_url",
-          "tech_stack",
+          "cover_image_url",
           "featured_order",
-          "published_at"
+          "id",
+          "live_url",
+          "published_at",
+          "repo_url",
+          "slug",
+          "summary",
+          "tech_stack",
+          "title"
         ],
         "title": "CaseStudyPublicOut",
         "type": "object"
@@ -1010,14 +1022,14 @@
           }
         },
         "required": [
+          "billing_email",
+          "created_at",
+          "currency",
           "id",
+          "internal_notes",
           "name",
           "slug",
-          "website",
-          "billing_email",
-          "currency",
-          "internal_notes",
-          "created_at"
+          "website"
         ],
         "title": "ClientOrganizationOut",
         "type": "object"
@@ -1107,11 +1119,11 @@
           }
         },
         "required": [
-          "currency",
           "collected",
+          "currency",
+          "draft",
           "outstanding",
-          "overdue",
-          "draft"
+          "overdue"
         ],
         "title": "CurrencyRevenueOut",
         "type": "object"
@@ -1170,14 +1182,14 @@
           }
         },
         "required": [
-          "total_projects",
           "active_projects",
-          "completed_projects",
-          "total_milestones",
           "completed_milestones",
-          "total_tasks",
+          "completed_projects",
           "done_tasks",
-          "task_completion_rate_percent"
+          "task_completion_rate_percent",
+          "total_milestones",
+          "total_projects",
+          "total_tasks"
         ],
         "title": "DeliveryAnalyticsOut",
         "type": "object"
@@ -1326,20 +1338,20 @@
           }
         },
         "required": [
+          "consecutive_failures",
+          "environment",
           "id",
+          "is_active",
+          "is_up",
+          "label",
+          "last_checked_at",
+          "last_error",
+          "last_latency_ms",
+          "last_status_code",
           "project_id",
           "project_name",
-          "label",
-          "url",
-          "environment",
-          "is_active",
-          "last_status_code",
-          "last_latency_ms",
-          "is_up",
           "ssl_days_remaining",
-          "last_error",
-          "consecutive_failures",
-          "last_checked_at"
+          "url"
         ],
         "title": "EndpointMonitorOut",
         "type": "object"
@@ -1380,14 +1392,14 @@
           }
         },
         "required": [
-          "total_inquiries",
+          "accepted_proposals",
+          "conversion_rate_percent",
+          "converted",
           "in_review",
           "proposal_sent",
-          "converted",
-          "conversion_rate_percent",
-          "total_proposals",
-          "accepted_proposals",
-          "proposal_win_rate_percent"
+          "proposal_win_rate_percent",
+          "total_inquiries",
+          "total_proposals"
         ],
         "title": "FunnelAnalyticsOut",
         "type": "object"
@@ -1412,8 +1424,8 @@
         },
         "required": [
           "authenticated",
-          "username",
-          "repos"
+          "repos",
+          "username"
         ],
         "title": "GitHubRepoListOut",
         "type": "object"
@@ -1495,19 +1507,21 @@
           }
         },
         "required": [
-          "id",
-          "name",
-          "full_name",
-          "description",
-          "html_url",
-          "homepage",
-          "language",
-          "topics",
-          "private",
+          "already_imported_as_case_study",
           "archived",
-          "stargazers_count",
           "default_branch",
-          "pushed_at"
+          "description",
+          "full_name",
+          "homepage",
+          "html_url",
+          "id",
+          "language",
+          "linked_client_project_count",
+          "name",
+          "private",
+          "pushed_at",
+          "stargazers_count",
+          "topics"
         ],
         "title": "GitHubRepoOut",
         "type": "object"
@@ -1524,8 +1538,8 @@
           }
         },
         "required": [
-          "status",
-          "service"
+          "service",
+          "status"
         ],
         "title": "HealthOut",
         "type": "object"
@@ -1576,16 +1590,16 @@
           }
         },
         "required": [
+          "budget_range",
+          "company",
+          "created_at",
+          "email",
           "id",
           "name",
-          "email",
           "phone",
-          "company",
-          "budget_range",
-          "timeline",
           "project_summary",
           "status",
-          "created_at"
+          "timeline"
         ],
         "title": "InquiryAdminOut",
         "type": "object"
@@ -1653,10 +1667,11 @@
         },
         "required": [
           "inquiry",
+          "invite_url",
           "organization",
           "project_id",
-          "project_slug",
-          "project_name"
+          "project_name",
+          "project_slug"
         ],
         "title": "InquiryConvertOut",
         "type": "object"
@@ -1750,8 +1765,8 @@
         },
         "required": [
           "id",
-          "status",
-          "message"
+          "message",
+          "status"
         ],
         "title": "InquirySubmittedOut",
         "type": "object"
@@ -1818,9 +1833,9 @@
         },
         "required": [
           "items",
-          "total",
           "limit",
-          "offset"
+          "offset",
+          "total"
         ],
         "title": "InviteListOut",
         "type": "object"
@@ -1882,12 +1897,13 @@
           }
         },
         "required": [
-          "id",
+          "accepted_at",
           "email",
-          "full_name",
-          "organization_id",
           "expires_at",
-          "accepted_at"
+          "full_name",
+          "id",
+          "magic_link_url",
+          "organization_id"
         ],
         "title": "InviteOut",
         "type": "object"
@@ -1962,18 +1978,18 @@
           }
         },
         "required": [
-          "id",
-          "slug",
-          "title",
-          "excerpt",
           "body_markdown",
-          "cover_image_url",
           "cover_image_alt",
-          "reading_time_minutes",
-          "tags",
-          "published_at",
-          "status",
+          "cover_image_url",
           "created_at",
+          "excerpt",
+          "id",
+          "published_at",
+          "reading_time_minutes",
+          "slug",
+          "status",
+          "tags",
+          "title",
           "updated_at"
         ],
         "title": "JournalEntryAdminOut",
@@ -2143,16 +2159,16 @@
           }
         },
         "required": [
-          "id",
-          "slug",
-          "title",
-          "excerpt",
           "body_markdown",
-          "cover_image_url",
           "cover_image_alt",
+          "cover_image_url",
+          "excerpt",
+          "id",
+          "published_at",
           "reading_time_minutes",
+          "slug",
           "tags",
-          "published_at"
+          "title"
         ],
         "title": "JournalEntryPublicOut",
         "type": "object"
@@ -2327,11 +2343,12 @@
           }
         },
         "required": [
-          "url",
-          "path",
-          "filename",
           "content_type",
-          "size"
+          "filename",
+          "path",
+          "size",
+          "storage",
+          "url"
         ],
         "title": "MediaUploadOut",
         "type": "object"
@@ -2485,16 +2502,18 @@
           }
         },
         "required": [
-          "id",
-          "title",
-          "description",
-          "order",
-          "status",
-          "due_date",
+          "client_approved_at",
+          "client_approved_by_name",
           "completed_at",
+          "description",
+          "due_date",
+          "id",
           "invoice_amount",
           "invoice_status",
-          "payment_url"
+          "order",
+          "payment_url",
+          "status",
+          "title"
         ],
         "title": "MilestoneOut",
         "type": "object"
@@ -2640,15 +2659,15 @@
           }
         },
         "required": [
-          "id",
-          "category",
-          "severity",
-          "title",
-          "body",
           "action_url",
-          "is_read",
+          "body",
+          "category",
           "channels_delivered",
-          "created_at"
+          "created_at",
+          "id",
+          "is_read",
+          "severity",
+          "title"
         ],
         "title": "NotificationOut",
         "type": "object"
@@ -2677,11 +2696,11 @@
           }
         },
         "required": [
-          "tracked_repos",
-          "open_security_alerts",
           "critical_or_high_alerts",
+          "endpoints_down",
           "endpoints_up",
-          "endpoints_down"
+          "open_security_alerts",
+          "tracked_repos"
         ],
         "title": "OpsHealthAnalyticsOut",
         "type": "object"
@@ -2743,17 +2762,17 @@
           }
         },
         "required": [
-          "id",
-          "ecosystem",
-          "manifest_path",
-          "name",
           "current_version",
-          "latest_version",
-          "update_type",
+          "ecosystem",
+          "highest_severity",
+          "id",
           "is_dev",
           "is_vulnerable",
-          "highest_severity",
-          "last_checked_at"
+          "last_checked_at",
+          "latest_version",
+          "manifest_path",
+          "name",
+          "update_type"
         ],
         "title": "PackageDependencyOut",
         "type": "object"
@@ -2864,6 +2883,7 @@
         "type": "object"
       },
       "PlanGoalCreateIn": {
+        "additionalProperties": false,
         "properties": {
           "category": {
             "default": "BUILD",
@@ -3002,23 +3022,27 @@
           }
         },
         "required": [
+          "category",
+          "created_at",
+          "description",
           "id",
           "parent_id",
           "parent_title",
-          "title",
-          "description",
-          "period_type",
-          "period_start",
           "period_end",
-          "category",
+          "period_start",
+          "period_type",
+          "progress_percent",
           "status",
-          "created_at",
+          "tasks_done",
+          "tasks_total",
+          "title",
           "updated_at"
         ],
         "title": "PlanGoalOut",
         "type": "object"
       },
       "PlanGoalUpdateIn": {
+        "additionalProperties": false,
         "properties": {
           "category": {
             "anyOf": [
@@ -3137,6 +3161,10 @@
             "type": "array"
           }
         },
+        "required": [
+          "proposals",
+          "standalone_invoices"
+        ],
         "title": "PortalBillingOut",
         "type": "object"
       },
@@ -3209,6 +3237,11 @@
         },
         "required": [
           "environment",
+          "is_up",
+          "last_checked_at",
+          "last_latency_ms",
+          "last_status_code",
+          "ssl_days_remaining",
           "url"
         ],
         "title": "PortalEndpointStatusOut",
@@ -3305,19 +3338,22 @@
           }
         },
         "required": [
+          "documents",
+          "endpoints",
           "id",
-          "organization_name",
-          "name",
-          "slug",
-          "summary",
-          "status",
-          "staging_url",
-          "production_url",
-          "target_launch_date",
-          "progress_percent",
           "milestones",
-          "visible_tasks",
-          "updated_at"
+          "name",
+          "organization_currency",
+          "organization_name",
+          "production_url",
+          "progress_percent",
+          "slug",
+          "staging_url",
+          "status",
+          "summary",
+          "target_launch_date",
+          "updated_at",
+          "visible_tasks"
         ],
         "title": "PortalProjectOut",
         "type": "object"
@@ -3408,18 +3444,18 @@
           }
         },
         "required": [
+          "accepted_at",
+          "currency",
+          "declined_at",
           "id",
           "public_token",
-          "title",
-          "summary",
-          "currency",
-          "total_amount",
-          "status",
-          "valid_until",
           "sent_at",
-          "accepted_at",
-          "declined_at",
-          "updated_at"
+          "status",
+          "summary",
+          "title",
+          "total_amount",
+          "updated_at",
+          "valid_until"
         ],
         "title": "PortalProposalOut",
         "type": "object"
@@ -3498,19 +3534,19 @@
           }
         },
         "required": [
+          "amount",
+          "created_at",
+          "currency",
+          "description",
+          "due_date",
           "id",
           "invoice_number",
           "organization_name",
-          "project_name",
-          "title",
-          "description",
-          "amount",
-          "currency",
-          "status",
-          "due_date",
-          "payment_url",
           "paid_at",
-          "created_at"
+          "payment_url",
+          "project_name",
+          "status",
+          "title"
         ],
         "title": "PortalStandaloneInvoiceOut",
         "type": "object"
@@ -3576,14 +3612,14 @@
           }
         },
         "required": [
+          "comments",
+          "description",
+          "due_date",
           "id",
           "milestone_id",
-          "title",
-          "description",
-          "status",
           "priority",
-          "due_date",
-          "comments",
+          "status",
+          "title",
           "updated_at"
         ],
         "title": "PortalTaskOut",
@@ -3708,13 +3744,13 @@
           }
         },
         "required": [
-          "id",
-          "title",
-          "original_filename",
           "content_type",
-          "size_bytes",
+          "created_at",
+          "id",
           "is_client_visible",
-          "created_at"
+          "original_filename",
+          "size_bytes",
+          "title"
         ],
         "title": "ProjectDocumentOut",
         "type": "object"
@@ -3829,11 +3865,11 @@
           }
         },
         "required": [
-          "proposal_id",
+          "milestones_created",
           "project_id",
-          "project_slug",
           "project_name",
-          "milestones_created"
+          "project_slug",
+          "proposal_id"
         ],
         "title": "ProposalConvertOut",
         "type": "object"
@@ -3927,7 +3963,9 @@
       "ProposalLineItemIn": {
         "properties": {
           "amount": {
+            "maximum": 9999999999.99,
             "minimum": 0,
+            "multipleOf": 0.01,
             "title": "Amount",
             "type": "number"
           },
@@ -3999,12 +4037,12 @@
           }
         },
         "required": [
+          "amount",
+          "description",
+          "due_date",
           "id",
           "order",
-          "title",
-          "description",
-          "amount",
-          "due_date"
+          "title"
         ],
         "title": "ProposalLineItemOut",
         "type": "object"
@@ -4179,32 +4217,32 @@
           }
         },
         "required": [
-          "id",
-          "slug",
-          "public_token",
-          "public_url",
-          "organization_id",
-          "organization_name",
-          "inquiry_id",
+          "accepted_at",
+          "accepted_by_name",
+          "client_email",
+          "client_feedback",
+          "client_name",
           "converted_project_id",
           "converted_project_slug",
-          "title",
-          "client_name",
-          "client_email",
-          "summary",
-          "scope_markdown",
-          "currency",
-          "total_amount",
-          "valid_until",
-          "status",
-          "sent_at",
-          "accepted_at",
-          "declined_at",
-          "accepted_by_name",
-          "client_feedback",
-          "items",
           "created_at",
-          "updated_at"
+          "currency",
+          "declined_at",
+          "id",
+          "inquiry_id",
+          "items",
+          "organization_id",
+          "organization_name",
+          "public_token",
+          "public_url",
+          "scope_markdown",
+          "sent_at",
+          "slug",
+          "status",
+          "summary",
+          "title",
+          "total_amount",
+          "updated_at",
+          "valid_until"
         ],
         "title": "ProposalOut",
         "type": "object"
@@ -4449,28 +4487,28 @@
           }
         },
         "required": [
+          "accepted_at",
+          "accepted_by_name",
+          "client_email",
+          "client_feedback",
+          "client_name",
+          "created_at",
+          "currency",
+          "declined_at",
           "id",
-          "slug",
+          "items",
+          "organization_name",
           "public_token",
           "public_url",
-          "organization_name",
-          "title",
-          "client_name",
-          "client_email",
-          "summary",
           "scope_markdown",
-          "currency",
-          "total_amount",
-          "valid_until",
-          "status",
           "sent_at",
-          "accepted_at",
-          "declined_at",
-          "accepted_by_name",
-          "client_feedback",
-          "items",
-          "created_at",
-          "updated_at"
+          "slug",
+          "status",
+          "summary",
+          "title",
+          "total_amount",
+          "updated_at",
+          "valid_until"
         ],
         "title": "PublicProposalOut",
         "type": "object"
@@ -4498,6 +4536,11 @@
             "title": "Full Name",
             "type": "string"
           },
+          "incomplete": {
+            "default": false,
+            "title": "Incomplete",
+            "type": "boolean"
+          },
           "major_upgrades": {
             "title": "Major Upgrades",
             "type": "integer"
@@ -4513,11 +4556,12 @@
           }
         },
         "required": [
-          "repository_id",
-          "full_name",
           "dependencies_found",
+          "full_name",
+          "incomplete",
+          "major_upgrades",
           "new_alerts",
-          "major_upgrades"
+          "repository_id"
         ],
         "title": "RepoScanResultOut",
         "type": "object"
@@ -4537,8 +4581,8 @@
           }
         },
         "required": [
-          "synced_count",
-          "repos"
+          "repos",
+          "synced_count"
         ],
         "title": "RepoSyncOut",
         "type": "object"
@@ -4580,6 +4624,11 @@
             "title": "Failed Count",
             "type": "integer"
           },
+          "incomplete_count": {
+            "default": 0,
+            "title": "Incomplete Count",
+            "type": "integer"
+          },
           "queued": {
             "default": false,
             "title": "Queued",
@@ -4595,8 +4644,10 @@
           }
         },
         "required": [
-          "scanned_count",
           "failed_count",
+          "incomplete_count",
+          "queued",
+          "scanned_count",
           "total_new_alerts"
         ],
         "title": "ScanAllReposOut",
@@ -4693,23 +4744,23 @@
           }
         },
         "required": [
-          "id",
-          "repository_id",
-          "repository_full_name",
           "advisory_id",
-          "source",
-          "package_name",
-          "ecosystem",
-          "severity",
-          "title",
-          "summary",
           "affected_version",
-          "fixed_version",
-          "reference_url",
-          "status",
-          "snoozed_until",
+          "ecosystem",
           "first_seen_at",
-          "resolved_at"
+          "fixed_version",
+          "id",
+          "package_name",
+          "reference_url",
+          "repository_full_name",
+          "repository_id",
+          "resolved_at",
+          "severity",
+          "snoozed_until",
+          "source",
+          "status",
+          "summary",
+          "title"
         ],
         "title": "SecurityAlertOut",
         "type": "object"
@@ -4788,16 +4839,16 @@
           }
         },
         "required": [
-          "id",
+          "auth_method",
+          "created_at",
           "device_label",
           "device_type",
-          "auth_method",
+          "expires_at",
+          "id",
           "ip_address",
           "is_current",
-          "remember_me",
-          "created_at",
           "last_active_at",
-          "expires_at"
+          "remember_me"
         ],
         "title": "SessionOut",
         "type": "object"
@@ -4836,11 +4887,13 @@
           }
         },
         "required": [
+          "availability_note",
+          "availability_status",
           "contact_email",
-          "whatsapp_number",
-          "whatsapp_url",
           "location",
-          "prefer_whatsapp_on_contact"
+          "prefer_whatsapp_on_contact",
+          "whatsapp_number",
+          "whatsapp_url"
         ],
         "title": "SiteSettingsOut",
         "type": "object"
@@ -4889,7 +4942,9 @@
       "StandaloneInvoiceCreateIn": {
         "properties": {
           "amount": {
-            "exclusiveMinimum": 0,
+            "maximum": 9999999999.99,
+            "minimum": 0.01,
+            "multipleOf": 0.01,
             "title": "Amount",
             "type": "number"
           },
@@ -4962,13 +5017,15 @@
           "amount": {
             "anyOf": [
               {
-                "exclusiveMinimum": 0,
+                "maximum": 9999999999.99,
+                "minimum": 0.01,
                 "type": "number"
               },
               {
                 "type": "null"
               }
             ],
+            "multipleOf": 0.01,
             "title": "Amount"
           },
           "description": {
@@ -5032,6 +5089,7 @@
         "type": "object"
       },
       "StandaloneTaskCreateIn": {
+        "additionalProperties": false,
         "properties": {
           "category": {
             "default": "BUILD",
@@ -5156,6 +5214,7 @@
         "type": "object"
       },
       "StandaloneTaskUpdateIn": {
+        "additionalProperties": false,
         "properties": {
           "category": {
             "anyOf": [
@@ -5167,6 +5226,11 @@
               }
             ],
             "title": "Category"
+          },
+          "clear_due_date": {
+            "default": false,
+            "title": "Clear Due Date",
+            "type": "boolean"
           },
           "clear_plan_goal": {
             "default": false,
@@ -5344,6 +5408,7 @@
         "type": "object"
       },
       "SubtaskCreateIn": {
+        "additionalProperties": false,
         "properties": {
           "depends_on_id": {
             "anyOf": [
@@ -5454,21 +5519,22 @@
           }
         },
         "required": [
-          "id",
-          "task_id",
-          "depends_on_id",
-          "title",
-          "notes",
-          "status",
-          "duration_minutes",
-          "order",
           "created_at",
+          "depends_on_id",
+          "duration_minutes",
+          "id",
+          "notes",
+          "order",
+          "status",
+          "task_id",
+          "title",
           "updated_at"
         ],
         "title": "SubtaskOut",
         "type": "object"
       },
       "SubtaskUpdateIn": {
+        "additionalProperties": false,
         "properties": {
           "clear_depends_on": {
             "default": false,
@@ -5589,11 +5655,11 @@
           }
         },
         "required": [
-          "id",
           "author_name",
           "author_role",
           "body",
-          "created_at"
+          "created_at",
+          "id"
         ],
         "title": "TaskCommentOut",
         "type": "object"
@@ -5814,25 +5880,28 @@
           }
         },
         "required": [
+          "category",
+          "created_at",
+          "description",
+          "due_date",
+          "duration_minutes",
           "id",
-          "project_id",
-          "project_name",
-          "organization_name",
+          "internal_notes",
+          "is_client_visible",
           "milestone_id",
+          "organization_name",
           "plan_goal_id",
           "plan_goal_title",
-          "title",
-          "description",
-          "status",
           "priority",
-          "category",
-          "is_client_visible",
-          "internal_notes",
+          "project_id",
+          "project_name",
           "scheduled_date",
           "start_time",
-          "duration_minutes",
-          "due_date",
-          "created_at",
+          "status",
+          "subtasks",
+          "subtasks_done",
+          "subtasks_total",
+          "title",
           "updated_at"
         ],
         "title": "TaskDetailOut",
@@ -6000,14 +6069,16 @@
           }
         },
         "required": [
-          "id",
           "author_name",
           "author_role",
           "company",
-          "quote",
-          "featured_order",
-          "status",
           "created_at",
+          "featured_order",
+          "id",
+          "project_id",
+          "project_name",
+          "quote",
+          "status",
           "updated_at"
         ],
         "title": "TestimonialAdminOut",
@@ -6142,12 +6213,13 @@
           }
         },
         "required": [
-          "id",
           "author_name",
           "author_role",
           "company",
-          "quote",
-          "featured_order"
+          "featured_order",
+          "id",
+          "project_name",
+          "quote"
         ],
         "title": "TestimonialPublicOut",
         "type": "object"
@@ -6238,9 +6310,10 @@
         },
         "required": [
           "access",
-          "refresh",
-          "session_id",
           "expires_at",
+          "refresh",
+          "remember_me",
+          "session_id",
           "user"
         ],
         "title": "TokenPairOut",
@@ -6380,32 +6453,32 @@
           }
         },
         "required": [
-          "id",
-          "full_name",
-          "name",
-          "description",
-          "html_url",
-          "homepage",
-          "default_branch",
-          "primary_language",
-          "is_private",
-          "is_archived",
-          "stargazers_count",
-          "pushed_at",
-          "is_monitored",
+          "alerts",
           "auto_scan_enabled",
-          "last_scanned_at",
-          "last_scan_status",
-          "last_scan_error",
-          "total_dependencies",
-          "outdated_dependencies",
-          "major_upgrades_count",
-          "vulnerable_dependencies",
-          "open_alerts_count",
           "critical_or_high_alerts_count",
-          "linked_project_names",
+          "default_branch",
           "dependencies",
-          "alerts"
+          "description",
+          "full_name",
+          "homepage",
+          "html_url",
+          "id",
+          "is_archived",
+          "is_monitored",
+          "is_private",
+          "last_scan_error",
+          "last_scan_status",
+          "last_scanned_at",
+          "linked_project_names",
+          "major_upgrades_count",
+          "name",
+          "open_alerts_count",
+          "outdated_dependencies",
+          "primary_language",
+          "pushed_at",
+          "stargazers_count",
+          "total_dependencies",
+          "vulnerable_dependencies"
         ],
         "title": "TrackedRepositoryDetailOut",
         "type": "object"
@@ -6530,30 +6603,30 @@
           }
         },
         "required": [
-          "id",
-          "full_name",
-          "name",
-          "description",
-          "html_url",
-          "homepage",
-          "default_branch",
-          "primary_language",
-          "is_private",
-          "is_archived",
-          "stargazers_count",
-          "pushed_at",
-          "is_monitored",
           "auto_scan_enabled",
-          "last_scanned_at",
-          "last_scan_status",
-          "last_scan_error",
-          "total_dependencies",
-          "outdated_dependencies",
-          "major_upgrades_count",
-          "vulnerable_dependencies",
-          "open_alerts_count",
           "critical_or_high_alerts_count",
-          "linked_project_names"
+          "default_branch",
+          "description",
+          "full_name",
+          "homepage",
+          "html_url",
+          "id",
+          "is_archived",
+          "is_monitored",
+          "is_private",
+          "last_scan_error",
+          "last_scan_status",
+          "last_scanned_at",
+          "linked_project_names",
+          "major_upgrades_count",
+          "name",
+          "open_alerts_count",
+          "outdated_dependencies",
+          "primary_language",
+          "pushed_at",
+          "stargazers_count",
+          "total_dependencies",
+          "vulnerable_dependencies"
         ],
         "title": "TrackedRepositorySummaryOut",
         "type": "object"
@@ -6617,18 +6690,18 @@
             "title": "Total Views",
             "type": "integer"
           },
-          "unique_visitors": {
-            "title": "Unique Visitors",
+          "visitor_days": {
+            "title": "Visitor Days",
             "type": "integer"
           }
         },
         "required": [
+          "daily_views",
           "days",
-          "total_views",
-          "unique_visitors",
           "top_pages",
           "top_referrers",
-          "daily_views"
+          "total_views",
+          "visitor_days"
         ],
         "title": "TrafficAnalyticsOut",
         "type": "object"
@@ -6658,11 +6731,11 @@
           }
         },
         "required": [
-          "id",
+          "avatar_url",
           "email",
           "full_name",
-          "role",
-          "avatar_url"
+          "id",
+          "role"
         ],
         "title": "UserOut",
         "type": "object"
@@ -9134,7 +9207,7 @@
         ],
         "summary": "Admin Delete Task",
         "tags": [
-          "Admin Projects"
+          "Admin Tasks & Plans"
         ]
       },
       "get": {
@@ -9216,7 +9289,7 @@
         ],
         "summary": "Admin Update Task",
         "tags": [
-          "Admin Projects"
+          "Admin Tasks & Plans"
         ]
       }
     },

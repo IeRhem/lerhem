@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { headers } from "next/headers";
 import { ApiError, createApiClient } from "@lerhem/api-client";
 import { requireAdminSession } from "@/lib/session";
 
@@ -169,7 +170,17 @@ export async function respondToProposalAction(
     return { ok: false, message: "Missing proposal token." };
   }
   try {
-    await createApiClient().publicRespondProposal(publicToken, {
+    const reqHeaders = await headers();
+    const trustedIp =
+      reqHeaders.get("x-vercel-forwarded-for")?.split(",")[0]?.trim() ||
+      reqHeaders.get("cf-connecting-ip")?.trim() ||
+      reqHeaders.get("x-real-ip")?.trim() ||
+      "";
+    await createApiClient({
+      fetchInit: trustedIp
+        ? { headers: { "X-Forwarded-For": trustedIp } }
+        : undefined,
+    }).publicRespondProposal(publicToken, {
       decision,
       signer_name: signerName,
       feedback,

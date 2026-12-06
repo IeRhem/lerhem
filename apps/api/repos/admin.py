@@ -1,5 +1,6 @@
 from django import forms
 from django.contrib import admin
+from django.core.exceptions import ValidationError
 from .models import (
     EndpointMonitor,
     PackageDependency,
@@ -21,11 +22,16 @@ class SecurityAlertAdminForm(forms.ModelForm):
             or getattr(self.instance, "repository_id", None)
         )
         if repo_id:
-            self.fields["dependency"].queryset = PackageDependency.objects.filter(
-                repository_id=repo_id
-            )
+            try:
+                self.fields["dependency"].queryset = PackageDependency.objects.filter(
+                    repository_id=repo_id
+                )
+            except (ValidationError, ValueError):
+                self.fields["dependency"].queryset = PackageDependency.objects.none()
         else:
-            self.fields["dependency"].queryset = PackageDependency.objects.none()
+            self.fields["dependency"].queryset = (
+                PackageDependency.objects.select_related("repository").all()
+            )
 
     def clean(self):
         cleaned = super().clean()

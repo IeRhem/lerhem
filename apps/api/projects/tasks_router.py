@@ -1,11 +1,14 @@
 from datetime import date, datetime, time
 from uuid import UUID
+from django.db import transaction
 from django.db.models import Q
 from django.shortcuts import get_object_or_404
 from ninja import Field, Router, Schema
 from ninja.errors import HttpError
+from pydantic import ConfigDict
 
 from config.auth import admin_auth
+from .router import AdminTaskOut, TaskUpdateIn, _serialize_admin_task
 from .models import (
     Milestone,
     PlanGoal,
@@ -41,6 +44,8 @@ class SubtaskOut(Schema):
 
 
 class SubtaskCreateIn(Schema):
+    model_config = ConfigDict(extra="forbid")
+
     title: str = Field(..., min_length=1, max_length=220)
     notes: str = ""
     status: str = TaskStatus.BACKLOG
@@ -50,6 +55,8 @@ class SubtaskCreateIn(Schema):
 
 
 class SubtaskUpdateIn(Schema):
+    model_config = ConfigDict(extra="forbid")
+
     title: str | None = None
     notes: str | None = None
     status: str | None = None
@@ -86,6 +93,8 @@ class TaskDetailOut(Schema):
 
 
 class StandaloneTaskCreateIn(Schema):
+    model_config = ConfigDict(extra="forbid")
+
     project_id: UUID | None = None
     milestone_id: UUID | None = None
     plan_goal_id: UUID | None = None
@@ -103,6 +112,8 @@ class StandaloneTaskCreateIn(Schema):
 
 
 class StandaloneTaskUpdateIn(Schema):
+    model_config = ConfigDict(extra="forbid")
+
     project_id: UUID | None = None
     clear_project: bool = False
     milestone_id: UUID | None = None
@@ -121,6 +132,7 @@ class StandaloneTaskUpdateIn(Schema):
     clear_start_time: bool = False
     duration_minutes: int | None = Field(default=None, ge=5, le=1440)
     due_date: date | None = None
+    clear_due_date: bool = False
 
 
 class PlanGoalOut(Schema):
@@ -142,6 +154,8 @@ class PlanGoalOut(Schema):
 
 
 class PlanGoalCreateIn(Schema):
+    model_config = ConfigDict(extra="forbid")
+
     parent_id: UUID | None = None
     title: str = Field(..., min_length=2, max_length=200)
     description: str = ""
@@ -153,6 +167,8 @@ class PlanGoalCreateIn(Schema):
 
 
 class PlanGoalUpdateIn(Schema):
+    model_config = ConfigDict(extra="forbid")
+
     parent_id: UUID | None = None
     clear_parent: bool = False
     title: str | None = None
@@ -393,6 +409,48 @@ def admin_get_task(request, task_id: UUID):
 
 
 @admin_tasks_router.patch(
+    "/tasks/{task_id}",
+    response=AdminTaskOut,
+    operation_id="adminUpdateTask",
+)
+def admin_update_task(request, task_id: UUID, payload: TaskUpdateIn):
+    task = get_object_or_404(Task, id=task_id)
+    updates = payload.dict(exclude_unset=True)
+    if "status" in updates and updates["status"] not in TaskStatus.values:
+        raise HttpError(400, f"Invalid task status '{updates['status']}'.")
+    if "priority" in updates and updates["priority"] not in TaskPriority.values:
+        raise HttpError(400, f"Invalid task priority '{updates['priority']}'.")
+    if "milestone_id" in updates:
+        milestone_id = updates.pop("milestone_id")
+        if milestone_id:
+            if not task.project_id:
+                raise HttpError(400, "Milestone requires a linked project.")
+            task.milestone = get_object_or_404(
+                Milestone, id=milestone_id, project=task.project
+            )
+        else:
+            task.milestone = None
+    for field, value in updates.items():
+        setattr(task, field, value)
+    if not task.project_id:
+        task.is_client_visible = False
+    task.save()
+    task = Task.objects.prefetch_related("comments__author").get(id=task.id)
+    return _serialize_admin_task(task)
+
+
+@admin_tasks_router.delete(
+    "/tasks/{task_id}",
+    response={204: None},
+    operation_id="adminDeleteTask",
+)
+def admin_delete_task(request, task_id: UUID):
+    task = get_object_or_404(Task, id=task_id)
+    task.delete()
+    return 204, None
+
+
+@admin_tasks_router.patch(
     "/tasks/{task_id}/details",
     response=TaskDetailOut,
     operation_id="adminPatchTaskDetails",
@@ -400,7 +458,7 @@ def admin_get_task(request, task_id: UUID):
 def admin_patch_task_details(
     request, task_id: UUID, payload: StandaloneTaskUpdateIn
 ):
-    task = get_object_or_404(Task, id=task_id)
+    task = get_object_or_404(Task.objects.select_related("milestone"), id=task_id)
     data = payload.model_dump(exclude_unset=True)
 
     if "status" in data and data["status"] is not None:
@@ -413,12 +471,40 @@ def admin_patch_task_details(
         _validate_choice(data["category"], TaskCategory, "category")
         task.category = data["category"]
 
+    project_changed = False
     if data.get("clear_project"):
+        if task.project_id is not None:
+            project_changed = True
         task.project = None
         task.milestone = None
         task.is_client_visible = False
-    elif "project_id" in data and data["project_id"] is not None:
-        task.project = get_object_or_404(Project, id=data["project_id"])
+    elif "project_id" in data:
+        if data["project_id"] is None:
+            if task.project_id is not None:
+                project_changed = True
+            task.project = None
+            task.milestone = None
+            task.is_client_visible = False
+        else:
+            new_project = get_object_or_404(Project, id=data["project_id"])
+            if task.project_id != new_project.id:
+                project_changed = True
+            task.project = new_project
+
+    if "milestone_id" in data:
+        if data["milestone_id"] is None:
+            task.milestone = None
+        else:
+            if task.project_id is None:
+                raise HttpError(400, "Milestone requires a linked project.")
+            task.milestone = get_object_or_404(
+                Milestone, id=data["milestone_id"], project_id=task.project_id
+            )
+    elif project_changed and task.milestone_id is not None:
+        if task.project_id is None or (
+            task.milestone is not None and task.milestone.project_id != task.project_id
+        ):
+            task.milestone = None
 
     if data.get("clear_plan_goal"):
         task.plan_goal = None
@@ -435,13 +521,17 @@ def admin_patch_task_details(
     elif "start_time" in data:
         task.start_time = data["start_time"]
 
+    if data.get("clear_due_date"):
+        task.due_date = None
+    elif "due_date" in data:
+        task.due_date = data["due_date"]
+
     for field in (
         "title",
         "description",
         "is_client_visible",
         "internal_notes",
         "duration_minutes",
-        "due_date",
     ):
         if field in data and data[field] is not None:
             val = data[field].strip() if isinstance(data[field], str) else data[field]
@@ -499,29 +589,36 @@ def admin_create_subtask(request, task_id: UUID, payload: SubtaskCreateIn):
     operation_id="adminUpdateSubtask",
 )
 def admin_update_subtask(request, subtask_id: UUID, payload: SubtaskUpdateIn):
-    subtask = get_object_or_404(Subtask.objects.select_related("task"), id=subtask_id)
     data = payload.model_dump(exclude_unset=True)
 
     if "status" in data and data["status"] is not None:
         _validate_choice(data["status"], TaskStatus, "status")
-        subtask.status = data["status"]
 
-    if data.get("clear_depends_on"):
-        subtask.depends_on = None
-    elif "depends_on_id" in data and data["depends_on_id"] is not None:
-        candidate = get_object_or_404(
-            Subtask, id=data["depends_on_id"], task_id=subtask.task_id
-        )
-        if _creates_subtask_cycle(subtask, candidate):
-            raise HttpError(400, "Circular subtask dependency is not allowed.")
-        subtask.depends_on = candidate
+    with transaction.atomic():
+        subtask_ref = get_object_or_404(Subtask.objects.only("id", "task_id"), id=subtask_id)
+        # Lock owning task row to serialize concurrent subtask DAG edits
+        get_object_or_404(Task.objects.select_for_update(), id=subtask_ref.task_id)
+        subtask = get_object_or_404(Subtask, id=subtask_id)
 
-    for field in ("title", "notes", "duration_minutes", "order"):
-        if field in data and data[field] is not None:
-            val = data[field].strip() if isinstance(data[field], str) else data[field]
-            setattr(subtask, field, val)
+        if "status" in data and data["status"] is not None:
+            subtask.status = data["status"]
 
-    subtask.save()
+        if data.get("clear_depends_on"):
+            subtask.depends_on = None
+        elif "depends_on_id" in data and data["depends_on_id"] is not None:
+            candidate = get_object_or_404(
+                Subtask, id=data["depends_on_id"], task_id=subtask.task_id
+            )
+            if _creates_subtask_cycle(subtask, candidate):
+                raise HttpError(400, "Circular subtask dependency is not allowed.")
+            subtask.depends_on = candidate
+
+        for field in ("title", "notes", "duration_minutes", "order"):
+            if field in data and data[field] is not None:
+                val = data[field].strip() if isinstance(data[field], str) else data[field]
+                setattr(subtask, field, val)
+
+        subtask.save()
     return _serialize_subtask(subtask)
 
 
@@ -611,7 +708,15 @@ def admin_update_plan(request, plan_id: UUID, payload: PlanGoalUpdateIn):
     elif "parent_id" in data and data["parent_id"] is not None:
         if data["parent_id"] == plan.id:
             raise HttpError(400, "A plan cannot be its own parent.")
-        plan.parent = get_object_or_404(PlanGoal, id=data["parent_id"])
+        candidate_parent = get_object_or_404(PlanGoal, id=data["parent_id"])
+        seen: set[UUID] = {plan.id}
+        curr: PlanGoal | None = candidate_parent
+        while curr is not None:
+            if curr.id in seen:
+                raise HttpError(400, "Circular plan hierarchy is not allowed.")
+            seen.add(curr.id)
+            curr = curr.parent
+        plan.parent = candidate_parent
 
     for field in ("title", "description", "period_start", "period_end"):
         if field in data and data[field] is not None:

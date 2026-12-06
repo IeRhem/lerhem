@@ -1,4 +1,5 @@
 from datetime import timedelta
+import logging
 from urllib.parse import urlparse
 from uuid import UUID
 from django.conf import settings
@@ -40,6 +41,7 @@ from .schemas import (
 )
 
 admin_repos_router = Router(tags=["Admin Repos & Watchdog"], auth=admin_auth)
+logger = logging.getLogger(__name__)
 
 
 def _linked_projects_map() -> dict[str, list[str]]:
@@ -211,9 +213,10 @@ def scan_all_repos_endpoint(request):
         try:
             from django_q.tasks import async_task
 
-            async_task("repos.tasks.scan_all_monitored_repositories")
+            async_task("repos.tasks.scan_all_manual_monitored_repositories")
             return ScanAllReposOut(
                 scanned_count=0,
+                incomplete_count=0,
                 failed_count=0,
                 total_new_alerts=0,
                 queued=True,
@@ -223,17 +226,22 @@ def scan_all_repos_endpoint(request):
 
     monitored = TrackedRepository.objects.filter(is_monitored=True, is_archived=False)
     scanned = 0
+    incomplete = 0
     failed = 0
     total_new_alerts = 0
     for repo in monitored:
         try:
             res = scan_repository(repo)
-            scanned += 1
+            if res.get("incomplete"):
+                incomplete += 1
+            else:
+                scanned += 1
             total_new_alerts += res["new_alerts"]
         except Exception:
             failed += 1
     return ScanAllReposOut(
         scanned_count=scanned,
+        incomplete_count=incomplete,
         failed_count=failed,
         total_new_alerts=total_new_alerts,
         queued=False,
@@ -333,6 +341,7 @@ def scan_single_repo_endpoint(request, repo_id: UUID):
         dependencies_found=res["dependencies_found"],
         new_alerts=res["new_alerts"],
         major_upgrades=res["major_upgrades"],
+        incomplete=bool(res.get("incomplete", False)),
     )
 
 
@@ -361,6 +370,22 @@ def create_uptime_monitor(request, payload: EndpointMonitorCreateIn):
     project = None
     if payload.project_id:
         project = get_object_or_404(Project, id=payload.project_id)
+        if env in {EndpointEnvironment.PRODUCTION, EndpointEnvironment.STAGING}:
+            project_url = (
+                project.production_url
+                if env == EndpointEnvironment.PRODUCTION
+                else project.staging_url
+            ).strip()
+            if not project_url:
+                raise HttpError(
+                    400,
+                    f"Project '{project.name}' has no {env.lower()} URL configured. Set it in Project Settings first.",
+                )
+            if url.rstrip("/") != project_url.rstrip("/"):
+                raise HttpError(
+                    400,
+                    f"Managed {env.lower()} monitor URL must match the project's configured URL ({project_url}). Update Project Settings instead.",
+                )
         if EndpointMonitor.objects.filter(project=project, environment=env).exists():
             raise HttpError(
                 400,
@@ -389,7 +414,10 @@ def sync_and_check_uptime_monitors(request):
         EndpointMonitor.objects.select_related("project").filter(is_active=True)
     )
     for monitor in monitors:
-        check_endpoint_monitor(monitor)
+        try:
+            check_endpoint_monitor(monitor)
+        except Exception as exc:
+            logger.warning("Bulk uptime check failed for %s: %s", monitor.url, exc)
     all_monitors = EndpointMonitor.objects.select_related("project").all()
     return [_serialize_monitor(m) for m in all_monitors]
 
@@ -413,6 +441,24 @@ def check_single_uptime_monitor(request, monitor_id: UUID):
     operation_id="adminDeleteUptimeMonitor",
 )
 def delete_uptime_monitor(request, monitor_id: UUID):
-    monitor = get_object_or_404(EndpointMonitor, id=monitor_id)
+    monitor = get_object_or_404(
+        EndpointMonitor.objects.select_related("project"), id=monitor_id
+    )
+    if (
+        monitor.project_id is not None
+        and monitor.project is not None
+        and monitor.environment
+        in {EndpointEnvironment.PRODUCTION, EndpointEnvironment.STAGING}
+    ):
+        managed_url = (
+            monitor.project.production_url
+            if monitor.environment == EndpointEnvironment.PRODUCTION
+            else monitor.project.staging_url
+        ).strip()
+        if managed_url:
+            raise HttpError(
+                400,
+                "Project-managed monitors are synced from Project Settings. Clear the project's URL there to retire this monitor.",
+            )
     monitor.delete()
     return 204, None

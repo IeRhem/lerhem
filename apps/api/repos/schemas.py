@@ -91,10 +91,12 @@ class RepoScanResultOut(Schema):
     dependencies_found: int
     new_alerts: int
     major_upgrades: int
+    incomplete: bool = False
 
 
 class ScanAllReposOut(Schema):
     scanned_count: int
+    incomplete_count: int = 0
     failed_count: int
     total_new_alerts: int
     queued: bool = False

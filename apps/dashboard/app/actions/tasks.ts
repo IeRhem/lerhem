@@ -28,8 +28,8 @@ function getErrorMessage(error: unknown, fallback: string): string {
 export async function createTaskFullAction(
   payload: StandaloneTaskCreateIn,
 ): Promise<TaskActionResult> {
+  const { accessToken } = await requireAdminSession();
   try {
-    const { accessToken } = await requireAdminSession();
     await createApiClient({ accessToken }).adminCreateTaskStandalone(payload);
     revalidatePath("/tasks");
     revalidatePath("/projects");
@@ -48,8 +48,8 @@ export async function updateTaskFullAction(
   taskId: string,
   payload: Partial<StandaloneTaskUpdateIn>,
 ): Promise<TaskActionResult> {
+  const { accessToken } = await requireAdminSession();
   try {
-    const { accessToken } = await requireAdminSession();
     await createApiClient({ accessToken }).adminPatchTaskDetails(
       taskId,
       payload,
@@ -70,8 +70,8 @@ export async function updateTaskFullAction(
 export async function deleteBoardTaskAction(
   taskId: string,
 ): Promise<TaskActionResult> {
+  const { accessToken } = await requireAdminSession();
   try {
-    const { accessToken } = await requireAdminSession();
     await createApiClient({ accessToken }).adminDeleteTask(taskId);
     revalidatePath("/tasks");
     revalidatePath("/projects");
@@ -90,8 +90,8 @@ export async function createSubtaskAction(
   taskId: string,
   payload: SubtaskCreateIn,
 ): Promise<TaskActionResult> {
+  const { accessToken } = await requireAdminSession();
   try {
-    const { accessToken } = await requireAdminSession();
     await createApiClient({ accessToken }).adminCreateSubtask(taskId, payload);
     revalidatePath("/tasks");
     return { ok: true, message: "Subtask added." };
@@ -107,8 +107,8 @@ export async function updateSubtaskAction(
   subtaskId: string,
   payload: Partial<SubtaskUpdateIn>,
 ): Promise<TaskActionResult> {
+  const { accessToken } = await requireAdminSession();
   try {
-    const { accessToken } = await requireAdminSession();
     await createApiClient({ accessToken }).adminUpdateSubtask(
       subtaskId,
       payload,
@@ -126,8 +126,8 @@ export async function updateSubtaskAction(
 export async function deleteSubtaskAction(
   subtaskId: string,
 ): Promise<TaskActionResult> {
+  const { accessToken } = await requireAdminSession();
   try {
-    const { accessToken } = await requireAdminSession();
     await createApiClient({ accessToken }).adminDeleteSubtask(subtaskId);
     revalidatePath("/tasks");
     return { ok: true, message: "Subtask removed." };
@@ -142,8 +142,8 @@ export async function deleteSubtaskAction(
 export async function createPlanAction(
   payload: PlanGoalCreateIn,
 ): Promise<TaskActionResult> {
+  const { accessToken } = await requireAdminSession();
   try {
-    const { accessToken } = await requireAdminSession();
     await createApiClient({ accessToken }).adminCreatePlan(payload);
     revalidatePath("/tasks");
     return { ok: true, message: "Plan created." };
@@ -159,8 +159,8 @@ export async function updatePlanAction(
   planId: string,
   payload: Partial<PlanGoalUpdateIn>,
 ): Promise<TaskActionResult> {
+  const { accessToken } = await requireAdminSession();
   try {
-    const { accessToken } = await requireAdminSession();
     await createApiClient({ accessToken }).adminUpdatePlan(planId, payload);
     revalidatePath("/tasks");
     return { ok: true, message: "Plan updated." };
@@ -175,8 +175,8 @@ export async function updatePlanAction(
 export async function deletePlanAction(
   planId: string,
 ): Promise<TaskActionResult> {
+  const { accessToken } = await requireAdminSession();
   try {
-    const { accessToken } = await requireAdminSession();
     await createApiClient({ accessToken }).adminDeletePlan(planId);
     revalidatePath("/tasks");
     return { ok: true, message: "Plan deleted." };

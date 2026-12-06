@@ -67,9 +67,18 @@ export default function DashboardSidebar({
   const searchId = useId();
   const searchInputRef = useRef<HTMLInputElement>(null);
   const mobileToggleRef = useRef<HTMLButtonElement>(null);
+  const mobileDrawerRef = useRef<HTMLElement>(null);
+  const focusSearchOnOpenRef = useRef(false);
 
   const [mobileOpen, setMobileOpen] = useState(false);
   const [desktopCollapsed, setDesktopCollapsed] = useState(false);
+
+  const closeMobileDrawer = (restoreFocus = false) => {
+    setMobileOpen(false);
+    if (restoreFocus) {
+      requestAnimationFrame(() => mobileToggleRef.current?.focus());
+    }
+  };
 
   const activeItem =
     allNavItems.find(
@@ -81,28 +90,88 @@ export default function DashboardSidebar({
     const onKeyDown = (event: KeyboardEvent) => {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
         event.preventDefault();
-        setDesktopCollapsed(false);
-        requestAnimationFrame(() => searchInputRef.current?.focus());
+        const isDesktop = window.matchMedia("(min-width: 1024px)").matches;
+        if (isDesktop) {
+          setDesktopCollapsed(false);
+          requestAnimationFrame(() => searchInputRef.current?.focus());
+        } else {
+          focusSearchOnOpenRef.current = true;
+          setMobileOpen(true);
+          requestAnimationFrame(() => searchInputRef.current?.focus());
+        }
       }
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "b") {
         event.preventDefault();
         setDesktopCollapsed((prev) => !prev);
       }
       if (event.key === "Escape" && mobileOpen) {
-        setMobileOpen(false);
-        mobileToggleRef.current?.focus();
+        closeMobileDrawer(true);
       }
     };
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
   }, [mobileOpen]);
 
-  // Lock body scroll while mobile drawer is open
+  // Close mobile drawer when viewport enters desktop lg layout
+  useEffect(() => {
+    const mq = window.matchMedia("(min-width: 1024px)");
+    const onChange = (e: MediaQueryListEvent) => {
+      if (e.matches) {
+        setMobileOpen(false);
+      }
+    };
+    mq.addEventListener("change", onChange);
+    return () => mq.removeEventListener("change", onChange);
+  }, []);
+
+  // Lock body scroll and contain keyboard focus inside mobile drawer while open
   useEffect(() => {
     if (!mobileOpen) return;
     const prev = document.body.style.overflow;
     document.body.style.overflow = "hidden";
+
+    const drawer = mobileDrawerRef.current;
+    const getFocusable = () => {
+      if (!drawer) return [] as HTMLElement[];
+      return Array.from(
+        drawer.querySelectorAll<HTMLElement>(
+          'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+        ),
+      );
+    };
+
+    const rafId = requestAnimationFrame(() => {
+      if (focusSearchOnOpenRef.current && searchInputRef.current) {
+        focusSearchOnOpenRef.current = false;
+        searchInputRef.current.focus();
+      } else {
+        const focusables = getFocusable();
+        focusables[0]?.focus();
+      }
+    });
+
+    const onTabKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Tab") return;
+      const focusables = getFocusable();
+      if (focusables.length === 0) return;
+      const first = focusables[0]!;
+      const last = focusables[focusables.length - 1]!;
+      const active = document.activeElement as HTMLElement | null;
+      if (event.shiftKey) {
+        if (!active || active === first || !drawer?.contains(active)) {
+          event.preventDefault();
+          last.focus();
+        }
+      } else if (!active || active === last || !drawer?.contains(active)) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+
+    document.addEventListener("keydown", onTabKeyDown);
     return () => {
+      cancelAnimationFrame(rafId);
+      document.removeEventListener("keydown", onTabKeyDown);
       document.body.style.overflow = prev;
     };
   }, [mobileOpen]);
@@ -123,7 +192,7 @@ export default function DashboardSidebar({
 
           <button
             type="button"
-            onClick={() => setMobileOpen(false)}
+            onClick={() => closeMobileDrawer(true)}
             aria-label="Close navigation menu"
             className="flex size-8 items-center justify-center rounded-lg border border-border/70 bg-card text-foreground transition-colors hover:bg-background focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring lg:hidden"
           >
@@ -246,12 +315,16 @@ export default function DashboardSidebar({
         <div className="print-hidden fixed inset-0 z-50 flex lg:hidden">
           <button
             type="button"
+            tabIndex={-1}
             aria-label="Close navigation backdrop"
-            onClick={() => setMobileOpen(false)}
+            onClick={() => closeMobileDrawer(true)}
             className="fixed inset-0 bg-foreground/30 backdrop-blur-xs"
           />
           <aside
+            ref={mobileDrawerRef}
             id={drawerId}
+            role="dialog"
+            aria-modal="true"
             aria-label="Dashboard navigation"
             className="relative z-10 flex h-dvh w-72 max-w-[85vw] flex-col border-e border-border bg-muted shadow-xl"
           >
@@ -266,6 +339,7 @@ export default function DashboardSidebar({
           id={sidebarId}
           aria-label="Dashboard navigation"
           aria-hidden={desktopCollapsed || undefined}
+          inert={desktopCollapsed || undefined}
           className={`print-hidden sticky top-0 hidden h-dvh shrink-0 overflow-hidden transition-[width,opacity] duration-200 ease-out motion-reduce:transition-none lg:block ${
             desktopCollapsed ? "w-0 opacity-0 pointer-events-none" : "w-64 opacity-100"
           }`}

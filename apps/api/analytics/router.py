@@ -95,7 +95,7 @@ class DailyViewsOut(Schema):
 class TrafficAnalyticsOut(Schema):
     days: int
     total_views: int
-    unique_visitors: int
+    visitor_days: int
     top_pages: list[PathCountOut]
     top_referrers: list[PathCountOut]
     daily_views: list[DailyViewsOut]
@@ -107,6 +107,29 @@ class AnalyticsSummaryOut(Schema):
     delivery: DeliveryAnalyticsOut
     ops_health: OpsHealthAnalyticsOut
     traffic: TrafficAnalyticsOut
+
+
+def _first_party_referrer_hosts() -> set[str]:
+    hosts: set[str] = {
+        "lerhem.space",
+        "www.lerhem.space",
+        "dash.lerhem.space",
+        "lerhem.dev",
+        "www.lerhem.dev",
+        "localhost",
+        "127.0.0.1",
+    }
+    for attr in ("FRONTEND_URL", "DASHBOARD_PUBLIC_URL"):
+        raw = getattr(settings, attr, "") or ""
+        try:
+            parsed = (urlparse(raw).hostname or "").lower()
+        except ValueError:
+            parsed = ""
+        if parsed:
+            hosts.add(parsed)
+            if not parsed.startswith("www.") and "." in parsed:
+                hosts.add(f"www.{parsed}")
+    return hosts
 
 
 @public_analytics_router.post(
@@ -128,7 +151,7 @@ def track_pageview(request, payload: PageViewIn):
             host = (urlparse(raw_ref).hostname or "").lower()
         except ValueError:
             host = ""
-        if host and host not in {"lerhem.dev", "www.lerhem.dev", "localhost", "127.0.0.1"}:
+        if host and host not in _first_party_referrer_hosts():
             referrer_host = host[:160]
 
     xff = request.META.get("HTTP_X_FORWARDED_FOR", "")
@@ -248,7 +271,7 @@ def get_analytics_summary(request, days: int = 30):
     # 5. Portfolio Traffic
     views_qs = PageViewEvent.objects.filter(created_at__gte=since)
     total_views = views_qs.count()
-    unique_visitors = views_qs.values("visitor_hash").distinct().count()
+    visitor_days = views_qs.values("visitor_hash").distinct().count()
 
     top_pages = [
         PathCountOut(label=row["path"], views=row["count"])
@@ -301,7 +324,7 @@ def get_analytics_summary(request, days: int = 30):
         traffic=TrafficAnalyticsOut(
             days=window_days,
             total_views=total_views,
-            unique_visitors=unique_visitors,
+            visitor_days=visitor_days,
             top_pages=top_pages,
             top_referrers=top_referrers,
             daily_views=daily_views,

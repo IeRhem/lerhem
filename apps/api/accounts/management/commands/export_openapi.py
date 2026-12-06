@@ -17,6 +17,16 @@ class Command(BaseCommand):
 
     def handle(self, *args, **options) -> None:
         schema = api.get_openapi_schema()
+        # Response schemas (*Out) always serialize every declared property even when a default exists.
+        # Request schemas (*In) preserve Pydantic's required list so server-defaulted inputs stay optional.
+        components_schemas = schema.get("components", {}).get("schemas", {})
+        for name, defn in components_schemas.items():
+            if (
+                isinstance(defn, dict)
+                and name.endswith("Out")
+                and isinstance(defn.get("properties"), dict)
+            ):
+                defn["required"] = sorted(defn["properties"].keys())
         output_path = Path(options["output"]).resolve()
         output_path.parent.mkdir(parents=True, exist_ok=True)
         output_path.write_text(
