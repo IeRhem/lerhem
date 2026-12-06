@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import {
   IconArrowRight,
@@ -85,7 +85,8 @@ export default function PlansWorkspace({
   const [zoom, setZoom] = useState(1);
   const [feedback, setFeedback] = useState<string | null>(null);
 
-  // Composer dock state
+  // Single unified Add Goal / Plan native <dialog>
+  const dialogRef = useRef<HTMLDialogElement>(null);
   const [composerOpen, setComposerOpen] = useState(false);
   const [period, setPeriod] = useState<Horizon>("YEARLY");
   const [parentId, setParentId] = useState<string>("");
@@ -96,7 +97,25 @@ export default function PlansWorkspace({
   const [periodStart, setPeriodStart] = useState(initialDates.start);
   const [periodEnd, setPeriodEnd] = useState(initialDates.end);
 
-  function openComposer(nextPeriod: Horizon, presetParentId = "") {
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    if (composerOpen && !dialog.open) {
+      dialog.showModal();
+    } else if (!composerOpen && dialog.open) {
+      dialog.close();
+    }
+  }, [composerOpen]);
+
+  function handlePeriodSwitch(nextPeriod: Horizon) {
+    setPeriod(nextPeriod);
+    const dates = defaultPeriodDates(nextPeriod);
+    setPeriodStart(dates.start);
+    setPeriodEnd(dates.end);
+    setParentId("");
+  }
+
+  function openComposer(nextPeriod: Horizon = "YEARLY", presetParentId = "") {
     setPeriod(nextPeriod);
     setParentId(presetParentId);
     const dates = defaultPeriodDates(nextPeriod);
@@ -259,26 +278,10 @@ export default function PlansWorkspace({
           <button
             type="button"
             onClick={() => openComposer("YEARLY")}
-            className="inline-flex cursor-pointer items-center gap-1 rounded-xl bg-white/10 px-3 py-1.5 text-xs font-semibold text-task-surface-fg hover:bg-white/20"
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-primary px-3.5 py-1.5 text-xs font-semibold text-primary-foreground hover:opacity-90"
           >
-            <IconPlus size={13} stroke={2} aria-hidden="true" />
-            <span>Yearly Goal</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => openComposer("MONTHLY")}
-            className="inline-flex cursor-pointer items-center gap-1 rounded-xl bg-white/10 px-3 py-1.5 text-xs font-semibold text-task-surface-fg hover:bg-white/20"
-          >
-            <IconPlus size={13} stroke={2} aria-hidden="true" />
-            <span>Monthly Plan</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => openComposer("WEEKLY")}
-            className="inline-flex cursor-pointer items-center gap-1 rounded-xl bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground hover:opacity-90"
-          >
-            <IconPlus size={13} stroke={2} aria-hidden="true" />
-            <span>Weekly Plan</span>
+            <IconPlus size={14} stroke={2} aria-hidden="true" />
+            <span>Add Goal</span>
           </button>
         </div>
       </div>
@@ -531,105 +534,181 @@ export default function PlansWorkspace({
         )}
       </div>
 
-      {/* Floating Bottom Composer Dock */}
-      {composerOpen && (
-        <form
-          onSubmit={handleCreate}
-          className="border-t border-white/15 bg-black/45 px-5 py-4 backdrop-blur-md"
-        >
-          <div className="mb-3 flex items-center justify-between gap-2">
-            <p className="text-xs font-semibold text-task-surface-fg">
-              New {horizonLabel(period)}
-            </p>
-            <button
-              type="button"
-              onClick={() => setComposerOpen(false)}
-              aria-label="Close composer"
-              className="cursor-pointer rounded-md p-1 text-task-surface-fg/65 hover:bg-white/10 hover:text-task-surface-fg"
-            >
-              <IconX size={14} stroke={2} aria-hidden="true" />
-            </button>
+      {/* Unified Add Goal / Plan Modal Dialog */}
+      <dialog
+        ref={dialogRef}
+        onClose={() => setComposerOpen(false)}
+        aria-label="Add goal or plan"
+        className="m-auto w-[min(94vw,32rem)] rounded-2xl border border-border bg-card p-6 text-foreground shadow-2xl"
+      >
+        <div className="flex items-center justify-between gap-2 pb-4">
+          <h2 className="font-heading text-lg font-bold">
+            Add Goal / Plan
+          </h2>
+          <button
+            type="button"
+            onClick={() => setComposerOpen(false)}
+            aria-label="Close dialog"
+            className="cursor-pointer rounded-lg p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
+          >
+            <IconX size={18} stroke={1.75} aria-hidden="true" />
+          </button>
+        </div>
+
+        {feedback && (
+          <p className="mb-3 rounded-xl border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive">
+            {feedback}
+          </p>
+        )}
+
+        <form onSubmit={handleCreate} className="space-y-4 text-sm">
+          {/* Horizon Selector inside Dialog */}
+          <div>
+            <label className="mb-1.5 block text-xs font-medium">
+              Goal Horizon
+            </label>
+            <div className="grid grid-cols-3 gap-1.5 rounded-xl bg-muted/60 p-1">
+              {(
+                [
+                  { id: "YEARLY", label: "Yearly Goal" },
+                  { id: "MONTHLY", label: "Monthly Plan" },
+                  { id: "WEEKLY", label: "Weekly Plan" },
+                ] as const
+              ).map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => handlePeriodSwitch(item.id)}
+                  className={`cursor-pointer rounded-lg py-1.5 text-xs font-semibold transition-colors ${
+                    period === item.id
+                      ? "bg-foreground text-background shadow-xs"
+                      : "text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  {item.label}
+                </button>
+              ))}
+            </div>
           </div>
 
-          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-6">
+          <div>
+            <label className="mb-1 block text-xs font-medium">Title</label>
             <input
               type="text"
               required
-              placeholder={`Enter ${horizonLabel(period).toLowerCase()} title…`}
+              placeholder={
+                period === "YEARLY"
+                  ? "e.g. Launch mobile app & scale retainers"
+                  : period === "MONTHLY"
+                    ? "e.g. Ship v1 mobile sync endpoints"
+                    : "e.g. Build tasks & goals API endpoints"
+              }
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              className="rounded-xl border border-white/15 bg-white/5 px-3 py-2 text-xs text-task-surface-fg placeholder:text-task-surface-fg/45 sm:col-span-2"
+              className="w-full rounded-xl border border-input bg-background px-3.5 py-2 text-sm text-foreground"
             />
+          </div>
 
-            <select
-              aria-label="Category color"
-              value={category}
-              onChange={(e) => setCategory(e.target.value)}
-              className="rounded-xl border border-white/15 bg-white/5 px-2.5 py-2 text-xs text-task-surface-fg"
-            >
-              {CATEGORY_LIST.map((c) => (
-                <option key={c.key} value={c.key} className="bg-card text-foreground">
-                  {c.label}
-                </option>
-              ))}
-            </select>
-
-            {parentCandidates.length > 0 ? (
+          {parentCandidates.length > 0 && (
+            <div>
+              <label className="mb-1 block text-xs font-medium">
+                Connect Under Parent{" "}
+                {period === "MONTHLY" ? "Yearly Goal" : "Goal / Monthly Plan"}
+              </label>
               <select
-                aria-label="Parent goal"
                 value={parentId}
                 onChange={(e) => setParentId(e.target.value)}
-                className="rounded-xl border border-white/15 bg-white/5 px-2.5 py-2 text-xs text-task-surface-fg"
+                className="w-full rounded-xl border border-input bg-background px-3 py-2 text-xs text-foreground"
               >
-                <option value="" className="bg-card text-foreground">
-                  No parent link
-                </option>
+                <option value="">Standalone (no parent connection)</option>
                 {parentCandidates.map((p) => (
-                  <option key={p.id} value={p.id} className="bg-card text-foreground">
+                  <option key={p.id} value={p.id}>
                     [{p.period_type}] {p.title}
                   </option>
                 ))}
               </select>
-            ) : (
-              <input
-                type="text"
-                placeholder="Notes (optional)"
-                value={description}
-                onChange={(e) => setDescription(e.target.value)}
-                className="rounded-xl border border-white/15 bg-white/5 px-3 py-2 text-xs text-task-surface-fg placeholder:text-task-surface-fg/45"
-              />
-            )}
+            </div>
+          )}
 
-            <div className="flex items-center gap-1.5">
+          <div>
+            <label className="mb-1.5 block text-xs font-medium">
+              Color / Category Meaning
+            </label>
+            <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">
+              {CATEGORY_LIST.map((cat) => (
+                <button
+                  key={cat.key}
+                  type="button"
+                  onClick={() => setCategory(cat.key)}
+                  className={`flex cursor-pointer items-center gap-1.5 rounded-xl border px-2.5 py-2 text-xs font-semibold transition-all ${
+                    category === cat.key
+                      ? `${cat.cardClass} border-transparent ring-2 ring-ring`
+                      : "border-border bg-background text-foreground hover:bg-muted"
+                  }`}
+                >
+                  <span className={`size-2.5 rounded-full ${cat.dotClass}`} />
+                  <span className="truncate">{cat.label}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-2.5">
+            <div>
+              <label className="mb-1 block text-xs font-medium">
+                Start Date
+              </label>
               <input
                 type="date"
                 required
-                aria-label="Start date"
                 value={periodStart}
                 onChange={(e) => setPeriodStart(e.target.value)}
-                className="w-full rounded-xl border border-white/15 bg-white/5 px-2 py-2 text-[11px] text-task-surface-fg tabular-nums"
+                className="w-full rounded-xl border border-input bg-background px-3 py-2 text-xs tabular-nums"
               />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-medium">End Date</label>
               <input
                 type="date"
                 required
-                aria-label="End date"
                 value={periodEnd}
                 onChange={(e) => setPeriodEnd(e.target.value)}
-                className="w-full rounded-xl border border-white/15 bg-white/5 px-2 py-2 text-[11px] text-task-surface-fg tabular-nums"
+                className="w-full rounded-xl border border-input bg-background px-3 py-2 text-xs tabular-nums"
               />
             </div>
+          </div>
 
+          <div>
+            <label className="mb-1 block text-xs font-medium">
+              Notes / Outcomes (optional)
+            </label>
+            <textarea
+              rows={2}
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              placeholder="Key deliverables or definition of done…"
+              className="w-full rounded-xl border border-input bg-background px-3.5 py-2 text-xs"
+            />
+          </div>
+
+          <div className="flex items-center justify-end gap-2 pt-2">
+            <button
+              type="button"
+              onClick={() => setComposerOpen(false)}
+              className="cursor-pointer rounded-xl border border-border px-4 py-2 text-xs font-medium text-muted-foreground hover:bg-muted"
+            >
+              Cancel
+            </button>
             <button
               type="submit"
               disabled={isPending || !title.trim()}
-              className="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground hover:opacity-90 disabled:opacity-50"
+              className="cursor-pointer rounded-xl bg-foreground px-4 py-2 text-xs font-semibold text-background hover:bg-foreground/90 disabled:opacity-50"
             >
-              <IconPlus size={14} stroke={2} aria-hidden="true" />
-              <span>Save Node</span>
+              {isPending ? "Saving…" : `Create ${horizonLabel(period)}`}
             </button>
           </div>
         </form>
-      )}
+      </dialog>
     </div>
   );
 }
