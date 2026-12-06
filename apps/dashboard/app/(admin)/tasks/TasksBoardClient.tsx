@@ -8,14 +8,13 @@ import {
   IconCheck,
   IconChevronLeft,
   IconChevronRight,
-  IconClock,
-  IconFlame,
   IconGitBranch,
   IconMinus,
   IconPin,
   IconPinnedFilled,
   IconPlus,
   IconSearch,
+  IconTargetArrow,
   IconX,
 } from "@tabler/icons-react";
 import type {
@@ -76,9 +75,9 @@ export default function TasksBoardClient({
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
 
-  // Floating Urgent Tasks overlay dialog (pinnable so it does not minimize)
-  const [urgentOpen, setUrgentOpen] = useState(true);
-  const [urgentPinned, setUrgentPinned] = useState(false);
+  // Floating Year Goals overlay dialog (pinnable so it does not minimize)
+  const [goalsDialogOpen, setGoalsDialogOpen] = useState(true);
+  const [goalsDialogPinned, setGoalsDialogPinned] = useState(false);
 
   // Create task modal
   const createDialogRef = useRef<HTMLDialogElement>(null);
@@ -107,22 +106,22 @@ export default function TasksBoardClient({
     }
   }, [createOpen]);
 
-  // Escape minimizes urgent overlay only when NOT pinned
+  // Escape minimizes Year Goals overlay only when NOT pinned
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (
         event.key === "Escape" &&
-        urgentOpen &&
-        !urgentPinned &&
+        goalsDialogOpen &&
+        !goalsDialogPinned &&
         !selectedTaskId &&
         !createOpen
       ) {
-        setUrgentOpen(false);
+        setGoalsDialogOpen(false);
       }
     };
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
-  }, [urgentOpen, urgentPinned, selectedTaskId, createOpen]);
+  }, [goalsDialogOpen, goalsDialogPinned, selectedTaskId, createOpen]);
 
   const anchorDate = useMemo(() => parseDateKey(anchorDateKey), [anchorDateKey]);
   const weekDays = useMemo(() => getWeekDays(anchorDate), [anchorDate]);
@@ -153,28 +152,19 @@ export default function TasksBoardClient({
     });
   }, [tasks, categoryFilter, planFilter, searchQuery]);
 
-  // Floating Urgent Tasks stack
-  const urgentTasks = useMemo(() => {
-    const rank: Record<string, number> = {
-      URGENT: 0,
-      HIGH: 1,
-      MEDIUM: 2,
-      LOW: 3,
-    };
-    return filteredTasks
-      .filter((t) => t.status !== "DONE")
-      .sort((a, b) => {
-        const catUrgA = a.category === "URGENT" ? -1 : 0;
-        const catUrgB = b.category === "URGENT" ? -1 : 0;
-        if (catUrgA !== catUrgB) return catUrgA - catUrgB;
-        const pr = (rank[a.priority] ?? 2) - (rank[b.priority] ?? 2);
-        if (pr !== 0) return pr;
-        const dateA = a.scheduled_date || a.due_date || "9999-12-31";
-        const dateB = b.scheduled_date || b.due_date || "9999-12-31";
-        return dateA.localeCompare(dateB);
-      })
-      .slice(0, 6);
-  }, [filteredTasks]);
+  // Floating Year Goals list
+  const yearGoals = useMemo(() => {
+    return plans.filter((p) => {
+      if (p.period_type !== "YEARLY") return false;
+      if (
+        categoryFilter !== "ALL" &&
+        (p.category || "BUILD") !== categoryFilter
+      ) {
+        return false;
+      }
+      return true;
+    });
+  }, [plans, categoryFilter]);
 
   function openCreateModal(presetDate?: string, presetTime?: string) {
     setCreateError(null);
@@ -197,8 +187,8 @@ export default function TasksBoardClient({
 
   function handleSelectTask(taskId: string) {
     setSelectedTaskId(taskId);
-    if (!urgentPinned) {
-      setUrgentOpen(false);
+    if (!goalsDialogPinned) {
+      setGoalsDialogOpen(false);
     }
   }
 
@@ -358,17 +348,17 @@ export default function TasksBoardClient({
 
             <button
               type="button"
-              onClick={() => setUrgentOpen((prev) => !prev)}
-              aria-expanded={urgentOpen}
+              onClick={() => setGoalsDialogOpen((prev) => !prev)}
+              aria-expanded={goalsDialogOpen}
               className={`inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full border px-3.5 text-xs font-semibold transition-colors ${
-                urgentOpen
+                goalsDialogOpen
                   ? "border-task-surface bg-task-surface text-task-surface-fg"
                   : "border-border bg-background text-foreground hover:bg-muted"
               }`}
             >
-              <IconFlame size={14} stroke={2} aria-hidden="true" />
-              <span>Urgent ({urgentTasks.length})</span>
-              {urgentPinned && (
+              <IconTargetArrow size={14} stroke={2} aria-hidden="true" />
+              <span>Year Goals ({yearGoals.length})</span>
+              {goalsDialogPinned && (
                 <IconPinnedFilled
                   size={12}
                   className="text-primary"
@@ -782,47 +772,43 @@ export default function TasksBoardClient({
       {/* Bottom 3 Analytics Cards */}
       <TaskStatsRow tasks={filteredTasks} anchorDate={anchorDate} />
 
-      {/* FLOATING PINNABLE URGENT TASKS OVERLAY DIALOG (Sits ON TOP of the Calendar) */}
-      {urgentOpen ? (
+      {/* FLOATING PINNABLE YEAR GOALS OVERLAY DIALOG (Sits ON TOP of the Calendar) */}
+      {goalsDialogOpen ? (
         <aside
           role="dialog"
           aria-modal="false"
-          aria-label="Urgent tasks panel"
+          aria-label="Year goals panel"
           className="fixed end-6 bottom-6 z-30 flex max-h-[min(76dvh,38rem)] w-[min(92vw,22rem)] flex-col overflow-hidden rounded-3xl border border-white/15 bg-task-surface/95 text-task-surface-fg shadow-2xl backdrop-blur-md"
         >
           {/* Floating Dialog Header with Pin + Minimize */}
           <div className="flex items-center justify-between gap-2 border-b border-white/10 px-4 py-3">
             <div className="min-w-0">
               <p className="text-[10px] font-medium text-task-surface-fg/60 tabular-nums">
-                {anchorDate.toLocaleDateString("en-US", {
-                  weekday: "short",
-                  day: "numeric",
-                  month: "short",
-                })}
-                {urgentPinned ? " · Pinned" : ""}
+                {anchorDate.getFullYear()} North Star
+                {goalsDialogPinned ? " · Pinned" : ""}
               </p>
               <h2 className="font-heading text-lg font-bold tracking-tight">
-                Urgent Tasks ({urgentTasks.length})
+                Year Goals ({yearGoals.length})
               </h2>
             </div>
 
             <div className="flex items-center gap-1">
               <button
                 type="button"
-                onClick={() => setUrgentPinned((prev) => !prev)}
-                aria-pressed={urgentPinned}
+                onClick={() => setGoalsDialogPinned((prev) => !prev)}
+                aria-pressed={goalsDialogPinned}
                 title={
-                  urgentPinned
+                  goalsDialogPinned
                     ? "Unpin dialog (allow minimizing)"
                     : "Pin dialog so it stays open"
                 }
                 className={`flex size-8 cursor-pointer items-center justify-center rounded-full transition-colors ${
-                  urgentPinned
+                  goalsDialogPinned
                     ? "bg-primary text-primary-foreground"
                     : "bg-white/10 text-task-surface-fg/80 hover:bg-white/20"
                 }`}
               >
-                {urgentPinned ? (
+                {goalsDialogPinned ? (
                   <IconPinnedFilled size={15} stroke={2} aria-hidden="true" />
                 ) : (
                   <IconPin size={15} stroke={1.75} aria-hidden="true" />
@@ -831,14 +817,14 @@ export default function TasksBoardClient({
 
               <button
                 type="button"
-                disabled={urgentPinned}
-                onClick={() => setUrgentOpen(false)}
+                disabled={goalsDialogPinned}
+                onClick={() => setGoalsDialogOpen(false)}
                 title={
-                  urgentPinned
+                  goalsDialogPinned
                     ? "Unpin first to minimize"
-                    : "Minimize urgent tasks"
+                    : "Minimize year goals"
                 }
-                aria-label="Minimize urgent tasks"
+                aria-label="Minimize year goals"
                 className="flex size-8 cursor-pointer items-center justify-center rounded-full bg-white/10 text-task-surface-fg/80 transition-colors hover:bg-white/20 disabled:cursor-not-allowed disabled:opacity-35"
               >
                 <IconMinus size={15} stroke={2} aria-hidden="true" />
@@ -870,50 +856,47 @@ export default function TasksBoardClient({
             })}
           </div>
 
-          {/* Scrollable Vivid Semantic Cards */}
+          {/* Scrollable Vivid Semantic Year Goal Cards */}
           <div className="flex-1 space-y-2.5 overflow-y-auto p-3.5">
-            {urgentTasks.length === 0 ? (
-              <div className="rounded-2xl border border-dashed border-white/15 p-4 text-xs text-task-surface-fg/60">
-                No open urgent tasks right now. Click any hour on the calendar
-                to schedule one.
+            {yearGoals.length === 0 ? (
+              <div className="space-y-3 rounded-2xl border border-dashed border-white/15 p-4 text-xs text-task-surface-fg/65">
+                <p>
+                  No yearly goals yet. Map your yearly goals and break them into
+                  monthly and weekly plans.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setSurfaceMode("plans")}
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-primary px-3 py-1.5 text-[11px] font-semibold text-primary-foreground hover:opacity-90"
+                >
+                  <IconPlus size={13} stroke={2} aria-hidden="true" />
+                  <span>Open Goals Map</span>
+                </button>
               </div>
             ) : (
-              urgentTasks.map((task) => {
-                const cat = getCategoryMeta(task.category);
-                const subTotal = task.subtasks_total ?? 0;
-                const subDone = task.subtasks_done ?? 0;
-                const pct =
-                  subTotal > 0
-                    ? Math.round((subDone / subTotal) * 100)
-                    : task.status === "IN_PROGRESS"
-                      ? 50
-                      : task.status === "IN_REVIEW"
-                        ? 80
-                        : 15;
+              yearGoals.map((goal) => {
+                const cat = getCategoryMeta(goal.category);
+                const childPlansCount = plans.filter(
+                  (p) => p.parent_id === goal.id,
+                ).length;
+                const pct = goal.progress_percent ?? 0;
                 return (
                   <button
-                    key={task.id}
+                    key={goal.id}
                     type="button"
-                    onClick={() => handleSelectTask(task.id)}
+                    onClick={() => setSurfaceMode("plans")}
                     className={`group flex w-full cursor-pointer flex-col gap-2.5 rounded-2xl p-3.5 text-start shadow-sm transition-transform hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-ring ${cat.cardClass}`}
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
-                        <p className="flex items-center gap-1 text-[10px] font-medium opacity-80 tabular-nums">
-                          <IconClock size={11} stroke={1.75} aria-hidden="true" />
-                          <span>
-                            Time:{" "}
-                            {formatTimeRange(
-                              task.start_time,
-                              task.duration_minutes,
-                            )}
-                          </span>
-                          {task.priority === "URGENT" && (
-                            <span className="font-bold">· Important</span>
-                          )}
+                        <p className="text-[10px] font-medium opacity-80 tabular-nums">
+                          {goal.period_start} → {goal.period_end}
+                          {childPlansCount > 0
+                            ? ` · ${childPlansCount} ${childPlansCount === 1 ? "plan" : "plans"}`
+                            : ""}
                         </p>
                         <h3 className="mt-0.5 font-heading text-base font-bold leading-snug">
-                          {task.title}
+                          {goal.title}
                         </h3>
                       </div>
                       <span className="flex size-7 shrink-0 items-center justify-center rounded-full border border-current/30 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5">
@@ -921,15 +904,15 @@ export default function TasksBoardClient({
                       </span>
                     </div>
 
-                    {task.description && (
+                    {goal.description && (
                       <p className="line-clamp-2 text-[11px] opacity-80">
-                        {task.description}
+                        {goal.description}
                       </p>
                     )}
 
                     <div className="flex items-center gap-2 text-[10px] font-semibold tabular-nums">
                       <span className="shrink-0 rounded-full bg-task-surface px-2 py-0.5 text-[10px] text-task-surface-fg">
-                        {task.status.replace("_", " ")}
+                        {goal.status}
                       </span>
                       <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-black/15">
                         <div
@@ -949,11 +932,11 @@ export default function TasksBoardClient({
         /* Minimized Floating Pill */
         <button
           type="button"
-          onClick={() => setUrgentOpen(true)}
+          onClick={() => setGoalsDialogOpen(true)}
           className="fixed end-6 bottom-6 z-30 inline-flex cursor-pointer items-center gap-2 rounded-full border border-white/15 bg-task-surface px-4 py-2.5 text-xs font-semibold text-task-surface-fg shadow-xl transition-transform hover:scale-105"
         >
-          <span className="size-2 rounded-full bg-task-urgent" aria-hidden="true" />
-          <span>Urgent Tasks ({urgentTasks.length})</span>
+          <span className="size-2 rounded-full bg-primary" aria-hidden="true" />
+          <span>Year Goals ({yearGoals.length})</span>
         </button>
       )}
 
