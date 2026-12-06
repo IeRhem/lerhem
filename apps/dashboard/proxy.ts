@@ -23,6 +23,10 @@ function isJwtExpiringSoon(token: string, bufferSeconds = 60): boolean {
 export async function proxy(request: NextRequest) {
   const { pathname, searchParams } = request.nextUrl;
 
+  if (pathname.startsWith("/proposals/")) {
+    return NextResponse.next();
+  }
+
   if (pathname.startsWith("/login")) {
     if (
       searchParams.get("expired") === "1" &&

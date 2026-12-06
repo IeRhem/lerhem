@@ -3,12 +3,16 @@
 import {
   IconArticle,
   IconBell,
+  IconBrandGithub,
   IconBriefcase,
+  IconChartBar,
+  IconChecklist,
   IconExternalLink,
   IconInbox,
   IconLayoutDashboard,
   IconLogout,
   IconMenu2,
+  IconReceipt,
   IconSearch,
   IconSettings,
   IconUserCog,
@@ -23,6 +27,10 @@ const navItems = [
   { href: "/overview", label: "Overview", icon: IconLayoutDashboard },
   { href: "/inquiries", label: "Inquiries", icon: IconInbox },
   { href: "/projects", label: "Projects", icon: IconBriefcase },
+  { href: "/tasks", label: "Tasks", icon: IconChecklist },
+  { href: "/billing", label: "Billing", icon: IconReceipt },
+  { href: "/repos", label: "Repos", icon: IconBrandGithub },
+  { href: "/analytics", label: "Analytics", icon: IconChartBar },
   { href: "/content", label: "Content", icon: IconArticle },
 ] as const;
 

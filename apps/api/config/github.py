@@ -89,23 +89,40 @@ def list_github_repositories(
             "per_page": "100",
         }
 
-    try:
-        response = httpx.get(
-            url,
-            params=params,
-            headers=_github_headers(),
-            timeout=10.0,
-        )
-    except httpx.HTTPError as exc:
-        raise HttpError(502, "Unable to reach GitHub API right now.") from exc
+    raw_items: list[dict] = []
+    next_url: str | None = url
+    next_params: dict[str, str] | None = params
+    pages = 0
+    while next_url and pages < 20:
+        pages += 1
+        try:
+            response = httpx.get(
+                next_url,
+                params=next_params,
+                headers=_github_headers(),
+                timeout=10.0,
+            )
+        except httpx.HTTPError as exc:
+            raise HttpError(502, "Unable to reach GitHub API right now.") from exc
 
-    _raise_for_github_status(response, f"GitHub repositories for {username}")
+        _raise_for_github_status(response, f"GitHub repositories for {username}")
 
-    payload = response.json()
-    if not isinstance(payload, list):
-        raise HttpError(502, "Unexpected response payload from GitHub API.")
+        payload = response.json()
+        if not isinstance(payload, list):
+            raise HttpError(502, "Unexpected response payload from GitHub API.")
 
-    repos = [_normalize_repo(item) for item in payload if isinstance(item, dict)]
+        raw_items.extend(item for item in payload if isinstance(item, dict))
+
+        raw_link = response.headers.get("link") or response.headers.get("Link") or ""
+        link_header = raw_link if isinstance(raw_link, str) else ""
+        next_match = re.search(r'<([^>]+)>;\s*rel="next"', link_header)
+        if next_match:
+            next_url = next_match.group(1)
+            next_params = None
+        else:
+            next_url = None
+
+    repos = [_normalize_repo(item) for item in raw_items]
     if not include_forks:
         repos = [repo for repo in repos if not repo["fork"]]
 

@@ -24,6 +24,18 @@
   --color-chart-3: var(--chart-3);
   --color-chart-2: var(--chart-2);
   --color-chart-1: var(--chart-1);
+  --color-task-build: var(--task-build);
+  --color-task-build-fg: var(--task-build-fg);
+  --color-task-design: var(--task-design);
+  --color-task-design-fg: var(--task-design-fg);
+  --color-task-urgent: var(--task-urgent);
+  --color-task-urgent-fg: var(--task-urgent-fg);
+  --color-task-learning: var(--task-learning);
+  --color-task-learning-fg: var(--task-learning-fg);
+  --color-task-ops: var(--task-ops);
+  --color-task-ops-fg: var(--task-ops-fg);
+  --color-task-surface: var(--task-surface);
+  --color-task-surface-fg: var(--task-surface-fg);
   --color-ring: var(--ring);
   --color-input: var(--input);
   --color-border: var(--border);
@@ -83,6 +95,18 @@
   --sidebar-accent-foreground: oklch(0.21 0.006 285.885);
   --sidebar-border: oklch(0.92 0.004 286.32);
   --sidebar-ring: oklch(0.705 0.015 286.067);
+  --task-build: oklch(0.82 0.14 295);
+  --task-build-fg: oklch(0.22 0.07 295);
+  --task-design: oklch(0.87 0.11 215);
+  --task-design-fg: oklch(0.22 0.06 225);
+  --task-urgent: oklch(0.82 0.14 22);
+  --task-urgent-fg: oklch(0.24 0.08 20);
+  --task-learning: oklch(0.91 0.15 95);
+  --task-learning-fg: oklch(0.25 0.07 85);
+  --task-ops: oklch(0.88 0.14 152);
+  --task-ops-fg: oklch(0.22 0.07 152);
+  --task-surface: oklch(0.15 0.008 285);
+  --task-surface-fg: oklch(0.96 0.004 285);
 }
 
 :root:has(> head > meta[name="color-scheme"][content="dark"]) {
@@ -126,6 +150,18 @@
     --sidebar-accent-foreground: oklch(0.985 0 0);
     --sidebar-border: oklch(1 0 0 / 12%);
     --sidebar-ring: oklch(0.705 0.015 286.067);
+    --task-build: oklch(0.36 0.11 295);
+    --task-build-fg: oklch(0.95 0.04 295);
+    --task-design: oklch(0.36 0.09 220);
+    --task-design-fg: oklch(0.95 0.03 215);
+    --task-urgent: oklch(0.37 0.12 22);
+    --task-urgent-fg: oklch(0.96 0.04 22);
+    --task-learning: oklch(0.39 0.1 88);
+    --task-learning-fg: oklch(0.96 0.04 92);
+    --task-ops: oklch(0.36 0.1 152);
+    --task-ops-fg: oklch(0.95 0.04 152);
+    --task-surface: oklch(0.14 0.008 285);
+    --task-surface-fg: oklch(0.96 0.004 285);
   }
 }
 
@@ -163,6 +199,18 @@
   --sidebar-accent-foreground: oklch(0.985 0 0);
   --sidebar-border: oklch(1 0 0 / 12%);
   --sidebar-ring: oklch(0.705 0.015 286.067);
+  --task-build: oklch(0.36 0.11 295);
+  --task-build-fg: oklch(0.95 0.04 295);
+  --task-design: oklch(0.36 0.09 220);
+  --task-design-fg: oklch(0.95 0.03 215);
+  --task-urgent: oklch(0.37 0.12 22);
+  --task-urgent-fg: oklch(0.96 0.04 22);
+  --task-learning: oklch(0.39 0.1 88);
+  --task-learning-fg: oklch(0.96 0.04 92);
+  --task-ops: oklch(0.36 0.1 152);
+  --task-ops-fg: oklch(0.95 0.04 152);
+  --task-surface: oklch(0.14 0.008 285);
+  --task-surface-fg: oklch(0.96 0.004 285);
 }
 
 @layer base {

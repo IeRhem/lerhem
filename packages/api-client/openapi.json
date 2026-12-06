@@ -40,6 +40,7 @@
           }
         },
         "required": [
+          "detail",
           "ok"
         ],
         "title": "ActionDetailOut",
@@ -51,8 +52,28 @@
             "title": "Active Projects",
             "type": "integer"
           },
+          "critical_security_alerts": {
+            "default": 0,
+            "title": "Critical Security Alerts",
+            "type": "integer"
+          },
+          "down_monitors": {
+            "default": 0,
+            "title": "Down Monitors",
+            "type": "integer"
+          },
           "new_inquiries": {
             "title": "New Inquiries",
+            "type": "integer"
+          },
+          "open_security_alerts": {
+            "default": 0,
+            "title": "Open Security Alerts",
+            "type": "integer"
+          },
+          "open_tasks": {
+            "default": 0,
+            "title": "Open Tasks",
             "type": "integer"
           },
           "outstanding_invoices_count": {
@@ -60,9 +81,19 @@
             "title": "Outstanding Invoices Count",
             "type": "integer"
           },
+          "overdue_tasks": {
+            "default": 0,
+            "title": "Overdue Tasks",
+            "type": "integer"
+          },
           "paid_invoices_count": {
             "default": 0,
             "title": "Paid Invoices Count",
+            "type": "integer"
+          },
+          "pending_proposals": {
+            "default": 0,
+            "title": "Pending Proposals",
             "type": "integer"
           },
           "published_case_studies": {
@@ -77,6 +108,11 @@
             "title": "Total Clients",
             "type": "integer"
           },
+          "tracked_repos": {
+            "default": 0,
+            "title": "Tracked Repos",
+            "type": "integer"
+          },
           "unread_notifications": {
             "title": "Unread Notifications",
             "type": "integer"
@@ -84,10 +120,19 @@
         },
         "required": [
           "active_projects",
-          "total_clients",
+          "critical_security_alerts",
+          "down_monitors",
           "new_inquiries",
+          "open_security_alerts",
+          "open_tasks",
+          "outstanding_invoices_count",
+          "overdue_tasks",
+          "paid_invoices_count",
+          "pending_proposals",
           "published_case_studies",
           "published_journal_entries",
+          "total_clients",
+          "tracked_repos",
           "unread_notifications"
         ],
         "title": "AdminOverviewOut",
@@ -186,19 +231,21 @@
           }
         },
         "required": [
+          "documents",
           "id",
+          "milestones",
+          "name",
+          "organization_currency",
           "organization_id",
           "organization_name",
-          "name",
-          "slug",
-          "summary",
-          "status",
-          "repo_full_name",
-          "staging_url",
           "production_url",
-          "target_launch_date",
           "progress_percent",
-          "milestones",
+          "repo_full_name",
+          "slug",
+          "staging_url",
+          "status",
+          "summary",
+          "target_launch_date",
           "tasks",
           "updated_at"
         ],
@@ -274,19 +321,163 @@
           }
         },
         "required": [
-          "id",
-          "milestone_id",
-          "title",
-          "description",
-          "status",
-          "priority",
-          "is_client_visible",
-          "internal_notes",
-          "due_date",
           "comments",
+          "description",
+          "due_date",
+          "id",
+          "internal_notes",
+          "is_client_visible",
+          "milestone_id",
+          "priority",
+          "status",
+          "title",
           "updated_at"
         ],
         "title": "AdminTaskOut",
+        "type": "object"
+      },
+      "AnalyticsSummaryOut": {
+        "properties": {
+          "delivery": {
+            "$ref": "#/components/schemas/DeliveryAnalyticsOut"
+          },
+          "funnel": {
+            "$ref": "#/components/schemas/FunnelAnalyticsOut"
+          },
+          "ops_health": {
+            "$ref": "#/components/schemas/OpsHealthAnalyticsOut"
+          },
+          "revenue_by_currency": {
+            "items": {
+              "$ref": "#/components/schemas/CurrencyRevenueOut"
+            },
+            "title": "Revenue By Currency",
+            "type": "array"
+          },
+          "traffic": {
+            "$ref": "#/components/schemas/TrafficAnalyticsOut"
+          }
+        },
+        "required": [
+          "delivery",
+          "funnel",
+          "ops_health",
+          "revenue_by_currency",
+          "traffic"
+        ],
+        "title": "AnalyticsSummaryOut",
+        "type": "object"
+      },
+      "BillingInvoiceItemOut": {
+        "properties": {
+          "amount": {
+            "title": "Amount",
+            "type": "number"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "due_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due Date"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "invoice_number": {
+            "title": "Invoice Number",
+            "type": "string"
+          },
+          "invoice_sheet_path": {
+            "title": "Invoice Sheet Path",
+            "type": "string"
+          },
+          "is_overdue": {
+            "title": "Is Overdue",
+            "type": "boolean"
+          },
+          "organization_id": {
+            "format": "uuid",
+            "title": "Organization Id",
+            "type": "string"
+          },
+          "organization_name": {
+            "title": "Organization Name",
+            "type": "string"
+          },
+          "payment_url": {
+            "title": "Payment Url",
+            "type": "string"
+          },
+          "project_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Project Id"
+          },
+          "project_name": {
+            "title": "Project Name",
+            "type": "string"
+          },
+          "project_slug": {
+            "title": "Project Slug",
+            "type": "string"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "amount",
+          "created_at",
+          "currency",
+          "due_date",
+          "id",
+          "invoice_number",
+          "invoice_sheet_path",
+          "is_overdue",
+          "organization_id",
+          "organization_name",
+          "payment_url",
+          "project_id",
+          "project_name",
+          "project_slug",
+          "source",
+          "status",
+          "title"
+        ],
+        "title": "BillingInvoiceItemOut",
         "type": "object"
       },
       "CaseStudyAdminOut": {
@@ -383,22 +574,22 @@
           }
         },
         "required": [
-          "id",
-          "slug",
-          "title",
-          "category",
-          "summary",
           "body_markdown",
-          "cover_image_url",
+          "category",
           "cover_image_alt",
-          "live_url",
-          "repo_url",
-          "tech_stack",
-          "featured_order",
-          "published_at",
-          "status",
-          "linked_project_id",
+          "cover_image_url",
           "created_at",
+          "featured_order",
+          "id",
+          "linked_project_id",
+          "live_url",
+          "published_at",
+          "repo_url",
+          "slug",
+          "status",
+          "summary",
+          "tech_stack",
+          "title",
           "updated_at"
         ],
         "title": "CaseStudyAdminOut",
@@ -645,19 +836,19 @@
           }
         },
         "required": [
-          "id",
-          "slug",
-          "title",
-          "category",
-          "summary",
           "body_markdown",
-          "cover_image_url",
+          "category",
           "cover_image_alt",
-          "live_url",
-          "repo_url",
-          "tech_stack",
+          "cover_image_url",
           "featured_order",
-          "published_at"
+          "id",
+          "live_url",
+          "published_at",
+          "repo_url",
+          "slug",
+          "summary",
+          "tech_stack",
+          "title"
         ],
         "title": "CaseStudyPublicOut",
         "type": "object"
@@ -831,14 +1022,14 @@
           }
         },
         "required": [
+          "billing_email",
+          "created_at",
+          "currency",
           "id",
+          "internal_notes",
           "name",
           "slug",
-          "website",
-          "billing_email",
-          "currency",
-          "internal_notes",
-          "created_at"
+          "website"
         ],
         "title": "ClientOrganizationOut",
         "type": "object"
@@ -904,6 +1095,315 @@
         "title": "ClientOrganizationUpdateIn",
         "type": "object"
       },
+      "CurrencyRevenueOut": {
+        "properties": {
+          "collected": {
+            "title": "Collected",
+            "type": "number"
+          },
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "draft": {
+            "title": "Draft",
+            "type": "number"
+          },
+          "outstanding": {
+            "title": "Outstanding",
+            "type": "number"
+          },
+          "overdue": {
+            "title": "Overdue",
+            "type": "number"
+          }
+        },
+        "required": [
+          "collected",
+          "currency",
+          "draft",
+          "outstanding",
+          "overdue"
+        ],
+        "title": "CurrencyRevenueOut",
+        "type": "object"
+      },
+      "DailyViewsOut": {
+        "properties": {
+          "date": {
+            "title": "Date",
+            "type": "string"
+          },
+          "views": {
+            "title": "Views",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "date",
+          "views"
+        ],
+        "title": "DailyViewsOut",
+        "type": "object"
+      },
+      "DeliveryAnalyticsOut": {
+        "properties": {
+          "active_projects": {
+            "title": "Active Projects",
+            "type": "integer"
+          },
+          "completed_milestones": {
+            "title": "Completed Milestones",
+            "type": "integer"
+          },
+          "completed_projects": {
+            "title": "Completed Projects",
+            "type": "integer"
+          },
+          "done_tasks": {
+            "title": "Done Tasks",
+            "type": "integer"
+          },
+          "task_completion_rate_percent": {
+            "title": "Task Completion Rate Percent",
+            "type": "number"
+          },
+          "total_milestones": {
+            "title": "Total Milestones",
+            "type": "integer"
+          },
+          "total_projects": {
+            "title": "Total Projects",
+            "type": "integer"
+          },
+          "total_tasks": {
+            "title": "Total Tasks",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "active_projects",
+          "completed_milestones",
+          "completed_projects",
+          "done_tasks",
+          "task_completion_rate_percent",
+          "total_milestones",
+          "total_projects",
+          "total_tasks"
+        ],
+        "title": "DeliveryAnalyticsOut",
+        "type": "object"
+      },
+      "EndpointMonitorCreateIn": {
+        "properties": {
+          "environment": {
+            "default": "CUSTOM",
+            "title": "Environment",
+            "type": "string"
+          },
+          "label": {
+            "maxLength": 180,
+            "minLength": 2,
+            "title": "Label",
+            "type": "string"
+          },
+          "project_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Project Id"
+          },
+          "url": {
+            "maxLength": 500,
+            "minLength": 8,
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "label",
+          "url"
+        ],
+        "title": "EndpointMonitorCreateIn",
+        "type": "object"
+      },
+      "EndpointMonitorOut": {
+        "properties": {
+          "consecutive_failures": {
+            "title": "Consecutive Failures",
+            "type": "integer"
+          },
+          "environment": {
+            "title": "Environment",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "is_active": {
+            "title": "Is Active",
+            "type": "boolean"
+          },
+          "is_up": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Is Up"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "last_checked_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Checked At"
+          },
+          "last_error": {
+            "title": "Last Error",
+            "type": "string"
+          },
+          "last_latency_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Latency Ms"
+          },
+          "last_status_code": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Status Code"
+          },
+          "project_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Project Id"
+          },
+          "project_name": {
+            "title": "Project Name",
+            "type": "string"
+          },
+          "ssl_days_remaining": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ssl Days Remaining"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "consecutive_failures",
+          "environment",
+          "id",
+          "is_active",
+          "is_up",
+          "label",
+          "last_checked_at",
+          "last_error",
+          "last_latency_ms",
+          "last_status_code",
+          "project_id",
+          "project_name",
+          "ssl_days_remaining",
+          "url"
+        ],
+        "title": "EndpointMonitorOut",
+        "type": "object"
+      },
+      "FunnelAnalyticsOut": {
+        "properties": {
+          "accepted_proposals": {
+            "title": "Accepted Proposals",
+            "type": "integer"
+          },
+          "conversion_rate_percent": {
+            "title": "Conversion Rate Percent",
+            "type": "number"
+          },
+          "converted": {
+            "title": "Converted",
+            "type": "integer"
+          },
+          "in_review": {
+            "title": "In Review",
+            "type": "integer"
+          },
+          "proposal_sent": {
+            "title": "Proposal Sent",
+            "type": "integer"
+          },
+          "proposal_win_rate_percent": {
+            "title": "Proposal Win Rate Percent",
+            "type": "number"
+          },
+          "total_inquiries": {
+            "title": "Total Inquiries",
+            "type": "integer"
+          },
+          "total_proposals": {
+            "title": "Total Proposals",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "accepted_proposals",
+          "conversion_rate_percent",
+          "converted",
+          "in_review",
+          "proposal_sent",
+          "proposal_win_rate_percent",
+          "total_inquiries",
+          "total_proposals"
+        ],
+        "title": "FunnelAnalyticsOut",
+        "type": "object"
+      },
       "GitHubRepoListOut": {
         "properties": {
           "authenticated": {
@@ -924,8 +1424,8 @@
         },
         "required": [
           "authenticated",
-          "username",
-          "repos"
+          "repos",
+          "username"
         ],
         "title": "GitHubRepoListOut",
         "type": "object"
@@ -1007,19 +1507,21 @@
           }
         },
         "required": [
-          "id",
-          "name",
-          "full_name",
-          "description",
-          "html_url",
-          "homepage",
-          "language",
-          "topics",
-          "private",
+          "already_imported_as_case_study",
           "archived",
-          "stargazers_count",
           "default_branch",
-          "pushed_at"
+          "description",
+          "full_name",
+          "homepage",
+          "html_url",
+          "id",
+          "language",
+          "linked_client_project_count",
+          "name",
+          "private",
+          "pushed_at",
+          "stargazers_count",
+          "topics"
         ],
         "title": "GitHubRepoOut",
         "type": "object"
@@ -1036,8 +1538,8 @@
           }
         },
         "required": [
-          "status",
-          "service"
+          "service",
+          "status"
         ],
         "title": "HealthOut",
         "type": "object"
@@ -1088,16 +1590,16 @@
           }
         },
         "required": [
+          "budget_range",
+          "company",
+          "created_at",
+          "email",
           "id",
           "name",
-          "email",
           "phone",
-          "company",
-          "budget_range",
-          "timeline",
           "project_summary",
           "status",
-          "created_at"
+          "timeline"
         ],
         "title": "InquiryAdminOut",
         "type": "object"
@@ -1165,10 +1667,11 @@
         },
         "required": [
           "inquiry",
+          "invite_url",
           "organization",
           "project_id",
-          "project_slug",
-          "project_name"
+          "project_name",
+          "project_slug"
         ],
         "title": "InquiryConvertOut",
         "type": "object"
@@ -1262,8 +1765,8 @@
         },
         "required": [
           "id",
-          "status",
-          "message"
+          "message",
+          "status"
         ],
         "title": "InquirySubmittedOut",
         "type": "object"
@@ -1330,9 +1833,9 @@
         },
         "required": [
           "items",
-          "total",
           "limit",
-          "offset"
+          "offset",
+          "total"
         ],
         "title": "InviteListOut",
         "type": "object"
@@ -1394,12 +1897,13 @@
           }
         },
         "required": [
-          "id",
+          "accepted_at",
           "email",
-          "full_name",
-          "organization_id",
           "expires_at",
-          "accepted_at"
+          "full_name",
+          "id",
+          "magic_link_url",
+          "organization_id"
         ],
         "title": "InviteOut",
         "type": "object"
@@ -1474,18 +1978,18 @@
           }
         },
         "required": [
-          "id",
-          "slug",
-          "title",
-          "excerpt",
           "body_markdown",
-          "cover_image_url",
           "cover_image_alt",
-          "reading_time_minutes",
-          "tags",
-          "published_at",
-          "status",
+          "cover_image_url",
           "created_at",
+          "excerpt",
+          "id",
+          "published_at",
+          "reading_time_minutes",
+          "slug",
+          "status",
+          "tags",
+          "title",
           "updated_at"
         ],
         "title": "JournalEntryAdminOut",
@@ -1655,16 +2159,16 @@
           }
         },
         "required": [
-          "id",
-          "slug",
-          "title",
-          "excerpt",
           "body_markdown",
-          "cover_image_url",
           "cover_image_alt",
+          "cover_image_url",
+          "excerpt",
+          "id",
+          "published_at",
           "reading_time_minutes",
+          "slug",
           "tags",
-          "published_at"
+          "title"
         ],
         "title": "JournalEntryPublicOut",
         "type": "object"
@@ -1839,11 +2343,12 @@
           }
         },
         "required": [
-          "url",
-          "path",
-          "filename",
           "content_type",
-          "size"
+          "filename",
+          "path",
+          "size",
+          "storage",
+          "url"
         ],
         "title": "MediaUploadOut",
         "type": "object"
@@ -1997,16 +2502,18 @@
           }
         },
         "required": [
-          "id",
-          "title",
-          "description",
-          "order",
-          "status",
-          "due_date",
+          "client_approved_at",
+          "client_approved_by_name",
           "completed_at",
+          "description",
+          "due_date",
+          "id",
           "invoice_amount",
           "invoice_status",
-          "payment_url"
+          "order",
+          "payment_url",
+          "status",
+          "title"
         ],
         "title": "MilestoneOut",
         "type": "object"
@@ -2152,17 +2659,155 @@
           }
         },
         "required": [
-          "id",
-          "category",
-          "severity",
-          "title",
-          "body",
           "action_url",
-          "is_read",
+          "body",
+          "category",
           "channels_delivered",
-          "created_at"
+          "created_at",
+          "id",
+          "is_read",
+          "severity",
+          "title"
         ],
         "title": "NotificationOut",
+        "type": "object"
+      },
+      "OpsHealthAnalyticsOut": {
+        "properties": {
+          "critical_or_high_alerts": {
+            "title": "Critical Or High Alerts",
+            "type": "integer"
+          },
+          "endpoints_down": {
+            "title": "Endpoints Down",
+            "type": "integer"
+          },
+          "endpoints_up": {
+            "title": "Endpoints Up",
+            "type": "integer"
+          },
+          "open_security_alerts": {
+            "title": "Open Security Alerts",
+            "type": "integer"
+          },
+          "tracked_repos": {
+            "title": "Tracked Repos",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "critical_or_high_alerts",
+          "endpoints_down",
+          "endpoints_up",
+          "open_security_alerts",
+          "tracked_repos"
+        ],
+        "title": "OpsHealthAnalyticsOut",
+        "type": "object"
+      },
+      "PackageDependencyOut": {
+        "properties": {
+          "current_version": {
+            "title": "Current Version",
+            "type": "string"
+          },
+          "ecosystem": {
+            "title": "Ecosystem",
+            "type": "string"
+          },
+          "highest_severity": {
+            "title": "Highest Severity",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "is_dev": {
+            "title": "Is Dev",
+            "type": "boolean"
+          },
+          "is_vulnerable": {
+            "title": "Is Vulnerable",
+            "type": "boolean"
+          },
+          "last_checked_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Checked At"
+          },
+          "latest_version": {
+            "title": "Latest Version",
+            "type": "string"
+          },
+          "manifest_path": {
+            "title": "Manifest Path",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "update_type": {
+            "title": "Update Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "current_version",
+          "ecosystem",
+          "highest_severity",
+          "id",
+          "is_dev",
+          "is_vulnerable",
+          "last_checked_at",
+          "latest_version",
+          "manifest_path",
+          "name",
+          "update_type"
+        ],
+        "title": "PackageDependencyOut",
+        "type": "object"
+      },
+      "PageViewAckOut": {
+        "properties": {
+          "recorded": {
+            "title": "Recorded",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "recorded"
+        ],
+        "title": "PageViewAckOut",
+        "type": "object"
+      },
+      "PageViewIn": {
+        "properties": {
+          "path": {
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Path",
+            "type": "string"
+          },
+          "referrer": {
+            "default": "",
+            "title": "Referrer",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path"
+        ],
+        "title": "PageViewIn",
         "type": "object"
       },
       "PasswordChangeIn": {
@@ -2219,6 +2864,389 @@
         "title": "PasswordResetRequestIn",
         "type": "object"
       },
+      "PathCountOut": {
+        "properties": {
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "views": {
+            "title": "Views",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "label",
+          "views"
+        ],
+        "title": "PathCountOut",
+        "type": "object"
+      },
+      "PlanGoalCreateIn": {
+        "additionalProperties": false,
+        "properties": {
+          "category": {
+            "default": "BUILD",
+            "title": "Category",
+            "type": "string"
+          },
+          "description": {
+            "default": "",
+            "title": "Description",
+            "type": "string"
+          },
+          "parent_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent Id"
+          },
+          "period_end": {
+            "format": "date",
+            "title": "Period End",
+            "type": "string"
+          },
+          "period_start": {
+            "format": "date",
+            "title": "Period Start",
+            "type": "string"
+          },
+          "period_type": {
+            "default": "WEEKLY",
+            "title": "Period Type",
+            "type": "string"
+          },
+          "status": {
+            "default": "ACTIVE",
+            "title": "Status",
+            "type": "string"
+          },
+          "title": {
+            "maxLength": 200,
+            "minLength": 2,
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "period_start",
+          "period_end"
+        ],
+        "title": "PlanGoalCreateIn",
+        "type": "object"
+      },
+      "PlanGoalOut": {
+        "properties": {
+          "category": {
+            "title": "Category",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "parent_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent Id"
+          },
+          "parent_title": {
+            "title": "Parent Title",
+            "type": "string"
+          },
+          "period_end": {
+            "format": "date",
+            "title": "Period End",
+            "type": "string"
+          },
+          "period_start": {
+            "format": "date",
+            "title": "Period Start",
+            "type": "string"
+          },
+          "period_type": {
+            "title": "Period Type",
+            "type": "string"
+          },
+          "progress_percent": {
+            "default": 0,
+            "title": "Progress Percent",
+            "type": "integer"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "tasks_done": {
+            "default": 0,
+            "title": "Tasks Done",
+            "type": "integer"
+          },
+          "tasks_total": {
+            "default": 0,
+            "title": "Tasks Total",
+            "type": "integer"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "category",
+          "created_at",
+          "description",
+          "id",
+          "parent_id",
+          "parent_title",
+          "period_end",
+          "period_start",
+          "period_type",
+          "progress_percent",
+          "status",
+          "tasks_done",
+          "tasks_total",
+          "title",
+          "updated_at"
+        ],
+        "title": "PlanGoalOut",
+        "type": "object"
+      },
+      "PlanGoalUpdateIn": {
+        "additionalProperties": false,
+        "properties": {
+          "category": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category"
+          },
+          "clear_parent": {
+            "default": false,
+            "title": "Clear Parent",
+            "type": "boolean"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "parent_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent Id"
+          },
+          "period_end": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Period End"
+          },
+          "period_start": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Period Start"
+          },
+          "period_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Period Type"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
+        "title": "PlanGoalUpdateIn",
+        "type": "object"
+      },
+      "PortalBillingOut": {
+        "properties": {
+          "proposals": {
+            "items": {
+              "$ref": "#/components/schemas/PortalProposalOut"
+            },
+            "title": "Proposals",
+            "type": "array"
+          },
+          "standalone_invoices": {
+            "items": {
+              "$ref": "#/components/schemas/PortalStandaloneInvoiceOut"
+            },
+            "title": "Standalone Invoices",
+            "type": "array"
+          }
+        },
+        "required": [
+          "proposals",
+          "standalone_invoices"
+        ],
+        "title": "PortalBillingOut",
+        "type": "object"
+      },
+      "PortalEndpointStatusOut": {
+        "properties": {
+          "environment": {
+            "title": "Environment",
+            "type": "string"
+          },
+          "is_up": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Is Up"
+          },
+          "last_checked_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Checked At"
+          },
+          "last_latency_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Latency Ms"
+          },
+          "last_status_code": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Status Code"
+          },
+          "ssl_days_remaining": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ssl Days Remaining"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "environment",
+          "is_up",
+          "last_checked_at",
+          "last_latency_ms",
+          "last_status_code",
+          "ssl_days_remaining",
+          "url"
+        ],
+        "title": "PortalEndpointStatusOut",
+        "type": "object"
+      },
       "PortalProjectOut": {
         "properties": {
           "documents": {
@@ -2226,6 +3254,13 @@
               "$ref": "#/components/schemas/ProjectDocumentOut"
             },
             "title": "Documents",
+            "type": "array"
+          },
+          "endpoints": {
+            "items": {
+              "$ref": "#/components/schemas/PortalEndpointStatusOut"
+            },
+            "title": "Endpoints",
             "type": "array"
           },
           "id": {
@@ -2303,21 +3338,217 @@
           }
         },
         "required": [
+          "documents",
+          "endpoints",
           "id",
-          "organization_name",
-          "name",
-          "slug",
-          "summary",
-          "status",
-          "staging_url",
-          "production_url",
-          "target_launch_date",
-          "progress_percent",
           "milestones",
-          "visible_tasks",
-          "updated_at"
+          "name",
+          "organization_currency",
+          "organization_name",
+          "production_url",
+          "progress_percent",
+          "slug",
+          "staging_url",
+          "status",
+          "summary",
+          "target_launch_date",
+          "updated_at",
+          "visible_tasks"
         ],
         "title": "PortalProjectOut",
+        "type": "object"
+      },
+      "PortalProposalOut": {
+        "properties": {
+          "accepted_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Accepted At"
+          },
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "declined_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Declined At"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "public_token": {
+            "title": "Public Token",
+            "type": "string"
+          },
+          "sent_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sent At"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "summary": {
+            "title": "Summary",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "total_amount": {
+            "title": "Total Amount",
+            "type": "number"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          },
+          "valid_until": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Valid Until"
+          }
+        },
+        "required": [
+          "accepted_at",
+          "currency",
+          "declined_at",
+          "id",
+          "public_token",
+          "sent_at",
+          "status",
+          "summary",
+          "title",
+          "total_amount",
+          "updated_at",
+          "valid_until"
+        ],
+        "title": "PortalProposalOut",
+        "type": "object"
+      },
+      "PortalStandaloneInvoiceOut": {
+        "properties": {
+          "amount": {
+            "title": "Amount",
+            "type": "number"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "due_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due Date"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "invoice_number": {
+            "title": "Invoice Number",
+            "type": "string"
+          },
+          "organization_name": {
+            "title": "Organization Name",
+            "type": "string"
+          },
+          "paid_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paid At"
+          },
+          "payment_url": {
+            "title": "Payment Url",
+            "type": "string"
+          },
+          "project_name": {
+            "title": "Project Name",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "amount",
+          "created_at",
+          "currency",
+          "description",
+          "due_date",
+          "id",
+          "invoice_number",
+          "organization_name",
+          "paid_at",
+          "payment_url",
+          "project_name",
+          "status",
+          "title"
+        ],
+        "title": "PortalStandaloneInvoiceOut",
         "type": "object"
       },
       "PortalTaskOut": {
@@ -2381,14 +3612,14 @@
           }
         },
         "required": [
+          "comments",
+          "description",
+          "due_date",
           "id",
           "milestone_id",
-          "title",
-          "description",
-          "status",
           "priority",
-          "due_date",
-          "comments",
+          "status",
+          "title",
           "updated_at"
         ],
         "title": "PortalTaskOut",
@@ -2513,13 +3744,13 @@
           }
         },
         "required": [
-          "id",
-          "title",
-          "original_filename",
           "content_type",
-          "size_bytes",
+          "created_at",
+          "id",
           "is_client_visible",
-          "created_at"
+          "original_filename",
+          "size_bytes",
+          "title"
         ],
         "title": "ProjectDocumentOut",
         "type": "object"
@@ -2608,6 +3839,680 @@
         "title": "ProjectUpdateIn",
         "type": "object"
       },
+      "ProposalConvertOut": {
+        "properties": {
+          "milestones_created": {
+            "title": "Milestones Created",
+            "type": "integer"
+          },
+          "project_id": {
+            "format": "uuid",
+            "title": "Project Id",
+            "type": "string"
+          },
+          "project_name": {
+            "title": "Project Name",
+            "type": "string"
+          },
+          "project_slug": {
+            "title": "Project Slug",
+            "type": "string"
+          },
+          "proposal_id": {
+            "format": "uuid",
+            "title": "Proposal Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "milestones_created",
+          "project_id",
+          "project_name",
+          "project_slug",
+          "proposal_id"
+        ],
+        "title": "ProposalConvertOut",
+        "type": "object"
+      },
+      "ProposalCreateIn": {
+        "properties": {
+          "client_email": {
+            "format": "email",
+            "title": "Client Email",
+            "type": "string"
+          },
+          "client_name": {
+            "maxLength": 160,
+            "minLength": 2,
+            "title": "Client Name",
+            "type": "string"
+          },
+          "currency": {
+            "default": "USD",
+            "title": "Currency",
+            "type": "string"
+          },
+          "inquiry_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Inquiry Id"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ProposalLineItemIn"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "organization_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Organization Id"
+          },
+          "scope_markdown": {
+            "default": "",
+            "title": "Scope Markdown",
+            "type": "string"
+          },
+          "summary": {
+            "default": "",
+            "title": "Summary",
+            "type": "string"
+          },
+          "title": {
+            "maxLength": 200,
+            "minLength": 2,
+            "title": "Title",
+            "type": "string"
+          },
+          "valid_until": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Valid Until"
+          }
+        },
+        "required": [
+          "title",
+          "client_name",
+          "client_email"
+        ],
+        "title": "ProposalCreateIn",
+        "type": "object"
+      },
+      "ProposalLineItemIn": {
+        "properties": {
+          "amount": {
+            "maximum": 9999999999.99,
+            "minimum": 0,
+            "multipleOf": 0.01,
+            "title": "Amount",
+            "type": "number"
+          },
+          "description": {
+            "default": "",
+            "title": "Description",
+            "type": "string"
+          },
+          "due_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due Date"
+          },
+          "title": {
+            "maxLength": 200,
+            "minLength": 2,
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "amount"
+        ],
+        "title": "ProposalLineItemIn",
+        "type": "object"
+      },
+      "ProposalLineItemOut": {
+        "properties": {
+          "amount": {
+            "title": "Amount",
+            "type": "number"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "due_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due Date"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "order": {
+            "title": "Order",
+            "type": "integer"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "amount",
+          "description",
+          "due_date",
+          "id",
+          "order",
+          "title"
+        ],
+        "title": "ProposalLineItemOut",
+        "type": "object"
+      },
+      "ProposalOut": {
+        "properties": {
+          "accepted_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Accepted At"
+          },
+          "accepted_by_name": {
+            "title": "Accepted By Name",
+            "type": "string"
+          },
+          "client_email": {
+            "title": "Client Email",
+            "type": "string"
+          },
+          "client_feedback": {
+            "title": "Client Feedback",
+            "type": "string"
+          },
+          "client_name": {
+            "title": "Client Name",
+            "type": "string"
+          },
+          "converted_project_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Converted Project Id"
+          },
+          "converted_project_slug": {
+            "title": "Converted Project Slug",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "declined_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Declined At"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "inquiry_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Inquiry Id"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ProposalLineItemOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "organization_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Organization Id"
+          },
+          "organization_name": {
+            "title": "Organization Name",
+            "type": "string"
+          },
+          "public_token": {
+            "title": "Public Token",
+            "type": "string"
+          },
+          "public_url": {
+            "title": "Public Url",
+            "type": "string"
+          },
+          "scope_markdown": {
+            "title": "Scope Markdown",
+            "type": "string"
+          },
+          "sent_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sent At"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "summary": {
+            "title": "Summary",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "total_amount": {
+            "title": "Total Amount",
+            "type": "number"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          },
+          "valid_until": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Valid Until"
+          }
+        },
+        "required": [
+          "accepted_at",
+          "accepted_by_name",
+          "client_email",
+          "client_feedback",
+          "client_name",
+          "converted_project_id",
+          "converted_project_slug",
+          "created_at",
+          "currency",
+          "declined_at",
+          "id",
+          "inquiry_id",
+          "items",
+          "organization_id",
+          "organization_name",
+          "public_token",
+          "public_url",
+          "scope_markdown",
+          "sent_at",
+          "slug",
+          "status",
+          "summary",
+          "title",
+          "total_amount",
+          "updated_at",
+          "valid_until"
+        ],
+        "title": "ProposalOut",
+        "type": "object"
+      },
+      "ProposalRespondIn": {
+        "properties": {
+          "decision": {
+            "title": "Decision",
+            "type": "string"
+          },
+          "feedback": {
+            "default": "",
+            "title": "Feedback",
+            "type": "string"
+          },
+          "signer_name": {
+            "default": "",
+            "title": "Signer Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "decision"
+        ],
+        "title": "ProposalRespondIn",
+        "type": "object"
+      },
+      "ProposalUpdateIn": {
+        "properties": {
+          "currency": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Currency"
+          },
+          "items": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ProposalLineItemIn"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Items"
+          },
+          "scope_markdown": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scope Markdown"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          },
+          "summary": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Summary"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "valid_until": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Valid Until"
+          }
+        },
+        "title": "ProposalUpdateIn",
+        "type": "object"
+      },
+      "PublicProposalOut": {
+        "properties": {
+          "accepted_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Accepted At"
+          },
+          "accepted_by_name": {
+            "title": "Accepted By Name",
+            "type": "string"
+          },
+          "client_email": {
+            "title": "Client Email",
+            "type": "string"
+          },
+          "client_feedback": {
+            "title": "Client Feedback",
+            "type": "string"
+          },
+          "client_name": {
+            "title": "Client Name",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "declined_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Declined At"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ProposalLineItemOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "organization_name": {
+            "title": "Organization Name",
+            "type": "string"
+          },
+          "public_token": {
+            "title": "Public Token",
+            "type": "string"
+          },
+          "public_url": {
+            "title": "Public Url",
+            "type": "string"
+          },
+          "scope_markdown": {
+            "title": "Scope Markdown",
+            "type": "string"
+          },
+          "sent_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sent At"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "summary": {
+            "title": "Summary",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "total_amount": {
+            "title": "Total Amount",
+            "type": "number"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          },
+          "valid_until": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Valid Until"
+          }
+        },
+        "required": [
+          "accepted_at",
+          "accepted_by_name",
+          "client_email",
+          "client_feedback",
+          "client_name",
+          "created_at",
+          "currency",
+          "declined_at",
+          "id",
+          "items",
+          "organization_name",
+          "public_token",
+          "public_url",
+          "scope_markdown",
+          "sent_at",
+          "slug",
+          "status",
+          "summary",
+          "title",
+          "total_amount",
+          "updated_at",
+          "valid_until"
+        ],
+        "title": "PublicProposalOut",
+        "type": "object"
+      },
       "RefreshIn": {
         "properties": {
           "refresh": {
@@ -2619,6 +4524,67 @@
           "refresh"
         ],
         "title": "RefreshIn",
+        "type": "object"
+      },
+      "RepoScanResultOut": {
+        "properties": {
+          "dependencies_found": {
+            "title": "Dependencies Found",
+            "type": "integer"
+          },
+          "full_name": {
+            "title": "Full Name",
+            "type": "string"
+          },
+          "incomplete": {
+            "default": false,
+            "title": "Incomplete",
+            "type": "boolean"
+          },
+          "major_upgrades": {
+            "title": "Major Upgrades",
+            "type": "integer"
+          },
+          "new_alerts": {
+            "title": "New Alerts",
+            "type": "integer"
+          },
+          "repository_id": {
+            "format": "uuid",
+            "title": "Repository Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "dependencies_found",
+          "full_name",
+          "incomplete",
+          "major_upgrades",
+          "new_alerts",
+          "repository_id"
+        ],
+        "title": "RepoScanResultOut",
+        "type": "object"
+      },
+      "RepoSyncOut": {
+        "properties": {
+          "repos": {
+            "items": {
+              "$ref": "#/components/schemas/TrackedRepositorySummaryOut"
+            },
+            "title": "Repos",
+            "type": "array"
+          },
+          "synced_count": {
+            "title": "Synced Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "repos",
+          "synced_count"
+        ],
+        "title": "RepoSyncOut",
         "type": "object"
       },
       "RevokeOtherSessionsOut": {
@@ -2650,6 +4616,179 @@
           "revoked_current"
         ],
         "title": "RevokeSessionOut",
+        "type": "object"
+      },
+      "ScanAllReposOut": {
+        "properties": {
+          "failed_count": {
+            "title": "Failed Count",
+            "type": "integer"
+          },
+          "incomplete_count": {
+            "default": 0,
+            "title": "Incomplete Count",
+            "type": "integer"
+          },
+          "queued": {
+            "default": false,
+            "title": "Queued",
+            "type": "boolean"
+          },
+          "scanned_count": {
+            "title": "Scanned Count",
+            "type": "integer"
+          },
+          "total_new_alerts": {
+            "title": "Total New Alerts",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "failed_count",
+          "incomplete_count",
+          "queued",
+          "scanned_count",
+          "total_new_alerts"
+        ],
+        "title": "ScanAllReposOut",
+        "type": "object"
+      },
+      "SecurityAlertOut": {
+        "properties": {
+          "advisory_id": {
+            "title": "Advisory Id",
+            "type": "string"
+          },
+          "affected_version": {
+            "title": "Affected Version",
+            "type": "string"
+          },
+          "ecosystem": {
+            "title": "Ecosystem",
+            "type": "string"
+          },
+          "first_seen_at": {
+            "format": "date-time",
+            "title": "First Seen At",
+            "type": "string"
+          },
+          "fixed_version": {
+            "title": "Fixed Version",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "package_name": {
+            "title": "Package Name",
+            "type": "string"
+          },
+          "reference_url": {
+            "title": "Reference Url",
+            "type": "string"
+          },
+          "repository_full_name": {
+            "title": "Repository Full Name",
+            "type": "string"
+          },
+          "repository_id": {
+            "format": "uuid",
+            "title": "Repository Id",
+            "type": "string"
+          },
+          "resolved_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resolved At"
+          },
+          "severity": {
+            "title": "Severity",
+            "type": "string"
+          },
+          "snoozed_until": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Snoozed Until"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "summary": {
+            "title": "Summary",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "advisory_id",
+          "affected_version",
+          "ecosystem",
+          "first_seen_at",
+          "fixed_version",
+          "id",
+          "package_name",
+          "reference_url",
+          "repository_full_name",
+          "repository_id",
+          "resolved_at",
+          "severity",
+          "snoozed_until",
+          "source",
+          "status",
+          "summary",
+          "title"
+        ],
+        "title": "SecurityAlertOut",
+        "type": "object"
+      },
+      "SecurityAlertUpdateIn": {
+        "properties": {
+          "snooze_days": {
+            "anyOf": [
+              {
+                "maximum": 90,
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Snooze Days"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "title": "SecurityAlertUpdateIn",
         "type": "object"
       },
       "SessionOut": {
@@ -2700,16 +4839,16 @@
           }
         },
         "required": [
-          "id",
+          "auth_method",
+          "created_at",
           "device_label",
           "device_type",
-          "auth_method",
+          "expires_at",
+          "id",
           "ip_address",
           "is_current",
-          "remember_me",
-          "created_at",
           "last_active_at",
-          "expires_at"
+          "remember_me"
         ],
         "title": "SessionOut",
         "type": "object"
@@ -2748,11 +4887,13 @@
           }
         },
         "required": [
+          "availability_note",
+          "availability_status",
           "contact_email",
-          "whatsapp_number",
-          "whatsapp_url",
           "location",
-          "prefer_whatsapp_on_contact"
+          "prefer_whatsapp_on_contact",
+          "whatsapp_number",
+          "whatsapp_url"
         ],
         "title": "SiteSettingsOut",
         "type": "object"
@@ -2798,6 +4939,681 @@
         "title": "SiteSettingsUpdateIn",
         "type": "object"
       },
+      "StandaloneInvoiceCreateIn": {
+        "properties": {
+          "amount": {
+            "maximum": 9999999999.99,
+            "minimum": 0.01,
+            "multipleOf": 0.01,
+            "title": "Amount",
+            "type": "number"
+          },
+          "currency": {
+            "default": "USD",
+            "title": "Currency",
+            "type": "string"
+          },
+          "description": {
+            "default": "",
+            "title": "Description",
+            "type": "string"
+          },
+          "due_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due Date"
+          },
+          "organization_id": {
+            "format": "uuid",
+            "title": "Organization Id",
+            "type": "string"
+          },
+          "payment_url": {
+            "default": "",
+            "title": "Payment Url",
+            "type": "string"
+          },
+          "project_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Project Id"
+          },
+          "status": {
+            "default": "DRAFT",
+            "title": "Status",
+            "type": "string"
+          },
+          "title": {
+            "maxLength": 200,
+            "minLength": 2,
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "organization_id",
+          "title",
+          "amount"
+        ],
+        "title": "StandaloneInvoiceCreateIn",
+        "type": "object"
+      },
+      "StandaloneInvoiceUpdateIn": {
+        "properties": {
+          "amount": {
+            "anyOf": [
+              {
+                "maximum": 9999999999.99,
+                "minimum": 0.01,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "multipleOf": 0.01,
+            "title": "Amount"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "due_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due Date"
+          },
+          "payment_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Payment Url"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
+        "title": "StandaloneInvoiceUpdateIn",
+        "type": "object"
+      },
+      "StandaloneTaskCreateIn": {
+        "additionalProperties": false,
+        "properties": {
+          "category": {
+            "default": "BUILD",
+            "title": "Category",
+            "type": "string"
+          },
+          "description": {
+            "default": "",
+            "title": "Description",
+            "type": "string"
+          },
+          "due_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due Date"
+          },
+          "duration_minutes": {
+            "default": 60,
+            "maximum": 1440,
+            "minimum": 5,
+            "title": "Duration Minutes",
+            "type": "integer"
+          },
+          "internal_notes": {
+            "default": "",
+            "title": "Internal Notes",
+            "type": "string"
+          },
+          "is_client_visible": {
+            "default": false,
+            "title": "Is Client Visible",
+            "type": "boolean"
+          },
+          "milestone_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Milestone Id"
+          },
+          "plan_goal_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plan Goal Id"
+          },
+          "priority": {
+            "default": "MEDIUM",
+            "title": "Priority",
+            "type": "string"
+          },
+          "project_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Project Id"
+          },
+          "scheduled_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scheduled Date"
+          },
+          "start_time": {
+            "anyOf": [
+              {
+                "format": "time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start Time"
+          },
+          "status": {
+            "default": "BACKLOG",
+            "title": "Status",
+            "type": "string"
+          },
+          "title": {
+            "maxLength": 220,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title"
+        ],
+        "title": "StandaloneTaskCreateIn",
+        "type": "object"
+      },
+      "StandaloneTaskUpdateIn": {
+        "additionalProperties": false,
+        "properties": {
+          "category": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category"
+          },
+          "clear_due_date": {
+            "default": false,
+            "title": "Clear Due Date",
+            "type": "boolean"
+          },
+          "clear_plan_goal": {
+            "default": false,
+            "title": "Clear Plan Goal",
+            "type": "boolean"
+          },
+          "clear_project": {
+            "default": false,
+            "title": "Clear Project",
+            "type": "boolean"
+          },
+          "clear_scheduled_date": {
+            "default": false,
+            "title": "Clear Scheduled Date",
+            "type": "boolean"
+          },
+          "clear_start_time": {
+            "default": false,
+            "title": "Clear Start Time",
+            "type": "boolean"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "due_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due Date"
+          },
+          "duration_minutes": {
+            "anyOf": [
+              {
+                "maximum": 1440,
+                "minimum": 5,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration Minutes"
+          },
+          "internal_notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Internal Notes"
+          },
+          "is_client_visible": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Is Client Visible"
+          },
+          "milestone_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Milestone Id"
+          },
+          "plan_goal_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plan Goal Id"
+          },
+          "priority": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Priority"
+          },
+          "project_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Project Id"
+          },
+          "scheduled_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scheduled Date"
+          },
+          "start_time": {
+            "anyOf": [
+              {
+                "format": "time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start Time"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
+        "title": "StandaloneTaskUpdateIn",
+        "type": "object"
+      },
+      "SubtaskCreateIn": {
+        "additionalProperties": false,
+        "properties": {
+          "depends_on_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Depends On Id"
+          },
+          "duration_minutes": {
+            "default": 30,
+            "maximum": 1440,
+            "minimum": 5,
+            "title": "Duration Minutes",
+            "type": "integer"
+          },
+          "notes": {
+            "default": "",
+            "title": "Notes",
+            "type": "string"
+          },
+          "order": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Order"
+          },
+          "status": {
+            "default": "BACKLOG",
+            "title": "Status",
+            "type": "string"
+          },
+          "title": {
+            "maxLength": 220,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title"
+        ],
+        "title": "SubtaskCreateIn",
+        "type": "object"
+      },
+      "SubtaskOut": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "depends_on_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Depends On Id"
+          },
+          "duration_minutes": {
+            "title": "Duration Minutes",
+            "type": "integer"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "notes": {
+            "title": "Notes",
+            "type": "string"
+          },
+          "order": {
+            "title": "Order",
+            "type": "integer"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "task_id": {
+            "format": "uuid",
+            "title": "Task Id",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "created_at",
+          "depends_on_id",
+          "duration_minutes",
+          "id",
+          "notes",
+          "order",
+          "status",
+          "task_id",
+          "title",
+          "updated_at"
+        ],
+        "title": "SubtaskOut",
+        "type": "object"
+      },
+      "SubtaskUpdateIn": {
+        "additionalProperties": false,
+        "properties": {
+          "clear_depends_on": {
+            "default": false,
+            "title": "Clear Depends On",
+            "type": "boolean"
+          },
+          "depends_on_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Depends On Id"
+          },
+          "duration_minutes": {
+            "anyOf": [
+              {
+                "maximum": 1440,
+                "minimum": 5,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration Minutes"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "order": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Order"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
+        "title": "SubtaskUpdateIn",
+        "type": "object"
+      },
       "TaskCommentCreateIn": {
         "properties": {
           "body": {
@@ -2839,11 +5655,11 @@
           }
         },
         "required": [
-          "id",
           "author_name",
           "author_role",
           "body",
-          "created_at"
+          "created_at",
+          "id"
         ],
         "title": "TaskCommentOut",
         "type": "object"
@@ -2910,6 +5726,185 @@
           "title"
         ],
         "title": "TaskCreateIn",
+        "type": "object"
+      },
+      "TaskDetailOut": {
+        "properties": {
+          "category": {
+            "title": "Category",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "due_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due Date"
+          },
+          "duration_minutes": {
+            "title": "Duration Minutes",
+            "type": "integer"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "internal_notes": {
+            "title": "Internal Notes",
+            "type": "string"
+          },
+          "is_client_visible": {
+            "title": "Is Client Visible",
+            "type": "boolean"
+          },
+          "milestone_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Milestone Id"
+          },
+          "organization_name": {
+            "title": "Organization Name",
+            "type": "string"
+          },
+          "plan_goal_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plan Goal Id"
+          },
+          "plan_goal_title": {
+            "title": "Plan Goal Title",
+            "type": "string"
+          },
+          "priority": {
+            "title": "Priority",
+            "type": "string"
+          },
+          "project_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Project Id"
+          },
+          "project_name": {
+            "title": "Project Name",
+            "type": "string"
+          },
+          "scheduled_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scheduled Date"
+          },
+          "start_time": {
+            "anyOf": [
+              {
+                "format": "time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start Time"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "subtasks": {
+            "items": {
+              "$ref": "#/components/schemas/SubtaskOut"
+            },
+            "title": "Subtasks",
+            "type": "array"
+          },
+          "subtasks_done": {
+            "default": 0,
+            "title": "Subtasks Done",
+            "type": "integer"
+          },
+          "subtasks_total": {
+            "default": 0,
+            "title": "Subtasks Total",
+            "type": "integer"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "category",
+          "created_at",
+          "description",
+          "due_date",
+          "duration_minutes",
+          "id",
+          "internal_notes",
+          "is_client_visible",
+          "milestone_id",
+          "organization_name",
+          "plan_goal_id",
+          "plan_goal_title",
+          "priority",
+          "project_id",
+          "project_name",
+          "scheduled_date",
+          "start_time",
+          "status",
+          "subtasks",
+          "subtasks_done",
+          "subtasks_total",
+          "title",
+          "updated_at"
+        ],
+        "title": "TaskDetailOut",
         "type": "object"
       },
       "TaskUpdateIn": {
@@ -3074,14 +6069,16 @@
           }
         },
         "required": [
-          "id",
           "author_name",
           "author_role",
           "company",
-          "quote",
-          "featured_order",
-          "status",
           "created_at",
+          "featured_order",
+          "id",
+          "project_id",
+          "project_name",
+          "quote",
+          "status",
           "updated_at"
         ],
         "title": "TestimonialAdminOut",
@@ -3216,12 +6213,13 @@
           }
         },
         "required": [
-          "id",
           "author_name",
           "author_role",
           "company",
-          "quote",
-          "featured_order"
+          "featured_order",
+          "id",
+          "project_name",
+          "quote"
         ],
         "title": "TestimonialPublicOut",
         "type": "object"
@@ -3312,12 +6310,400 @@
         },
         "required": [
           "access",
-          "refresh",
-          "session_id",
           "expires_at",
+          "refresh",
+          "remember_me",
+          "session_id",
           "user"
         ],
         "title": "TokenPairOut",
+        "type": "object"
+      },
+      "TrackedRepositoryDetailOut": {
+        "properties": {
+          "alerts": {
+            "items": {
+              "$ref": "#/components/schemas/SecurityAlertOut"
+            },
+            "title": "Alerts",
+            "type": "array"
+          },
+          "auto_scan_enabled": {
+            "title": "Auto Scan Enabled",
+            "type": "boolean"
+          },
+          "critical_or_high_alerts_count": {
+            "title": "Critical Or High Alerts Count",
+            "type": "integer"
+          },
+          "default_branch": {
+            "title": "Default Branch",
+            "type": "string"
+          },
+          "dependencies": {
+            "items": {
+              "$ref": "#/components/schemas/PackageDependencyOut"
+            },
+            "title": "Dependencies",
+            "type": "array"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "full_name": {
+            "title": "Full Name",
+            "type": "string"
+          },
+          "homepage": {
+            "title": "Homepage",
+            "type": "string"
+          },
+          "html_url": {
+            "title": "Html Url",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "is_archived": {
+            "title": "Is Archived",
+            "type": "boolean"
+          },
+          "is_monitored": {
+            "title": "Is Monitored",
+            "type": "boolean"
+          },
+          "is_private": {
+            "title": "Is Private",
+            "type": "boolean"
+          },
+          "last_scan_error": {
+            "title": "Last Scan Error",
+            "type": "string"
+          },
+          "last_scan_status": {
+            "title": "Last Scan Status",
+            "type": "string"
+          },
+          "last_scanned_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Scanned At"
+          },
+          "linked_project_names": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Linked Project Names",
+            "type": "array"
+          },
+          "major_upgrades_count": {
+            "title": "Major Upgrades Count",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "open_alerts_count": {
+            "title": "Open Alerts Count",
+            "type": "integer"
+          },
+          "outdated_dependencies": {
+            "title": "Outdated Dependencies",
+            "type": "integer"
+          },
+          "primary_language": {
+            "title": "Primary Language",
+            "type": "string"
+          },
+          "pushed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pushed At"
+          },
+          "stargazers_count": {
+            "title": "Stargazers Count",
+            "type": "integer"
+          },
+          "total_dependencies": {
+            "title": "Total Dependencies",
+            "type": "integer"
+          },
+          "vulnerable_dependencies": {
+            "title": "Vulnerable Dependencies",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "alerts",
+          "auto_scan_enabled",
+          "critical_or_high_alerts_count",
+          "default_branch",
+          "dependencies",
+          "description",
+          "full_name",
+          "homepage",
+          "html_url",
+          "id",
+          "is_archived",
+          "is_monitored",
+          "is_private",
+          "last_scan_error",
+          "last_scan_status",
+          "last_scanned_at",
+          "linked_project_names",
+          "major_upgrades_count",
+          "name",
+          "open_alerts_count",
+          "outdated_dependencies",
+          "primary_language",
+          "pushed_at",
+          "stargazers_count",
+          "total_dependencies",
+          "vulnerable_dependencies"
+        ],
+        "title": "TrackedRepositoryDetailOut",
+        "type": "object"
+      },
+      "TrackedRepositorySummaryOut": {
+        "properties": {
+          "auto_scan_enabled": {
+            "title": "Auto Scan Enabled",
+            "type": "boolean"
+          },
+          "critical_or_high_alerts_count": {
+            "title": "Critical Or High Alerts Count",
+            "type": "integer"
+          },
+          "default_branch": {
+            "title": "Default Branch",
+            "type": "string"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "full_name": {
+            "title": "Full Name",
+            "type": "string"
+          },
+          "homepage": {
+            "title": "Homepage",
+            "type": "string"
+          },
+          "html_url": {
+            "title": "Html Url",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "is_archived": {
+            "title": "Is Archived",
+            "type": "boolean"
+          },
+          "is_monitored": {
+            "title": "Is Monitored",
+            "type": "boolean"
+          },
+          "is_private": {
+            "title": "Is Private",
+            "type": "boolean"
+          },
+          "last_scan_error": {
+            "title": "Last Scan Error",
+            "type": "string"
+          },
+          "last_scan_status": {
+            "title": "Last Scan Status",
+            "type": "string"
+          },
+          "last_scanned_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Scanned At"
+          },
+          "linked_project_names": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Linked Project Names",
+            "type": "array"
+          },
+          "major_upgrades_count": {
+            "title": "Major Upgrades Count",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "open_alerts_count": {
+            "title": "Open Alerts Count",
+            "type": "integer"
+          },
+          "outdated_dependencies": {
+            "title": "Outdated Dependencies",
+            "type": "integer"
+          },
+          "primary_language": {
+            "title": "Primary Language",
+            "type": "string"
+          },
+          "pushed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pushed At"
+          },
+          "stargazers_count": {
+            "title": "Stargazers Count",
+            "type": "integer"
+          },
+          "total_dependencies": {
+            "title": "Total Dependencies",
+            "type": "integer"
+          },
+          "vulnerable_dependencies": {
+            "title": "Vulnerable Dependencies",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "auto_scan_enabled",
+          "critical_or_high_alerts_count",
+          "default_branch",
+          "description",
+          "full_name",
+          "homepage",
+          "html_url",
+          "id",
+          "is_archived",
+          "is_monitored",
+          "is_private",
+          "last_scan_error",
+          "last_scan_status",
+          "last_scanned_at",
+          "linked_project_names",
+          "major_upgrades_count",
+          "name",
+          "open_alerts_count",
+          "outdated_dependencies",
+          "primary_language",
+          "pushed_at",
+          "stargazers_count",
+          "total_dependencies",
+          "vulnerable_dependencies"
+        ],
+        "title": "TrackedRepositorySummaryOut",
+        "type": "object"
+      },
+      "TrackedRepositoryUpdateIn": {
+        "properties": {
+          "auto_scan_enabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Auto Scan Enabled"
+          },
+          "is_monitored": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Is Monitored"
+          }
+        },
+        "title": "TrackedRepositoryUpdateIn",
+        "type": "object"
+      },
+      "TrafficAnalyticsOut": {
+        "properties": {
+          "daily_views": {
+            "items": {
+              "$ref": "#/components/schemas/DailyViewsOut"
+            },
+            "title": "Daily Views",
+            "type": "array"
+          },
+          "days": {
+            "title": "Days",
+            "type": "integer"
+          },
+          "top_pages": {
+            "items": {
+              "$ref": "#/components/schemas/PathCountOut"
+            },
+            "title": "Top Pages",
+            "type": "array"
+          },
+          "top_referrers": {
+            "items": {
+              "$ref": "#/components/schemas/PathCountOut"
+            },
+            "title": "Top Referrers",
+            "type": "array"
+          },
+          "total_views": {
+            "title": "Total Views",
+            "type": "integer"
+          },
+          "visitor_days": {
+            "title": "Visitor Days",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "daily_views",
+          "days",
+          "top_pages",
+          "top_referrers",
+          "total_views",
+          "visitor_days"
+        ],
+        "title": "TrafficAnalyticsOut",
         "type": "object"
       },
       "UserOut": {
@@ -3345,11 +6731,11 @@
           }
         },
         "required": [
-          "id",
+          "avatar_url",
           "email",
           "full_name",
-          "role",
-          "avatar_url"
+          "id",
+          "role"
         ],
         "title": "UserOut",
         "type": "object"
@@ -3373,6 +6759,187 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/v1/admin/analytics/summary": {
+      "get": {
+        "operationId": "adminGetAnalyticsSummary",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "days",
+            "required": false,
+            "schema": {
+              "default": 30,
+              "title": "Days",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnalyticsSummaryOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "AdminJWTAuth": []
+          }
+        ],
+        "summary": "Get Analytics Summary",
+        "tags": [
+          "Admin Analytics"
+        ]
+      }
+    },
+    "/api/v1/admin/billing/invoices": {
+      "get": {
+        "operationId": "adminListBillingInvoices",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/BillingInvoiceItemOut"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "AdminJWTAuth": []
+          }
+        ],
+        "summary": "List Billing Invoices",
+        "tags": [
+          "Admin Proposals & Billing"
+        ]
+      },
+      "post": {
+        "operationId": "adminCreateStandaloneInvoice",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StandaloneInvoiceCreateIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingInvoiceItemOut"
+                }
+              }
+            },
+            "description": "Created"
+          }
+        },
+        "security": [
+          {
+            "AdminJWTAuth": []
+          }
+        ],
+        "summary": "Create Standalone Invoice",
+        "tags": [
+          "Admin Proposals & Billing"
+        ]
+      }
+    },
+    "/api/v1/admin/billing/invoices/{invoice_id}": {
+      "delete": {
+        "operationId": "adminDeleteStandaloneInvoice",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "invoice_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Invoice Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "security": [
+          {
+            "AdminJWTAuth": []
+          }
+        ],
+        "summary": "Delete Standalone Invoice",
+        "tags": [
+          "Admin Proposals & Billing"
+        ]
+      },
+      "patch": {
+        "operationId": "adminUpdateStandaloneInvoice",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "invoice_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Invoice Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StandaloneInvoiceUpdateIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingInvoiceItemOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "AdminJWTAuth": []
+          }
+        ],
+        "summary": "Update Standalone Invoice",
+        "tags": [
+          "Admin Proposals & Billing"
+        ]
+      }
+    },
     "/api/v1/admin/case-studies": {
       "get": {
         "operationId": "adminListCaseStudies",
@@ -4263,6 +7830,166 @@
         ]
       }
     },
+    "/api/v1/admin/plans": {
+      "get": {
+        "operationId": "adminListPlans",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "period_type",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Period Type"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PlanGoalOut"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "AdminJWTAuth": []
+          }
+        ],
+        "summary": "Admin List Plans",
+        "tags": [
+          "Admin Tasks & Plans"
+        ]
+      },
+      "post": {
+        "operationId": "adminCreatePlan",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlanGoalCreateIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanGoalOut"
+                }
+              }
+            },
+            "description": "Created"
+          }
+        },
+        "security": [
+          {
+            "AdminJWTAuth": []
+          }
+        ],
+        "summary": "Admin Create Plan",
+        "tags": [
+          "Admin Tasks & Plans"
+        ]
+      }
+    },
+    "/api/v1/admin/plans/{plan_id}": {
+      "delete": {
+        "operationId": "adminDeletePlan",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "plan_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Plan Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "security": [
+          {
+            "AdminJWTAuth": []
+          }
+        ],
+        "summary": "Admin Delete Plan",
+        "tags": [
+          "Admin Tasks & Plans"
+        ]
+      },
+      "patch": {
+        "operationId": "adminUpdatePlan",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "plan_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Plan Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlanGoalUpdateIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanGoalOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "AdminJWTAuth": []
+          }
+        ],
+        "summary": "Admin Update Plan",
+        "tags": [
+          "Admin Tasks & Plans"
+        ]
+      }
+    },
     "/api/v1/admin/projects": {
       "get": {
         "operationId": "adminListProjects",
@@ -4609,6 +8336,495 @@
         ]
       }
     },
+    "/api/v1/admin/proposals": {
+      "get": {
+        "operationId": "adminListProposals",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ProposalOut"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "AdminJWTAuth": []
+          }
+        ],
+        "summary": "List Proposals",
+        "tags": [
+          "Admin Proposals & Billing"
+        ]
+      },
+      "post": {
+        "operationId": "adminCreateProposal",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProposalCreateIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProposalOut"
+                }
+              }
+            },
+            "description": "Created"
+          }
+        },
+        "security": [
+          {
+            "AdminJWTAuth": []
+          }
+        ],
+        "summary": "Create Proposal",
+        "tags": [
+          "Admin Proposals & Billing"
+        ]
+      }
+    },
+    "/api/v1/admin/proposals/{proposal_id}": {
+      "delete": {
+        "operationId": "adminDeleteProposal",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "proposal_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Proposal Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "security": [
+          {
+            "AdminJWTAuth": []
+          }
+        ],
+        "summary": "Delete Proposal",
+        "tags": [
+          "Admin Proposals & Billing"
+        ]
+      },
+      "patch": {
+        "operationId": "adminUpdateProposal",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "proposal_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Proposal Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProposalUpdateIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProposalOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "AdminJWTAuth": []
+          }
+        ],
+        "summary": "Update Proposal",
+        "tags": [
+          "Admin Proposals & Billing"
+        ]
+      }
+    },
+    "/api/v1/admin/proposals/{proposal_id}/convert": {
+      "post": {
+        "operationId": "adminConvertProposalToProject",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "proposal_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Proposal Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProposalConvertOut"
+                }
+              }
+            },
+            "description": "Created"
+          }
+        },
+        "security": [
+          {
+            "AdminJWTAuth": []
+          }
+        ],
+        "summary": "Convert Proposal To Project",
+        "tags": [
+          "Admin Proposals & Billing"
+        ]
+      }
+    },
+    "/api/v1/admin/repos": {
+      "get": {
+        "operationId": "adminListTrackedRepos",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/TrackedRepositorySummaryOut"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "AdminJWTAuth": []
+          }
+        ],
+        "summary": "List Tracked Repos",
+        "tags": [
+          "Admin Repos & Watchdog"
+        ]
+      }
+    },
+    "/api/v1/admin/repos/alerts": {
+      "get": {
+        "operationId": "adminListSecurityAlerts",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Status",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SecurityAlertOut"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "AdminJWTAuth": []
+          }
+        ],
+        "summary": "List Security Alerts",
+        "tags": [
+          "Admin Repos & Watchdog"
+        ]
+      }
+    },
+    "/api/v1/admin/repos/alerts/{alert_id}": {
+      "patch": {
+        "operationId": "adminUpdateSecurityAlert",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "alert_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Alert Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SecurityAlertUpdateIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SecurityAlertOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "AdminJWTAuth": []
+          }
+        ],
+        "summary": "Update Security Alert",
+        "tags": [
+          "Admin Repos & Watchdog"
+        ]
+      }
+    },
+    "/api/v1/admin/repos/scan-all": {
+      "post": {
+        "operationId": "adminScanAllTrackedRepos",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScanAllReposOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "AdminJWTAuth": []
+          }
+        ],
+        "summary": "Scan All Repos Endpoint",
+        "tags": [
+          "Admin Repos & Watchdog"
+        ]
+      }
+    },
+    "/api/v1/admin/repos/sync": {
+      "post": {
+        "operationId": "adminSyncTrackedRepos",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "include_forks",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Include Forks",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RepoSyncOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "AdminJWTAuth": []
+          }
+        ],
+        "summary": "Sync Repos Endpoint",
+        "tags": [
+          "Admin Repos & Watchdog"
+        ]
+      }
+    },
+    "/api/v1/admin/repos/{repo_id}": {
+      "get": {
+        "operationId": "adminGetTrackedRepo",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "repo_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Repo Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrackedRepositoryDetailOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "AdminJWTAuth": []
+          }
+        ],
+        "summary": "Get Tracked Repo",
+        "tags": [
+          "Admin Repos & Watchdog"
+        ]
+      },
+      "patch": {
+        "operationId": "adminUpdateTrackedRepo",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "repo_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Repo Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TrackedRepositoryUpdateIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrackedRepositorySummaryOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "AdminJWTAuth": []
+          }
+        ],
+        "summary": "Update Tracked Repo",
+        "tags": [
+          "Admin Repos & Watchdog"
+        ]
+      }
+    },
+    "/api/v1/admin/repos/{repo_id}/scan": {
+      "post": {
+        "operationId": "adminScanTrackedRepo",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "repo_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Repo Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RepoScanResultOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "AdminJWTAuth": []
+          }
+        ],
+        "summary": "Scan Single Repo Endpoint",
+        "tags": [
+          "Admin Repos & Watchdog"
+        ]
+      }
+    },
     "/api/v1/admin/site-settings": {
       "get": {
         "operationId": "adminGetSiteSettings",
@@ -4671,6 +8887,299 @@
         ]
       }
     },
+    "/api/v1/admin/subtasks/{subtask_id}": {
+      "delete": {
+        "operationId": "adminDeleteSubtask",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "subtask_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Subtask Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "security": [
+          {
+            "AdminJWTAuth": []
+          }
+        ],
+        "summary": "Admin Delete Subtask",
+        "tags": [
+          "Admin Tasks & Plans"
+        ]
+      },
+      "patch": {
+        "operationId": "adminUpdateSubtask",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "subtask_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Subtask Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SubtaskUpdateIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubtaskOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "AdminJWTAuth": []
+          }
+        ],
+        "summary": "Admin Update Subtask",
+        "tags": [
+          "Admin Tasks & Plans"
+        ]
+      }
+    },
+    "/api/v1/admin/tasks": {
+      "get": {
+        "operationId": "adminListTasks",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "day",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Day"
+            }
+          },
+          {
+            "in": "query",
+            "name": "start_date",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Start Date"
+            }
+          },
+          {
+            "in": "query",
+            "name": "end_date",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "End Date"
+            }
+          },
+          {
+            "in": "query",
+            "name": "project_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Project Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "plan_goal_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Plan Goal Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "category",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Category"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "in": "query",
+            "name": "priority",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Priority"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Q"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/TaskDetailOut"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "AdminJWTAuth": []
+          }
+        ],
+        "summary": "Admin List Tasks",
+        "tags": [
+          "Admin Tasks & Plans"
+        ]
+      },
+      "post": {
+        "operationId": "adminCreateTaskStandalone",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StandaloneTaskCreateIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskDetailOut"
+                }
+              }
+            },
+            "description": "Created"
+          }
+        },
+        "security": [
+          {
+            "AdminJWTAuth": []
+          }
+        ],
+        "summary": "Admin Create Task Standalone",
+        "tags": [
+          "Admin Tasks & Plans"
+        ]
+      }
+    },
     "/api/v1/admin/tasks/{task_id}": {
       "delete": {
         "operationId": "adminDeleteTask",
@@ -4698,7 +9207,43 @@
         ],
         "summary": "Admin Delete Task",
         "tags": [
-          "Admin Projects"
+          "Admin Tasks & Plans"
+        ]
+      },
+      "get": {
+        "operationId": "adminGetTask",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "task_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Task Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskDetailOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "AdminJWTAuth": []
+          }
+        ],
+        "summary": "Admin Get Task",
+        "tags": [
+          "Admin Tasks & Plans"
         ]
       },
       "patch": {
@@ -4744,7 +9289,103 @@
         ],
         "summary": "Admin Update Task",
         "tags": [
-          "Admin Projects"
+          "Admin Tasks & Plans"
+        ]
+      }
+    },
+    "/api/v1/admin/tasks/{task_id}/details": {
+      "patch": {
+        "operationId": "adminPatchTaskDetails",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "task_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Task Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StandaloneTaskUpdateIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskDetailOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "AdminJWTAuth": []
+          }
+        ],
+        "summary": "Admin Patch Task Details",
+        "tags": [
+          "Admin Tasks & Plans"
+        ]
+      }
+    },
+    "/api/v1/admin/tasks/{task_id}/subtasks": {
+      "post": {
+        "operationId": "adminCreateSubtask",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "task_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Task Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SubtaskCreateIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubtaskOut"
+                }
+              }
+            },
+            "description": "Created"
+          }
+        },
+        "security": [
+          {
+            "AdminJWTAuth": []
+          }
+        ],
+        "summary": "Admin Create Subtask",
+        "tags": [
+          "Admin Tasks & Plans"
         ]
       }
     },
@@ -4888,6 +9529,204 @@
         "summary": "Admin Update Testimonial",
         "tags": [
           "Admin Content"
+        ]
+      }
+    },
+    "/api/v1/admin/uptime": {
+      "get": {
+        "operationId": "adminListUptimeMonitors",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/EndpointMonitorOut"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "AdminJWTAuth": []
+          }
+        ],
+        "summary": "List Uptime Monitors",
+        "tags": [
+          "Admin Repos & Watchdog"
+        ]
+      },
+      "post": {
+        "operationId": "adminCreateUptimeMonitor",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EndpointMonitorCreateIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EndpointMonitorOut"
+                }
+              }
+            },
+            "description": "Created"
+          }
+        },
+        "security": [
+          {
+            "AdminJWTAuth": []
+          }
+        ],
+        "summary": "Create Uptime Monitor",
+        "tags": [
+          "Admin Repos & Watchdog"
+        ]
+      }
+    },
+    "/api/v1/admin/uptime/sync": {
+      "post": {
+        "operationId": "adminSyncUptimeMonitors",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/EndpointMonitorOut"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "AdminJWTAuth": []
+          }
+        ],
+        "summary": "Sync And Check Uptime Monitors",
+        "tags": [
+          "Admin Repos & Watchdog"
+        ]
+      }
+    },
+    "/api/v1/admin/uptime/{monitor_id}": {
+      "delete": {
+        "operationId": "adminDeleteUptimeMonitor",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "monitor_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Monitor Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "security": [
+          {
+            "AdminJWTAuth": []
+          }
+        ],
+        "summary": "Delete Uptime Monitor",
+        "tags": [
+          "Admin Repos & Watchdog"
+        ]
+      }
+    },
+    "/api/v1/admin/uptime/{monitor_id}/check": {
+      "post": {
+        "operationId": "adminCheckUptimeMonitor",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "monitor_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Monitor Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EndpointMonitorOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "AdminJWTAuth": []
+          }
+        ],
+        "summary": "Check Single Uptime Monitor",
+        "tags": [
+          "Admin Repos & Watchdog"
+        ]
+      }
+    },
+    "/api/v1/analytics/pageview": {
+      "post": {
+        "operationId": "trackPageView",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PageViewIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageViewAckOut"
+                }
+              }
+            },
+            "description": "Accepted"
+          }
+        },
+        "summary": "Track Pageview",
+        "tags": [
+          "Public Analytics"
         ]
       }
     },
@@ -5737,6 +10576,33 @@
         ]
       }
     },
+    "/api/v1/portal/billing": {
+      "get": {
+        "operationId": "portalGetBilling",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PortalBillingOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "AuthenticatedJWTAuth": []
+          }
+        ],
+        "summary": "Portal Get Billing",
+        "tags": [
+          "Client Portal"
+        ]
+      }
+    },
     "/api/v1/portal/milestones/{milestone_id}/approve": {
       "post": {
         "operationId": "portalApproveMilestone",
@@ -5935,6 +10801,80 @@
         "summary": "Portal Create Task Comment",
         "tags": [
           "Client Portal"
+        ]
+      }
+    },
+    "/api/v1/proposals/{public_token}": {
+      "get": {
+        "operationId": "publicGetProposal",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "public_token",
+            "required": true,
+            "schema": {
+              "title": "Public Token",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicProposalOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Public Get Proposal",
+        "tags": [
+          "Public Proposals"
+        ]
+      }
+    },
+    "/api/v1/proposals/{public_token}/respond": {
+      "post": {
+        "operationId": "publicRespondProposal",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "public_token",
+            "required": true,
+            "schema": {
+              "title": "Public Token",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProposalRespondIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicProposalOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Public Respond Proposal",
+        "tags": [
+          "Public Proposals"
         ]
       }
     }

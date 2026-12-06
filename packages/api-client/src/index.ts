@@ -37,9 +37,43 @@ export type MilestoneCreateIn = Schemas["MilestoneCreateIn"];
 export type ProjectDocumentOut = Schemas["ProjectDocumentOut"];
 export type AdminTaskOut = Schemas["AdminTaskOut"];
 export type TaskCreateIn = Schemas["TaskCreateIn"];
+export type TaskDetailOut = Schemas["TaskDetailOut"];
+export type SubtaskOut = Schemas["SubtaskOut"];
+export type SubtaskCreateIn = Schemas["SubtaskCreateIn"];
+export type SubtaskUpdateIn = Schemas["SubtaskUpdateIn"];
+export type StandaloneTaskCreateIn = Schemas["StandaloneTaskCreateIn"];
+export type StandaloneTaskUpdateIn = Schemas["StandaloneTaskUpdateIn"];
+export type PlanGoalOut = Schemas["PlanGoalOut"];
+export type PlanGoalCreateIn = Schemas["PlanGoalCreateIn"];
+export type PlanGoalUpdateIn = Schemas["PlanGoalUpdateIn"];
 export type PortalProjectOut = Schemas["PortalProjectOut"];
+export type PortalEndpointStatusOut = Schemas["PortalEndpointStatusOut"];
+export type PortalBillingOut = Schemas["PortalBillingOut"];
+export type PortalProposalOut = Schemas["PortalProposalOut"];
+export type PortalStandaloneInvoiceOut = Schemas["PortalStandaloneInvoiceOut"];
 export type PortalTaskOut = Schemas["PortalTaskOut"];
 export type NotificationOut = Schemas["NotificationOut"];
+export type TrackedRepositorySummaryOut = Schemas["TrackedRepositorySummaryOut"];
+export type TrackedRepositoryDetailOut = Schemas["TrackedRepositoryDetailOut"];
+export type PackageDependencyOut = Schemas["PackageDependencyOut"];
+export type SecurityAlertOut = Schemas["SecurityAlertOut"];
+export type RepoSyncOut = Schemas["RepoSyncOut"];
+export type RepoScanResultOut = Schemas["RepoScanResultOut"];
+export type ScanAllReposOut = Schemas["ScanAllReposOut"];
+export type EndpointMonitorOut = Schemas["EndpointMonitorOut"];
+export type EndpointMonitorCreateIn = Schemas["EndpointMonitorCreateIn"];
+export type ProposalOut = Schemas["ProposalOut"];
+export type PublicProposalOut = Schemas["PublicProposalOut"];
+export type ProposalLineItemIn = Schemas["ProposalLineItemIn"];
+export type ProposalCreateIn = Schemas["ProposalCreateIn"];
+export type ProposalUpdateIn = Schemas["ProposalUpdateIn"];
+export type ProposalRespondIn = Schemas["ProposalRespondIn"];
+export type ProposalConvertOut = Schemas["ProposalConvertOut"];
+export type BillingInvoiceItemOut = Schemas["BillingInvoiceItemOut"];
+export type StandaloneInvoiceCreateIn = Schemas["StandaloneInvoiceCreateIn"];
+export type StandaloneInvoiceUpdateIn = Schemas["StandaloneInvoiceUpdateIn"];
+export type AnalyticsSummaryOut = Schemas["AnalyticsSummaryOut"];
+export type PageViewIn = Schemas["PageViewIn"];
 
 export class ApiError extends Error {
   readonly status: number;
@@ -59,25 +93,26 @@ export interface ApiClientOptions {
   fetchInit?: RequestInit;
 }
 
-function readEnv(key: string): string | undefined {
-  const proc = (
-    globalThis as { process?: { env?: Record<string, string | undefined> } }
-  ).process;
-  return proc?.env?.[key];
-}
+declare const process:
+  | { env?: Record<string, string | undefined> }
+  | undefined;
 
 export function getDefaultApiBaseUrl(): string {
+  const publicApiUrl =
+    typeof process !== "undefined" && process.env
+      ? process.env.NEXT_PUBLIC_API_URL
+      : undefined;
   if (typeof window === "undefined") {
-    return (
-      readEnv("API_INTERNAL_URL") ||
-      readEnv("NEXT_PUBLIC_API_URL") ||
-      "http://127.0.0.1:8000"
-    ).replace(/\/$/, "");
+    const internalApiUrl =
+      typeof process !== "undefined" && process.env
+        ? process.env.API_INTERNAL_URL
+        : undefined;
+    return (internalApiUrl || publicApiUrl || "http://127.0.0.1:8000").replace(
+      /\/$/,
+      "",
+    );
   }
-  return (readEnv("NEXT_PUBLIC_API_URL") || "http://localhost:8000").replace(
-    /\/$/,
-    "",
-  );
+  return (publicApiUrl || "http://localhost:8000").replace(/\/$/, "");
 }
 
 export function createApiClient(options: ApiClientOptions = {}) {
@@ -438,9 +473,212 @@ export function createApiClient(options: ApiClientOptions = {}) {
         method: "DELETE",
       }),
 
+    // Admin Repos, Dependency Watchdog & Uptime
+    adminListTrackedRepos: () =>
+      request<TrackedRepositorySummaryOut[]>("/api/v1/admin/repos"),
+    adminSyncTrackedRepos: (includeForks = false) =>
+      request<RepoSyncOut>(
+        `/api/v1/admin/repos/sync?include_forks=${includeForks ? "true" : "false"}`,
+        { method: "POST" },
+      ),
+    adminGetTrackedRepo: (repoId: string) =>
+      request<TrackedRepositoryDetailOut>(`/api/v1/admin/repos/${repoId}`),
+    adminUpdateTrackedRepo: (
+      repoId: string,
+      payload: Schemas["TrackedRepositoryUpdateIn"],
+    ) =>
+      request<TrackedRepositorySummaryOut>(`/api/v1/admin/repos/${repoId}`, {
+        method: "PATCH",
+        body: JSON.stringify(payload),
+      }),
+    adminScanTrackedRepo: (repoId: string) =>
+      request<RepoScanResultOut>(`/api/v1/admin/repos/${repoId}/scan`, {
+        method: "POST",
+      }),
+    adminScanAllTrackedRepos: () =>
+      request<ScanAllReposOut>("/api/v1/admin/repos/scan-all", {
+        method: "POST",
+      }),
+    adminListSecurityAlerts: (status = "") =>
+      request<SecurityAlertOut[]>(
+        `/api/v1/admin/repos/alerts${status ? `?status=${encodeURIComponent(status)}` : ""}`,
+      ),
+    adminUpdateSecurityAlert: (
+      alertId: string,
+      payload: Schemas["SecurityAlertUpdateIn"],
+    ) =>
+      request<SecurityAlertOut>(`/api/v1/admin/repos/alerts/${alertId}`, {
+        method: "PATCH",
+        body: JSON.stringify(payload),
+      }),
+    adminListUptimeMonitors: () =>
+      request<EndpointMonitorOut[]>("/api/v1/admin/uptime"),
+    adminCreateUptimeMonitor: (payload: EndpointMonitorCreateIn) =>
+      request<EndpointMonitorOut>("/api/v1/admin/uptime", {
+        method: "POST",
+        body: JSON.stringify(payload),
+      }),
+    adminSyncUptimeMonitors: () =>
+      request<EndpointMonitorOut[]>("/api/v1/admin/uptime/sync", {
+        method: "POST",
+      }),
+    adminCheckUptimeMonitor: (monitorId: string) =>
+      request<EndpointMonitorOut>(`/api/v1/admin/uptime/${monitorId}/check`, {
+        method: "POST",
+      }),
+    adminDeleteUptimeMonitor: (monitorId: string) =>
+      request<void>(`/api/v1/admin/uptime/${monitorId}`, {
+        method: "DELETE",
+      }),
+
+    // Admin Proposals & Unified Billing
+    adminListProposals: () =>
+      request<ProposalOut[]>("/api/v1/admin/proposals"),
+    adminCreateProposal: (payload: ProposalCreateIn) =>
+      request<ProposalOut>("/api/v1/admin/proposals", {
+        method: "POST",
+        body: JSON.stringify(payload),
+      }),
+    adminUpdateProposal: (proposalId: string, payload: ProposalUpdateIn) =>
+      request<ProposalOut>(`/api/v1/admin/proposals/${proposalId}`, {
+        method: "PATCH",
+        body: JSON.stringify(payload),
+      }),
+    adminDeleteProposal: (proposalId: string) =>
+      request<void>(`/api/v1/admin/proposals/${proposalId}`, {
+        method: "DELETE",
+      }),
+    adminConvertProposalToProject: (proposalId: string) =>
+      request<ProposalConvertOut>(
+        `/api/v1/admin/proposals/${proposalId}/convert`,
+        { method: "POST" },
+      ),
+    publicGetProposal: (publicToken: string) =>
+      request<PublicProposalOut>(
+        `/api/v1/proposals/${encodeURIComponent(publicToken)}`,
+      ),
+    publicRespondProposal: (publicToken: string, payload: ProposalRespondIn) =>
+      request<PublicProposalOut>(
+        `/api/v1/proposals/${encodeURIComponent(publicToken)}/respond`,
+        {
+          method: "POST",
+          body: JSON.stringify(payload),
+        },
+      ),
+    adminListBillingInvoices: () =>
+      request<BillingInvoiceItemOut[]>("/api/v1/admin/billing/invoices"),
+    adminCreateStandaloneInvoice: (payload: StandaloneInvoiceCreateIn) =>
+      request<BillingInvoiceItemOut>("/api/v1/admin/billing/invoices", {
+        method: "POST",
+        body: JSON.stringify(payload),
+      }),
+    adminUpdateStandaloneInvoice: (
+      invoiceId: string,
+      payload: StandaloneInvoiceUpdateIn,
+    ) =>
+      request<BillingInvoiceItemOut>(
+        `/api/v1/admin/billing/invoices/${invoiceId}`,
+        {
+          method: "PATCH",
+          body: JSON.stringify(payload),
+        },
+      ),
+    adminDeleteStandaloneInvoice: (invoiceId: string) =>
+      request<void>(`/api/v1/admin/billing/invoices/${invoiceId}`, {
+        method: "DELETE",
+      }),
+
+    // Tasks, Subtask Node Graph & Weekly/Monthly/Yearly Plans
+    adminListTasks: (params?: {
+      day?: string;
+      start_date?: string;
+      end_date?: string;
+      project_id?: string;
+      plan_goal_id?: string;
+      category?: string;
+      status?: string;
+      priority?: string;
+      q?: string;
+    }) => {
+      const sp = new URLSearchParams();
+      if (params) {
+        for (const [k, v] of Object.entries(params)) {
+          if (v) sp.set(k, v);
+        }
+      }
+      const qs = sp.toString();
+      return request<TaskDetailOut[]>(
+        `/api/v1/admin/tasks${qs ? `?${qs}` : ""}`,
+      );
+    },
+    adminCreateTaskStandalone: (payload: StandaloneTaskCreateIn) =>
+      request<TaskDetailOut>("/api/v1/admin/tasks", {
+        method: "POST",
+        body: JSON.stringify(payload),
+      }),
+    adminGetTask: (taskId: string) =>
+      request<TaskDetailOut>(`/api/v1/admin/tasks/${taskId}`),
+    adminPatchTaskDetails: (
+      taskId: string,
+      payload: Partial<StandaloneTaskUpdateIn>,
+    ) =>
+      request<TaskDetailOut>(`/api/v1/admin/tasks/${taskId}/details`, {
+        method: "PATCH",
+        body: JSON.stringify(payload),
+      }),
+    adminCreateSubtask: (taskId: string, payload: SubtaskCreateIn) =>
+      request<SubtaskOut>(`/api/v1/admin/tasks/${taskId}/subtasks`, {
+        method: "POST",
+        body: JSON.stringify(payload),
+      }),
+    adminUpdateSubtask: (
+      subtaskId: string,
+      payload: Partial<SubtaskUpdateIn>,
+    ) =>
+      request<SubtaskOut>(`/api/v1/admin/subtasks/${subtaskId}`, {
+        method: "PATCH",
+        body: JSON.stringify(payload),
+      }),
+    adminDeleteSubtask: (subtaskId: string) =>
+      request<void>(`/api/v1/admin/subtasks/${subtaskId}`, {
+        method: "DELETE",
+      }),
+    adminListPlans: (periodType?: string) =>
+      request<PlanGoalOut[]>(
+        `/api/v1/admin/plans${periodType ? `?period_type=${encodeURIComponent(periodType)}` : ""}`,
+      ),
+    adminCreatePlan: (payload: PlanGoalCreateIn) =>
+      request<PlanGoalOut>("/api/v1/admin/plans", {
+        method: "POST",
+        body: JSON.stringify(payload),
+      }),
+    adminUpdatePlan: (planId: string, payload: Partial<PlanGoalUpdateIn>) =>
+      request<PlanGoalOut>(`/api/v1/admin/plans/${planId}`, {
+        method: "PATCH",
+        body: JSON.stringify(payload),
+      }),
+    adminDeletePlan: (planId: string) =>
+      request<void>(`/api/v1/admin/plans/${planId}`, {
+        method: "DELETE",
+      }),
+
+    // Analytics
+    adminGetAnalyticsSummary: (days = 30) =>
+      request<AnalyticsSummaryOut>(
+        `/api/v1/admin/analytics/summary?days=${encodeURIComponent(String(days))}`,
+      ),
+    trackPageView: (path: string, referrer = "") =>
+      request<Schemas["PageViewAckOut"]>("/api/v1/analytics/pageview", {
+        method: "POST",
+        body: JSON.stringify({ path, referrer }),
+        keepalive: true,
+      }),
+
     // Client Portal
     portalListProjects: () =>
       request<PortalProjectOut[]>("/api/v1/portal/projects"),
+    portalGetBilling: () =>
+      request<PortalBillingOut>("/api/v1/portal/billing"),
     portalGetProject: (slug: string) =>
       request<PortalProjectOut>(
         `/api/v1/portal/projects/${encodeURIComponent(slug)}`,

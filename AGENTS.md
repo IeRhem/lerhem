@@ -18,9 +18,9 @@ leRhem (Rhema Joseph) — personal portfolio, freelance operating system, and cl
 
 ## Monorepo Architecture
 
-- `apps/web` — Public portfolio (`lerhem.dev`, Next.js 16 App Router, port `3000`). Primary goal: help visitors understand what's built or click "Get in touch."
-- `apps/dashboard` — Invite-only Admin OS & Client Portal (`portal.lerhem.dev`, Next.js 16 App Router, port `3001`).
-- `apps/api` — Django + Django Ninja backend & Django-Q2 worker (`api.lerhem.dev`, port `8000`, managed via `uv`).
+- `apps/web` — Public portfolio (`lerhem.space`, Next.js 16 App Router, port `3000`). Primary goal: help visitors understand what's built or click "Get in touch."
+- `apps/dashboard` — Invite-only Admin OS & Client Portal (`dash.lerhem.space`, Next.js 16 App Router, port `3001`).
+- `apps/api` — Django + Django Ninja backend & Django-Q2 worker (`api.lerhem.space`, port `8000`, managed via `uv`).
 - `packages/ui` (`@lerhem/ui`) — Single shared CSS-variable theme (`theme.css`) and hand-built accessible UI primitives.
 - `packages/api-client` (`@lerhem/api-client`) — OpenAPI-generated TypeScript types and typed API client from Django Ninja.
 - `packages/typescript-config` & `packages/eslint-config` — Shared tooling configs.
@@ -53,6 +53,11 @@ leRhem (Rhema Joseph) — personal portfolio, freelance operating system, and cl
 - `pnpm generate:api` — exports OpenAPI schema from `apps/api` and regenerates `@lerhem/api-client`
 
 Package manager is `pnpm` for JS/TS and `uv` for Python (`apps/api`).
+
+## Git & GitHub Workflow
+
+- At the end of every completed change or phase, once verification (`uv run python manage.py test`, `pnpm generate:api` when API schemas change, `pnpm lint`, and `pnpm build`) passes, stage and commit the changes with a clear, descriptive commit message and push them to the active GitHub branch (`git push`, or `git push -u origin <branch>` when pushing the active branch for the first time to establish an upstream).
+- Keep commits atomic per feature or phase and never commit `.env` files, secrets, or untracked scratch artifacts.
 
 <!-- BEGIN:nextjs-agent-feedback -->
 

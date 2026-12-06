@@ -11,6 +11,8 @@ import {
   IconDownload,
   IconExternalLink,
   IconFile,
+  IconFileDescription,
+  IconHeartbeat,
   IconLogout,
   IconProgress,
   IconReceipt,
@@ -90,11 +92,38 @@ function formatBytes(bytes: number): string {
 async function ClientPortalContent() {
   const { user, accessToken } = await requireSession();
   const api = createApiClient({ accessToken });
-  const [projects, notifications, sessions] = await Promise.all([
+  const [projects, billing, notifications, sessions] = await Promise.all([
     api.portalListProjects(),
+    api.portalGetBilling(),
     api.listNotifications(),
     api.listSessions(),
   ]);
+
+  const pendingApprovals = projects.flatMap((p) =>
+    p.milestones
+      .filter((m) => m.status === "COMPLETED" && !m.client_approved_at)
+      .map((m) => ({ projectName: p.name, milestone: m })),
+  );
+  const unpaidInvoices = projects.flatMap((p) =>
+    p.milestones
+      .filter((m) => m.invoice_status === "SENT" && m.payment_url)
+      .map((m) => ({
+        projectName: p.name,
+        currency: p.organization_currency || "USD",
+        milestone: m,
+      })),
+  );
+  const proposals = billing.proposals ?? [];
+  const standaloneInvoices = billing.standalone_invoices ?? [];
+  const pendingProposals = proposals.filter((p) => p.status === "SENT");
+  const unpaidStandaloneInvoices = standaloneInvoices.filter(
+    (inv) => inv.status === "SENT",
+  );
+  const hasActionItems =
+    pendingApprovals.length > 0 ||
+    unpaidInvoices.length > 0 ||
+    pendingProposals.length > 0 ||
+    unpaidStandaloneInvoices.length > 0;
 
   return (
     <div className="mx-auto max-w-5xl space-y-8 px-5 py-8 sm:px-8 sm:py-10">
@@ -133,6 +162,69 @@ async function ClientPortalContent() {
           </form>
         </div>
       </header>
+
+      {hasActionItems && (
+        <section
+          aria-label="Items needing your action"
+          className="rounded-2xl border border-secondary/35 bg-secondary/10 p-5 shadow-xs"
+        >
+          <p className="font-heading text-sm font-bold text-foreground">
+            Needs Your Action
+          </p>
+          <ul className="mt-2 space-y-1.5 text-xs text-muted-foreground">
+            {pendingProposals.map((proposal) => (
+              <li key={`prop-${proposal.id}`}>
+                <strong className="text-foreground">{proposal.title}</strong> —{" "}
+                Proposal ({formatMoney(proposal.total_amount, proposal.currency)}
+                ) is awaiting your review.{" "}
+                <Link
+                  href={`/proposals/${proposal.public_token}`}
+                  className="font-semibold text-secondary underline-offset-2 hover:underline"
+                >
+                  Review &amp; respond
+                </Link>
+              </li>
+            ))}
+            {pendingApprovals.map(({ projectName, milestone }) => (
+              <li key={`app-${milestone.id}`}>
+                <strong className="text-foreground">{projectName}</strong> —{" "}
+                &ldquo;{milestone.title}&rdquo; is completed and ready for your
+                approval below.
+              </li>
+            ))}
+            {unpaidInvoices.map(({ projectName, currency, milestone }) => (
+              <li key={`inv-${milestone.id}`}>
+                <strong className="text-foreground">{projectName}</strong> —
+                Invoice for &ldquo;{milestone.title}&rdquo; (
+                {formatMoney(milestone.invoice_amount, currency)}) is ready for
+                payment.
+              </li>
+            ))}
+            {unpaidStandaloneInvoices.map((inv) => (
+              <li key={`sinv-${inv.id}`}>
+                <strong className="text-foreground">
+                  {inv.invoice_number} · {inv.title}
+                </strong>{" "}
+                — {formatMoney(inv.amount, inv.currency)} is due
+                {inv.due_date ? ` (${inv.due_date})` : ""}.
+                {inv.payment_url ? (
+                  <>
+                    {" "}
+                    <a
+                      href={inv.payment_url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="font-semibold text-secondary underline-offset-2 hover:underline"
+                    >
+                      Pay now
+                    </a>
+                  </>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       {notifications.length > 0 && (
         <NotificationsInbox
@@ -211,45 +303,105 @@ async function ClientPortalContent() {
                       </p>
                     )}
 
-                    {(project.staging_url || project.production_url) && (
-                      <div className="flex flex-wrap gap-2.5 pt-1">
-                        {project.staging_url && (
-                          <a
-                            href={project.staging_url}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-background px-3 py-1.5 text-xs font-medium text-secondary hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-                          >
-                            <IconWorld
-                              size={14}
-                              stroke={1.75}
-                              aria-hidden="true"
-                            />
-                            <span>Staging Preview</span>
-                            <IconExternalLink
-                              size={12}
-                              stroke={2}
-                              aria-hidden="true"
-                            />
-                          </a>
-                        )}
-                        {project.production_url && (
-                          <a
-                            href={project.production_url}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1.5 rounded-lg bg-foreground px-3 py-1.5 text-xs font-semibold text-background hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-                          >
-                            <span>Live Production</span>
-                            <IconExternalLink
-                              size={12}
-                              stroke={2}
-                              aria-hidden="true"
-                            />
-                          </a>
-                        )}
-                      </div>
-                    )}
+                    {(project.staging_url || project.production_url) && (() => {
+                      const normUrl = (u?: string | null) =>
+                        (u ?? "").trim().replace(/\/+$/, "");
+                      const stagingTarget = normUrl(project.staging_url);
+                      const prodTarget = normUrl(project.production_url);
+                      const stagingMon = stagingTarget
+                        ? project.endpoints?.find(
+                            (e) =>
+                              e.environment === "STAGING" &&
+                              normUrl(e.url) === stagingTarget,
+                          )
+                        : undefined;
+                      const prodMon = prodTarget
+                        ? project.endpoints?.find(
+                            (e) =>
+                              e.environment === "PRODUCTION" &&
+                              normUrl(e.url) === prodTarget,
+                          )
+                        : undefined;
+                      return (
+                        <div className="flex flex-wrap items-center gap-2.5 pt-1">
+                          {project.staging_url && (
+                            <a
+                              href={project.staging_url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-background px-3 py-1.5 text-xs font-medium text-secondary hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                            >
+                              <IconWorld
+                                size={14}
+                                stroke={1.75}
+                                aria-hidden="true"
+                              />
+                              <span>Staging Preview</span>
+                              {stagingMon && stagingMon.is_up !== null && (
+                                <span
+                                  className={`ms-1 inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-semibold tabular-nums ${
+                                    stagingMon.is_up
+                                      ? "bg-primary/20 text-foreground"
+                                      : "bg-destructive/15 text-destructive"
+                                  }`}
+                                >
+                                  <IconHeartbeat
+                                    size={11}
+                                    stroke={2}
+                                    aria-hidden="true"
+                                  />
+                                  {stagingMon.is_up
+                                    ? stagingMon.last_latency_ms
+                                      ? `${stagingMon.last_latency_ms}ms`
+                                      : "Online"
+                                    : "Down"}
+                                </span>
+                              )}
+                              <IconExternalLink
+                                size={12}
+                                stroke={2}
+                                aria-hidden="true"
+                              />
+                            </a>
+                          )}
+                          {project.production_url && (
+                            <a
+                              href={project.production_url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1.5 rounded-lg bg-foreground px-3 py-1.5 text-xs font-semibold text-background hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                            >
+                              <span>Live Production</span>
+                              {prodMon && prodMon.is_up !== null && (
+                                <span
+                                  className={`ms-1 inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-semibold tabular-nums ${
+                                    prodMon.is_up
+                                      ? "bg-primary text-primary-foreground"
+                                      : "bg-destructive text-secondary-foreground"
+                                  }`}
+                                >
+                                  <IconHeartbeat
+                                    size={11}
+                                    stroke={2}
+                                    aria-hidden="true"
+                                  />
+                                  {prodMon.is_up
+                                    ? prodMon.last_latency_ms
+                                      ? `${prodMon.last_latency_ms}ms`
+                                      : "Online"
+                                    : "Down"}
+                                </span>
+                              )}
+                              <IconExternalLink
+                                size={12}
+                                stroke={2}
+                                aria-hidden="true"
+                              />
+                            </a>
+                          )}
+                        </div>
+                      );
+                    })()}
                   </div>
 
                   <div className="w-full shrink-0 space-y-2 sm:w-52 sm:text-end">
@@ -455,15 +607,60 @@ async function ClientPortalContent() {
                     aria-label="Deliverable tasks"
                     className="space-y-4 p-6 sm:p-8"
                   >
-                    <h3 className="font-heading text-lg font-semibold text-foreground">
-                      Active Deliverables
-                    </h3>
+                    <div className="flex items-center justify-between gap-2">
+                      <h3 className="font-heading text-lg font-semibold text-foreground">
+                        Active Deliverables
+                      </h3>
+                      {project.visible_tasks.length > 0 && (
+                        <StatusBadge tone="neutral" className="tabular-nums">
+                          {
+                            project.visible_tasks.filter(
+                              (t) => t.status === "DONE",
+                            ).length
+                          }
+                          /{project.visible_tasks.length} done
+                        </StatusBadge>
+                      )}
+                    </div>
                     {project.visible_tasks.length === 0 ? (
                       <p className="rounded-xl border border-dashed border-border p-4 text-sm text-muted-foreground">
                         No client-facing deliverables posted yet.
                       </p>
                     ) : (
                       <div className="space-y-4">
+                        <div className="flex flex-wrap items-center gap-2 text-[11px] font-medium text-muted-foreground tabular-nums">
+                          <span className="rounded-md bg-muted px-2 py-0.5">
+                            In Progress:{" "}
+                            <strong className="text-foreground">
+                              {
+                                project.visible_tasks.filter(
+                                  (t) => t.status === "IN_PROGRESS",
+                                ).length
+                              }
+                            </strong>
+                          </span>
+                          <span className="rounded-md bg-muted px-2 py-0.5">
+                            In Review:{" "}
+                            <strong className="text-foreground">
+                              {
+                                project.visible_tasks.filter(
+                                  (t) => t.status === "IN_REVIEW",
+                                ).length
+                              }
+                            </strong>
+                          </span>
+                          <span className="rounded-md bg-muted px-2 py-0.5">
+                            Done:{" "}
+                            <strong className="text-foreground">
+                              {
+                                project.visible_tasks.filter(
+                                  (t) => t.status === "DONE",
+                                ).length
+                              }
+                            </strong>
+                          </span>
+                        </div>
+
                         {project.visible_tasks.map((task) => (
                           <div
                             key={task.id}
@@ -473,7 +670,19 @@ async function ClientPortalContent() {
                               <h4 className="font-medium text-foreground break-words">
                                 {task.title}
                               </h4>
-                              <StatusBadge status={task.status} />
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                {task.due_date && (
+                                  <span className="inline-flex items-center gap-1 rounded-md border border-border px-2 py-0.5 text-[11px] text-muted-foreground tabular-nums">
+                                    <IconCalendar
+                                      size={11}
+                                      stroke={1.75}
+                                      aria-hidden="true"
+                                    />
+                                    {task.due_date}
+                                  </span>
+                                )}
+                                <StatusBadge status={task.status} />
+                              </div>
                             </div>
                             {task.description && (
                               <p className="mt-1.5 text-sm text-muted-foreground break-words">
@@ -564,6 +773,125 @@ async function ClientPortalContent() {
             );
           })}
         </div>
+      )}
+      {(proposals.length > 0 || standaloneInvoices.length > 0) && (
+        <section
+          aria-label="Proposals and standalone invoices"
+          className="grid grid-cols-1 gap-6 lg:grid-cols-2"
+        >
+          {proposals.length > 0 && (
+            <Card className="space-y-4 p-6 shadow-xs">
+              <div className="flex items-center gap-2">
+                <IconFileDescription
+                  size={18}
+                  stroke={1.75}
+                  className="text-secondary"
+                  aria-hidden="true"
+                />
+                <h2 className="font-heading text-lg font-semibold text-foreground">
+                  Proposals ({proposals.length})
+                </h2>
+              </div>
+              <ul className="space-y-3">
+                {proposals.map((prop) => (
+                  <li
+                    key={prop.id}
+                    className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-muted/20 p-4"
+                  >
+                    <div className="min-w-0 flex-1 space-y-1">
+                      <p className="text-sm font-semibold text-foreground break-words">
+                        {prop.title}
+                      </p>
+                      <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground tabular-nums">
+                        <span className="font-medium text-foreground">
+                          {formatMoney(prop.total_amount, prop.currency)}
+                        </span>
+                        {prop.valid_until && (
+                          <span>· Valid until {prop.valid_until}</span>
+                        )}
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <StatusBadge status={prop.status} />
+                      <Link
+                        href={`/proposals/${prop.public_token}`}
+                        className="inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-border bg-background px-3 py-1.5 text-xs font-medium text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                      >
+                        <span>
+                          {prop.status === "SENT" ? "Review" : "View"}
+                        </span>
+                        <IconExternalLink
+                          size={12}
+                          stroke={2}
+                          aria-hidden="true"
+                        />
+                      </Link>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </Card>
+          )}
+
+          {standaloneInvoices.length > 0 && (
+            <Card className="space-y-4 p-6 shadow-xs">
+              <div className="flex items-center gap-2">
+                <IconReceipt
+                  size={18}
+                  stroke={1.75}
+                  className="text-secondary"
+                  aria-hidden="true"
+                />
+                <h2 className="font-heading text-lg font-semibold text-foreground">
+                  Invoices &amp; Retainers ({standaloneInvoices.length})
+                </h2>
+              </div>
+              <ul className="space-y-3">
+                {standaloneInvoices.map((inv) => (
+                  <li
+                    key={inv.id}
+                    className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-muted/20 p-4"
+                  >
+                    <div className="min-w-0 flex-1 space-y-1">
+                      <p className="text-sm font-semibold text-foreground break-words">
+                        {inv.title}
+                      </p>
+                      <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground tabular-nums">
+                        <span className="font-mono text-[11px]">
+                          {inv.invoice_number}
+                        </span>
+                        <span className="font-medium text-foreground">
+                          · {formatMoney(inv.amount, inv.currency)}
+                        </span>
+                        {inv.due_date && <span>· Due {inv.due_date}</span>}
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <StatusBadge tone={invoiceTone(inv.status)}>
+                        {formatStatusLabel(inv.status)}
+                      </StatusBadge>
+                      {inv.payment_url && inv.status === "SENT" && (
+                        <a
+                          href={inv.payment_url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex min-h-8 items-center gap-1.5 rounded-lg bg-secondary px-3 py-1.5 text-xs font-semibold text-secondary-foreground hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                        >
+                          <IconCreditCard
+                            size={13}
+                            stroke={1.75}
+                            aria-hidden="true"
+                          />
+                          <span>Pay</span>
+                        </a>
+                      )}
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </Card>
+          )}
+        </section>
       )}
     </div>
   );

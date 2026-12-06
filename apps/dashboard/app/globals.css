@@ -1,8 +1,14 @@
 @import "@lerhem/ui/theme.css";
 
-/* Dashboard Operate-mode browser surfaces & fixed-header focus offset */
+/* Dashboard Operate-mode browser surfaces & sticky-header focus offset */
 html {
-  scroll-padding-block-start: 5.5rem;
+  scroll-padding-block-start: 4.5rem;
+}
+
+@media (min-width: 1024px) {
+  html {
+    scroll-padding-block-start: 4.5rem;
+  }
 }
 
 ::selection {

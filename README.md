@@ -6,9 +6,9 @@ Turborepo powering **leRhem** (Rhema Joseph): public portfolio, freelance operat
 
 | Path | Package | Port | Description |
 | :--- | :--- | :--- | :--- |
-| `apps/web` | `@lerhem/web` | `3000` | Public portfolio (`lerhem.dev`) — Next.js 16, Tailwind v4, Shiki Markdown, lead intake |
-| `apps/dashboard` | `@lerhem/dashboard` | `3001` | Admin OS & Client Portal (`portal.lerhem.dev`) — Next.js 16, HttpOnly JWT sessions |
-| `apps/api` | `@lerhem/api` | `8000` | Django + Django Ninja API & Django-Q2 background worker (`api.lerhem.dev`) |
+| `apps/web` | `@lerhem/web` | `3000` | Public portfolio (`lerhem.space`) — Next.js 16, Tailwind v4, Shiki Markdown, lead intake |
+| `apps/dashboard` | `@lerhem/dashboard` | `3001` | Admin OS & Client Portal (`dash.lerhem.space`) — Next.js 16, HttpOnly JWT sessions |
+| `apps/api` | `@lerhem/api` | `8000` | Django + Django Ninja API & Django-Q2 background worker (`api.lerhem.space`) |
 | `packages/ui` | `@lerhem/ui` | — | Single CSS-variable theme (`theme.css`) & hand-built accessible primitives |
 | `packages/api-client` | `@lerhem/api-client` | — | OpenAPI-generated TypeScript schema & typed API client |
 

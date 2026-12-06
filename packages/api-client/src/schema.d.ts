@@ -4,6 +4,59 @@
  */
 
 export interface paths {
+    "/api/v1/admin/analytics/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Analytics Summary */
+        get: operations["adminGetAnalyticsSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/billing/invoices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Billing Invoices */
+        get: operations["adminListBillingInvoices"];
+        put?: never;
+        /** Create Standalone Invoice */
+        post: operations["adminCreateStandaloneInvoice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/billing/invoices/{invoice_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete Standalone Invoice */
+        delete: operations["adminDeleteStandaloneInvoice"];
+        options?: never;
+        head?: never;
+        /** Update Standalone Invoice */
+        patch: operations["adminUpdateStandaloneInvoice"];
+        trace?: never;
+    };
     "/api/v1/admin/case-studies": {
         parameters: {
             query?: never;
@@ -300,6 +353,42 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/plans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Admin List Plans */
+        get: operations["adminListPlans"];
+        put?: never;
+        /** Admin Create Plan */
+        post: operations["adminCreatePlan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/plans/{plan_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Admin Delete Plan */
+        delete: operations["adminDeletePlan"];
+        options?: never;
+        head?: never;
+        /** Admin Update Plan */
+        patch: operations["adminUpdatePlan"];
+        trace?: never;
+    };
     "/api/v1/admin/projects": {
         parameters: {
             query?: never;
@@ -404,6 +493,179 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/proposals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Proposals */
+        get: operations["adminListProposals"];
+        put?: never;
+        /** Create Proposal */
+        post: operations["adminCreateProposal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/proposals/{proposal_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete Proposal */
+        delete: operations["adminDeleteProposal"];
+        options?: never;
+        head?: never;
+        /** Update Proposal */
+        patch: operations["adminUpdateProposal"];
+        trace?: never;
+    };
+    "/api/v1/admin/proposals/{proposal_id}/convert": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Convert Proposal To Project */
+        post: operations["adminConvertProposalToProject"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/repos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Tracked Repos */
+        get: operations["adminListTrackedRepos"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/repos/alerts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Security Alerts */
+        get: operations["adminListSecurityAlerts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/repos/alerts/{alert_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update Security Alert */
+        patch: operations["adminUpdateSecurityAlert"];
+        trace?: never;
+    };
+    "/api/v1/admin/repos/scan-all": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Scan All Repos Endpoint */
+        post: operations["adminScanAllTrackedRepos"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/repos/sync": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Sync Repos Endpoint */
+        post: operations["adminSyncTrackedRepos"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/repos/{repo_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Tracked Repo */
+        get: operations["adminGetTrackedRepo"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update Tracked Repo */
+        patch: operations["adminUpdateTrackedRepo"];
+        trace?: never;
+    };
+    "/api/v1/admin/repos/{repo_id}/scan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Scan Single Repo Endpoint */
+        post: operations["adminScanTrackedRepo"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/site-settings": {
         parameters: {
             query?: never;
@@ -422,7 +684,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/admin/tasks/{task_id}": {
+    "/api/v1/admin/subtasks/{subtask_id}": {
         parameters: {
             query?: never;
             header?: never;
@@ -432,12 +694,83 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
+        /** Admin Delete Subtask */
+        delete: operations["adminDeleteSubtask"];
+        options?: never;
+        head?: never;
+        /** Admin Update Subtask */
+        patch: operations["adminUpdateSubtask"];
+        trace?: never;
+    };
+    "/api/v1/admin/tasks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Admin List Tasks */
+        get: operations["adminListTasks"];
+        put?: never;
+        /** Admin Create Task Standalone */
+        post: operations["adminCreateTaskStandalone"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tasks/{task_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Admin Get Task */
+        get: operations["adminGetTask"];
+        put?: never;
+        post?: never;
         /** Admin Delete Task */
         delete: operations["adminDeleteTask"];
         options?: never;
         head?: never;
         /** Admin Update Task */
         patch: operations["adminUpdateTask"];
+        trace?: never;
+    };
+    "/api/v1/admin/tasks/{task_id}/details": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Admin Patch Task Details */
+        patch: operations["adminPatchTaskDetails"];
+        trace?: never;
+    };
+    "/api/v1/admin/tasks/{task_id}/subtasks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Admin Create Subtask */
+        post: operations["adminCreateSubtask"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/admin/testimonials": {
@@ -474,6 +807,92 @@ export interface paths {
         head?: never;
         /** Admin Update Testimonial */
         patch: operations["adminUpdateTestimonial"];
+        trace?: never;
+    };
+    "/api/v1/admin/uptime": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Uptime Monitors */
+        get: operations["adminListUptimeMonitors"];
+        put?: never;
+        /** Create Uptime Monitor */
+        post: operations["adminCreateUptimeMonitor"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/uptime/sync": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Sync And Check Uptime Monitors */
+        post: operations["adminSyncUptimeMonitors"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/uptime/{monitor_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete Uptime Monitor */
+        delete: operations["adminDeleteUptimeMonitor"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/uptime/{monitor_id}/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Check Single Uptime Monitor */
+        post: operations["adminCheckUptimeMonitor"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/analytics/pageview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Track Pageview */
+        post: operations["trackPageView"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/auth/change-password": {
@@ -903,6 +1322,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/portal/billing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Portal Get Billing */
+        get: operations["portalGetBilling"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/portal/milestones/{milestone_id}/approve": {
         parameters: {
             query?: never;
@@ -988,6 +1424,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/proposals/{public_token}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Public Get Proposal */
+        get: operations["publicGetProposal"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/proposals/{public_token}/respond": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Public Respond Proposal */
+        post: operations["publicRespondProposal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -998,7 +1468,7 @@ export interface components {
              * Avatar Url
              * @default
              */
-            avatar_url: string;
+            avatar_url?: string;
             /**
              * Email
              * Format: email
@@ -1021,31 +1491,66 @@ export interface components {
         AdminOverviewOut: {
             /** Active Projects */
             active_projects: number;
+            /**
+             * Critical Security Alerts
+             * @default 0
+             */
+            critical_security_alerts: number;
+            /**
+             * Down Monitors
+             * @default 0
+             */
+            down_monitors: number;
             /** New Inquiries */
             new_inquiries: number;
+            /**
+             * Open Security Alerts
+             * @default 0
+             */
+            open_security_alerts: number;
+            /**
+             * Open Tasks
+             * @default 0
+             */
+            open_tasks: number;
             /**
              * Outstanding Invoices Count
              * @default 0
              */
             outstanding_invoices_count: number;
             /**
+             * Overdue Tasks
+             * @default 0
+             */
+            overdue_tasks: number;
+            /**
              * Paid Invoices Count
              * @default 0
              */
             paid_invoices_count: number;
+            /**
+             * Pending Proposals
+             * @default 0
+             */
+            pending_proposals: number;
             /** Published Case Studies */
             published_case_studies: number;
             /** Published Journal Entries */
             published_journal_entries: number;
             /** Total Clients */
             total_clients: number;
+            /**
+             * Tracked Repos
+             * @default 0
+             */
+            tracked_repos: number;
             /** Unread Notifications */
             unread_notifications: number;
         };
         /** AdminProjectOut */
         AdminProjectOut: {
             /** Documents */
-            documents?: components["schemas"]["ProjectDocumentOut"][];
+            documents: components["schemas"]["ProjectDocumentOut"][];
             /**
              * Id
              * Format: uuid
@@ -1122,6 +1627,61 @@ export interface components {
              */
             updated_at: string;
         };
+        /** AnalyticsSummaryOut */
+        AnalyticsSummaryOut: {
+            delivery: components["schemas"]["DeliveryAnalyticsOut"];
+            funnel: components["schemas"]["FunnelAnalyticsOut"];
+            ops_health: components["schemas"]["OpsHealthAnalyticsOut"];
+            /** Revenue By Currency */
+            revenue_by_currency: components["schemas"]["CurrencyRevenueOut"][];
+            traffic: components["schemas"]["TrafficAnalyticsOut"];
+        };
+        /** BillingInvoiceItemOut */
+        BillingInvoiceItemOut: {
+            /** Amount */
+            amount: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Currency */
+            currency: string;
+            /** Due Date */
+            due_date: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Invoice Number */
+            invoice_number: string;
+            /** Invoice Sheet Path */
+            invoice_sheet_path: string;
+            /** Is Overdue */
+            is_overdue: boolean;
+            /**
+             * Organization Id
+             * Format: uuid
+             */
+            organization_id: string;
+            /** Organization Name */
+            organization_name: string;
+            /** Payment Url */
+            payment_url: string;
+            /** Project Id */
+            project_id: string | null;
+            /** Project Name */
+            project_name: string;
+            /** Project Slug */
+            project_slug: string;
+            /** Source */
+            source: string;
+            /** Status */
+            status: string;
+            /** Title */
+            title: string;
+        };
         /** CaseStudyAdminOut */
         CaseStudyAdminOut: {
             /** Body Markdown */
@@ -1176,7 +1736,7 @@ export interface components {
              * Status
              * @default DRAFT
              */
-            status: string;
+            status?: string;
         };
         /** CaseStudyPatchIn */
         CaseStudyPatchIn: {
@@ -1249,39 +1809,39 @@ export interface components {
              * Cover Image Alt
              * @default
              */
-            cover_image_alt: string;
+            cover_image_alt?: string;
             /**
              * Cover Image Url
              * @default
              */
-            cover_image_url: string;
+            cover_image_url?: string;
             /**
              * Featured Order
              * @default 0
              */
-            featured_order: number;
+            featured_order?: number;
             /** Linked Project Id */
             linked_project_id?: string | null;
             /**
              * Live Url
              * @default
              */
-            live_url: string;
+            live_url?: string;
             /**
              * Repo Url
              * @default
              */
-            repo_url: string;
+            repo_url?: string;
             /**
              * Slug
              * @default
              */
-            slug: string;
+            slug?: string;
             /**
              * Status
              * @default DRAFT
              */
-            status: string;
+            status?: string;
             /** Summary */
             summary: string;
             /** Tech Stack */
@@ -1295,17 +1855,17 @@ export interface components {
              * Billing Email
              * @default
              */
-            billing_email: string;
+            billing_email?: string;
             /**
              * Currency
              * @default USD
              */
-            currency: string;
+            currency?: string;
             /**
              * Internal Notes
              * @default
              */
-            internal_notes: string;
+            internal_notes?: string;
             /** Name */
             name: string;
             /** Slug */
@@ -1314,7 +1874,7 @@ export interface components {
              * Website
              * @default
              */
-            website: string;
+            website?: string;
         };
         /** ClientOrganizationOut */
         ClientOrganizationOut: {
@@ -1353,6 +1913,112 @@ export interface components {
             name?: string | null;
             /** Website */
             website?: string | null;
+        };
+        /** CurrencyRevenueOut */
+        CurrencyRevenueOut: {
+            /** Collected */
+            collected: number;
+            /** Currency */
+            currency: string;
+            /** Draft */
+            draft: number;
+            /** Outstanding */
+            outstanding: number;
+            /** Overdue */
+            overdue: number;
+        };
+        /** DailyViewsOut */
+        DailyViewsOut: {
+            /** Date */
+            date: string;
+            /** Views */
+            views: number;
+        };
+        /** DeliveryAnalyticsOut */
+        DeliveryAnalyticsOut: {
+            /** Active Projects */
+            active_projects: number;
+            /** Completed Milestones */
+            completed_milestones: number;
+            /** Completed Projects */
+            completed_projects: number;
+            /** Done Tasks */
+            done_tasks: number;
+            /** Task Completion Rate Percent */
+            task_completion_rate_percent: number;
+            /** Total Milestones */
+            total_milestones: number;
+            /** Total Projects */
+            total_projects: number;
+            /** Total Tasks */
+            total_tasks: number;
+        };
+        /** EndpointMonitorCreateIn */
+        EndpointMonitorCreateIn: {
+            /**
+             * Environment
+             * @default CUSTOM
+             */
+            environment?: string;
+            /** Label */
+            label: string;
+            /** Project Id */
+            project_id?: string | null;
+            /** Url */
+            url: string;
+        };
+        /** EndpointMonitorOut */
+        EndpointMonitorOut: {
+            /** Consecutive Failures */
+            consecutive_failures: number;
+            /** Environment */
+            environment: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Is Active */
+            is_active: boolean;
+            /** Is Up */
+            is_up: boolean | null;
+            /** Label */
+            label: string;
+            /** Last Checked At */
+            last_checked_at: string | null;
+            /** Last Error */
+            last_error: string;
+            /** Last Latency Ms */
+            last_latency_ms: number | null;
+            /** Last Status Code */
+            last_status_code: number | null;
+            /** Project Id */
+            project_id: string | null;
+            /** Project Name */
+            project_name: string;
+            /** Ssl Days Remaining */
+            ssl_days_remaining: number | null;
+            /** Url */
+            url: string;
+        };
+        /** FunnelAnalyticsOut */
+        FunnelAnalyticsOut: {
+            /** Accepted Proposals */
+            accepted_proposals: number;
+            /** Conversion Rate Percent */
+            conversion_rate_percent: number;
+            /** Converted */
+            converted: number;
+            /** In Review */
+            in_review: number;
+            /** Proposal Sent */
+            proposal_sent: number;
+            /** Proposal Win Rate Percent */
+            proposal_win_rate_percent: number;
+            /** Total Inquiries */
+            total_inquiries: number;
+            /** Total Proposals */
+            total_proposals: number;
         };
         /** GitHubRepoListOut */
         GitHubRepoListOut: {
@@ -1444,28 +2110,28 @@ export interface components {
              * Currency
              * @default USD
              */
-            currency: string;
+            currency?: string;
             /**
              * Organization Name
              * @default
              */
-            organization_name: string;
+            organization_name?: string;
             /**
              * Project Name
              * @default
              */
-            project_name: string;
+            project_name?: string;
             /**
              * Send Invite
              * @default true
              */
-            send_invite: boolean;
+            send_invite?: boolean;
         };
         /** InquiryConvertOut */
         InquiryConvertOut: {
             inquiry: components["schemas"]["InquiryAdminOut"];
             /** Invite Url */
-            invite_url?: string | null;
+            invite_url: string | null;
             organization: components["schemas"]["ClientOrganizationOut"];
             /**
              * Project Id
@@ -1483,12 +2149,12 @@ export interface components {
              * Budget Range
              * @default
              */
-            budget_range: string;
+            budget_range?: string;
             /**
              * Company
              * @default
              */
-            company: string;
+            company?: string;
             /**
              * Email
              * Format: email
@@ -1500,19 +2166,19 @@ export interface components {
              * Phone
              * @default
              */
-            phone: string;
+            phone?: string;
             /** Project Summary */
             project_summary: string;
             /**
              * Timeline
              * @default
              */
-            timeline: string;
+            timeline?: string;
             /**
              * Website Honeypot
              * @default
              */
-            website_honeypot: string;
+            website_honeypot?: string;
         };
         /** InquiryStatusUpdateIn */
         InquiryStatusUpdateIn: {
@@ -1542,14 +2208,14 @@ export interface components {
              * Full Name
              * @default
              */
-            full_name: string;
+            full_name?: string;
             /** Organization Id */
             organization_id?: string | null;
             /**
              * Ttl Hours
              * @default 72
              */
-            ttl_hours: number;
+            ttl_hours?: number;
         };
         /** InviteListOut */
         InviteListOut: {
@@ -1581,7 +2247,7 @@ export interface components {
              */
             id: string;
             /** Magic Link Url */
-            magic_link_url?: string | null;
+            magic_link_url: string | null;
             /** Organization Id */
             organization_id: string | null;
         };
@@ -1678,29 +2344,29 @@ export interface components {
              * Cover Image Alt
              * @default
              */
-            cover_image_alt: string;
+            cover_image_alt?: string;
             /**
              * Cover Image Url
              * @default
              */
-            cover_image_url: string;
+            cover_image_url?: string;
             /** Excerpt */
             excerpt: string;
             /**
              * Reading Time Minutes
              * @default 4
              */
-            reading_time_minutes: number;
+            reading_time_minutes?: number;
             /**
              * Slug
              * @default
              */
-            slug: string;
+            slug?: string;
             /**
              * Status
              * @default DRAFT
              */
-            status: string;
+            status?: string;
             /** Tags */
             tags?: string[];
             /** Title */
@@ -1719,7 +2385,7 @@ export interface components {
              * Remember Me
              * @default true
              */
-            remember_me: boolean;
+            remember_me?: boolean;
         };
         /** LogoutIn */
         LogoutIn: {
@@ -1762,7 +2428,7 @@ export interface components {
              * Description
              * @default
              */
-            description: string;
+            description?: string;
             /** Due Date */
             due_date?: string | null;
             /** Invoice Amount */
@@ -1771,29 +2437,29 @@ export interface components {
              * Invoice Status
              * @default NONE
              */
-            invoice_status: string;
+            invoice_status?: string;
             /**
              * Order
              * @default 0
              */
-            order: number;
+            order?: number;
             /**
              * Payment Url
              * @default
              */
-            payment_url: string;
+            payment_url?: string;
             /**
              * Status
              * @default PENDING
              */
-            status: string;
+            status?: string;
             /** Title */
             title: string;
         };
         /** MilestoneOut */
         MilestoneOut: {
             /** Client Approved At */
-            client_approved_at?: string | null;
+            client_approved_at: string | null;
             /**
              * Client Approved By Name
              * @default
@@ -1869,13 +2535,69 @@ export interface components {
             /** Title */
             title: string;
         };
+        /** OpsHealthAnalyticsOut */
+        OpsHealthAnalyticsOut: {
+            /** Critical Or High Alerts */
+            critical_or_high_alerts: number;
+            /** Endpoints Down */
+            endpoints_down: number;
+            /** Endpoints Up */
+            endpoints_up: number;
+            /** Open Security Alerts */
+            open_security_alerts: number;
+            /** Tracked Repos */
+            tracked_repos: number;
+        };
+        /** PackageDependencyOut */
+        PackageDependencyOut: {
+            /** Current Version */
+            current_version: string;
+            /** Ecosystem */
+            ecosystem: string;
+            /** Highest Severity */
+            highest_severity: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Is Dev */
+            is_dev: boolean;
+            /** Is Vulnerable */
+            is_vulnerable: boolean;
+            /** Last Checked At */
+            last_checked_at: string | null;
+            /** Latest Version */
+            latest_version: string;
+            /** Manifest Path */
+            manifest_path: string;
+            /** Name */
+            name: string;
+            /** Update Type */
+            update_type: string;
+        };
+        /** PageViewAckOut */
+        PageViewAckOut: {
+            /** Recorded */
+            recorded: boolean;
+        };
+        /** PageViewIn */
+        PageViewIn: {
+            /** Path */
+            path: string;
+            /**
+             * Referrer
+             * @default
+             */
+            referrer?: string;
+        };
         /** PasswordChangeIn */
         PasswordChangeIn: {
             /**
              * Current Password
              * @default
              */
-            current_password: string;
+            current_password?: string;
             /** New Password */
             new_password: string;
         };
@@ -1894,10 +2616,161 @@ export interface components {
              */
             email: string;
         };
+        /** PathCountOut */
+        PathCountOut: {
+            /** Label */
+            label: string;
+            /** Views */
+            views: number;
+        };
+        /** PlanGoalCreateIn */
+        PlanGoalCreateIn: {
+            /**
+             * Category
+             * @default BUILD
+             */
+            category?: string;
+            /**
+             * Description
+             * @default
+             */
+            description?: string;
+            /** Parent Id */
+            parent_id?: string | null;
+            /**
+             * Period End
+             * Format: date
+             */
+            period_end: string;
+            /**
+             * Period Start
+             * Format: date
+             */
+            period_start: string;
+            /**
+             * Period Type
+             * @default WEEKLY
+             */
+            period_type?: string;
+            /**
+             * Status
+             * @default ACTIVE
+             */
+            status?: string;
+            /** Title */
+            title: string;
+        };
+        /** PlanGoalOut */
+        PlanGoalOut: {
+            /** Category */
+            category: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Description */
+            description: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Parent Id */
+            parent_id: string | null;
+            /** Parent Title */
+            parent_title: string;
+            /**
+             * Period End
+             * Format: date
+             */
+            period_end: string;
+            /**
+             * Period Start
+             * Format: date
+             */
+            period_start: string;
+            /** Period Type */
+            period_type: string;
+            /**
+             * Progress Percent
+             * @default 0
+             */
+            progress_percent: number;
+            /** Status */
+            status: string;
+            /**
+             * Tasks Done
+             * @default 0
+             */
+            tasks_done: number;
+            /**
+             * Tasks Total
+             * @default 0
+             */
+            tasks_total: number;
+            /** Title */
+            title: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** PlanGoalUpdateIn */
+        PlanGoalUpdateIn: {
+            /** Category */
+            category?: string | null;
+            /**
+             * Clear Parent
+             * @default false
+             */
+            clear_parent?: boolean;
+            /** Description */
+            description?: string | null;
+            /** Parent Id */
+            parent_id?: string | null;
+            /** Period End */
+            period_end?: string | null;
+            /** Period Start */
+            period_start?: string | null;
+            /** Period Type */
+            period_type?: string | null;
+            /** Status */
+            status?: string | null;
+            /** Title */
+            title?: string | null;
+        };
+        /** PortalBillingOut */
+        PortalBillingOut: {
+            /** Proposals */
+            proposals: components["schemas"]["PortalProposalOut"][];
+            /** Standalone Invoices */
+            standalone_invoices: components["schemas"]["PortalStandaloneInvoiceOut"][];
+        };
+        /** PortalEndpointStatusOut */
+        PortalEndpointStatusOut: {
+            /** Environment */
+            environment: string;
+            /** Is Up */
+            is_up: boolean | null;
+            /** Last Checked At */
+            last_checked_at: string | null;
+            /** Last Latency Ms */
+            last_latency_ms: number | null;
+            /** Last Status Code */
+            last_status_code: number | null;
+            /** Ssl Days Remaining */
+            ssl_days_remaining: number | null;
+            /** Url */
+            url: string;
+        };
         /** PortalProjectOut */
         PortalProjectOut: {
             /** Documents */
-            documents?: components["schemas"]["ProjectDocumentOut"][];
+            documents: components["schemas"]["ProjectDocumentOut"][];
+            /** Endpoints */
+            endpoints: components["schemas"]["PortalEndpointStatusOut"][];
             /**
              * Id
              * Format: uuid
@@ -1936,6 +2809,74 @@ export interface components {
             /** Visible Tasks */
             visible_tasks: components["schemas"]["PortalTaskOut"][];
         };
+        /** PortalProposalOut */
+        PortalProposalOut: {
+            /** Accepted At */
+            accepted_at: string | null;
+            /** Currency */
+            currency: string;
+            /** Declined At */
+            declined_at: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Public Token */
+            public_token: string;
+            /** Sent At */
+            sent_at: string | null;
+            /** Status */
+            status: string;
+            /** Summary */
+            summary: string;
+            /** Title */
+            title: string;
+            /** Total Amount */
+            total_amount: number;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Valid Until */
+            valid_until: string | null;
+        };
+        /** PortalStandaloneInvoiceOut */
+        PortalStandaloneInvoiceOut: {
+            /** Amount */
+            amount: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Currency */
+            currency: string;
+            /** Description */
+            description: string;
+            /** Due Date */
+            due_date: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Invoice Number */
+            invoice_number: string;
+            /** Organization Name */
+            organization_name: string;
+            /** Paid At */
+            paid_at: string | null;
+            /** Payment Url */
+            payment_url: string;
+            /** Project Name */
+            project_name: string;
+            /** Status */
+            status: string;
+            /** Title */
+            title: string;
+        };
         /** PortalTaskOut */
         PortalTaskOut: {
             /** Comments */
@@ -1969,7 +2910,7 @@ export interface components {
              * Author Role
              * @default
              */
-            author_role: string;
+            author_role?: string;
             /** Quote */
             quote: string;
         };
@@ -1986,29 +2927,29 @@ export interface components {
              * Production Url
              * @default
              */
-            production_url: string;
+            production_url?: string;
             /**
              * Repo Full Name
              * @default
              */
-            repo_full_name: string;
+            repo_full_name?: string;
             /** Slug */
             slug: string;
             /**
              * Staging Url
              * @default
              */
-            staging_url: string;
+            staging_url?: string;
             /**
              * Status
              * @default ACTIVE
              */
-            status: string;
+            status?: string;
             /**
              * Summary
              * @default
              */
-            summary: string;
+            summary?: string;
             /** Target Launch Date */
             target_launch_date?: string | null;
         };
@@ -2052,10 +2993,276 @@ export interface components {
             /** Target Launch Date */
             target_launch_date?: string | null;
         };
+        /** ProposalConvertOut */
+        ProposalConvertOut: {
+            /** Milestones Created */
+            milestones_created: number;
+            /**
+             * Project Id
+             * Format: uuid
+             */
+            project_id: string;
+            /** Project Name */
+            project_name: string;
+            /** Project Slug */
+            project_slug: string;
+            /**
+             * Proposal Id
+             * Format: uuid
+             */
+            proposal_id: string;
+        };
+        /** ProposalCreateIn */
+        ProposalCreateIn: {
+            /**
+             * Client Email
+             * Format: email
+             */
+            client_email: string;
+            /** Client Name */
+            client_name: string;
+            /**
+             * Currency
+             * @default USD
+             */
+            currency?: string;
+            /** Inquiry Id */
+            inquiry_id?: string | null;
+            /** Items */
+            items?: components["schemas"]["ProposalLineItemIn"][];
+            /** Organization Id */
+            organization_id?: string | null;
+            /**
+             * Scope Markdown
+             * @default
+             */
+            scope_markdown?: string;
+            /**
+             * Summary
+             * @default
+             */
+            summary?: string;
+            /** Title */
+            title: string;
+            /** Valid Until */
+            valid_until?: string | null;
+        };
+        /** ProposalLineItemIn */
+        ProposalLineItemIn: {
+            /** Amount */
+            amount: number;
+            /**
+             * Description
+             * @default
+             */
+            description?: string;
+            /** Due Date */
+            due_date?: string | null;
+            /** Title */
+            title: string;
+        };
+        /** ProposalLineItemOut */
+        ProposalLineItemOut: {
+            /** Amount */
+            amount: number;
+            /** Description */
+            description: string;
+            /** Due Date */
+            due_date: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Order */
+            order: number;
+            /** Title */
+            title: string;
+        };
+        /** ProposalOut */
+        ProposalOut: {
+            /** Accepted At */
+            accepted_at: string | null;
+            /** Accepted By Name */
+            accepted_by_name: string;
+            /** Client Email */
+            client_email: string;
+            /** Client Feedback */
+            client_feedback: string;
+            /** Client Name */
+            client_name: string;
+            /** Converted Project Id */
+            converted_project_id: string | null;
+            /** Converted Project Slug */
+            converted_project_slug: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Currency */
+            currency: string;
+            /** Declined At */
+            declined_at: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Inquiry Id */
+            inquiry_id: string | null;
+            /** Items */
+            items: components["schemas"]["ProposalLineItemOut"][];
+            /** Organization Id */
+            organization_id: string | null;
+            /** Organization Name */
+            organization_name: string;
+            /** Public Token */
+            public_token: string;
+            /** Public Url */
+            public_url: string;
+            /** Scope Markdown */
+            scope_markdown: string;
+            /** Sent At */
+            sent_at: string | null;
+            /** Slug */
+            slug: string;
+            /** Status */
+            status: string;
+            /** Summary */
+            summary: string;
+            /** Title */
+            title: string;
+            /** Total Amount */
+            total_amount: number;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Valid Until */
+            valid_until: string | null;
+        };
+        /** ProposalRespondIn */
+        ProposalRespondIn: {
+            /** Decision */
+            decision: string;
+            /**
+             * Feedback
+             * @default
+             */
+            feedback?: string;
+            /**
+             * Signer Name
+             * @default
+             */
+            signer_name?: string;
+        };
+        /** ProposalUpdateIn */
+        ProposalUpdateIn: {
+            /** Currency */
+            currency?: string | null;
+            /** Items */
+            items?: components["schemas"]["ProposalLineItemIn"][] | null;
+            /** Scope Markdown */
+            scope_markdown?: string | null;
+            /** Status */
+            status?: string | null;
+            /** Summary */
+            summary?: string | null;
+            /** Title */
+            title?: string | null;
+            /** Valid Until */
+            valid_until?: string | null;
+        };
+        /** PublicProposalOut */
+        PublicProposalOut: {
+            /** Accepted At */
+            accepted_at: string | null;
+            /** Accepted By Name */
+            accepted_by_name: string;
+            /** Client Email */
+            client_email: string;
+            /** Client Feedback */
+            client_feedback: string;
+            /** Client Name */
+            client_name: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Currency */
+            currency: string;
+            /** Declined At */
+            declined_at: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Items */
+            items: components["schemas"]["ProposalLineItemOut"][];
+            /** Organization Name */
+            organization_name: string;
+            /** Public Token */
+            public_token: string;
+            /** Public Url */
+            public_url: string;
+            /** Scope Markdown */
+            scope_markdown: string;
+            /** Sent At */
+            sent_at: string | null;
+            /** Slug */
+            slug: string;
+            /** Status */
+            status: string;
+            /** Summary */
+            summary: string;
+            /** Title */
+            title: string;
+            /** Total Amount */
+            total_amount: number;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Valid Until */
+            valid_until: string | null;
+        };
         /** RefreshIn */
         RefreshIn: {
             /** Refresh */
             refresh: string;
+        };
+        /** RepoScanResultOut */
+        RepoScanResultOut: {
+            /** Dependencies Found */
+            dependencies_found: number;
+            /** Full Name */
+            full_name: string;
+            /**
+             * Incomplete
+             * @default false
+             */
+            incomplete: boolean;
+            /** Major Upgrades */
+            major_upgrades: number;
+            /** New Alerts */
+            new_alerts: number;
+            /**
+             * Repository Id
+             * Format: uuid
+             */
+            repository_id: string;
+        };
+        /** RepoSyncOut */
+        RepoSyncOut: {
+            /** Repos */
+            repos: components["schemas"]["TrackedRepositorySummaryOut"][];
+            /** Synced Count */
+            synced_count: number;
         };
         /** RevokeOtherSessionsOut */
         RevokeOtherSessionsOut: {
@@ -2068,6 +3275,78 @@ export interface components {
             ok: boolean;
             /** Revoked Current */
             revoked_current: boolean;
+        };
+        /** ScanAllReposOut */
+        ScanAllReposOut: {
+            /** Failed Count */
+            failed_count: number;
+            /**
+             * Incomplete Count
+             * @default 0
+             */
+            incomplete_count: number;
+            /**
+             * Queued
+             * @default false
+             */
+            queued: boolean;
+            /** Scanned Count */
+            scanned_count: number;
+            /** Total New Alerts */
+            total_new_alerts: number;
+        };
+        /** SecurityAlertOut */
+        SecurityAlertOut: {
+            /** Advisory Id */
+            advisory_id: string;
+            /** Affected Version */
+            affected_version: string;
+            /** Ecosystem */
+            ecosystem: string;
+            /**
+             * First Seen At
+             * Format: date-time
+             */
+            first_seen_at: string;
+            /** Fixed Version */
+            fixed_version: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Package Name */
+            package_name: string;
+            /** Reference Url */
+            reference_url: string;
+            /** Repository Full Name */
+            repository_full_name: string;
+            /**
+             * Repository Id
+             * Format: uuid
+             */
+            repository_id: string;
+            /** Resolved At */
+            resolved_at: string | null;
+            /** Severity */
+            severity: string;
+            /** Snoozed Until */
+            snoozed_until: string | null;
+            /** Source */
+            source: string;
+            /** Status */
+            status: string;
+            /** Summary */
+            summary: string;
+            /** Title */
+            title: string;
+        };
+        /** SecurityAlertUpdateIn */
+        SecurityAlertUpdateIn: {
+            /** Snooze Days */
+            snooze_days?: number | null;
+            /** Status */
+            status: string;
         };
         /** SessionOut */
         SessionOut: {
@@ -2133,32 +3412,270 @@ export interface components {
              * Availability Note
              * @default
              */
-            availability_note: string;
+            availability_note?: string;
             /**
              * Availability Status
              * @default AVAILABLE
              */
-            availability_status: string;
+            availability_status?: string;
             /**
              * Contact Email
              * @default
              */
-            contact_email: string;
+            contact_email?: string;
             /**
              * Location
              * @default Taraba, Nigeria
              */
-            location: string;
+            location?: string;
             /**
              * Prefer Whatsapp On Contact
              * @default true
              */
-            prefer_whatsapp_on_contact: boolean;
+            prefer_whatsapp_on_contact?: boolean;
             /**
              * Whatsapp Number
              * @default
              */
-            whatsapp_number: string;
+            whatsapp_number?: string;
+        };
+        /** StandaloneInvoiceCreateIn */
+        StandaloneInvoiceCreateIn: {
+            /** Amount */
+            amount: number;
+            /**
+             * Currency
+             * @default USD
+             */
+            currency?: string;
+            /**
+             * Description
+             * @default
+             */
+            description?: string;
+            /** Due Date */
+            due_date?: string | null;
+            /**
+             * Organization Id
+             * Format: uuid
+             */
+            organization_id: string;
+            /**
+             * Payment Url
+             * @default
+             */
+            payment_url?: string;
+            /** Project Id */
+            project_id?: string | null;
+            /**
+             * Status
+             * @default DRAFT
+             */
+            status?: string;
+            /** Title */
+            title: string;
+        };
+        /** StandaloneInvoiceUpdateIn */
+        StandaloneInvoiceUpdateIn: {
+            /** Amount */
+            amount?: number | null;
+            /** Description */
+            description?: string | null;
+            /** Due Date */
+            due_date?: string | null;
+            /** Payment Url */
+            payment_url?: string | null;
+            /** Status */
+            status?: string | null;
+            /** Title */
+            title?: string | null;
+        };
+        /** StandaloneTaskCreateIn */
+        StandaloneTaskCreateIn: {
+            /**
+             * Category
+             * @default BUILD
+             */
+            category?: string;
+            /**
+             * Description
+             * @default
+             */
+            description?: string;
+            /** Due Date */
+            due_date?: string | null;
+            /**
+             * Duration Minutes
+             * @default 60
+             */
+            duration_minutes?: number;
+            /**
+             * Internal Notes
+             * @default
+             */
+            internal_notes?: string;
+            /**
+             * Is Client Visible
+             * @default false
+             */
+            is_client_visible?: boolean;
+            /** Milestone Id */
+            milestone_id?: string | null;
+            /** Plan Goal Id */
+            plan_goal_id?: string | null;
+            /**
+             * Priority
+             * @default MEDIUM
+             */
+            priority?: string;
+            /** Project Id */
+            project_id?: string | null;
+            /** Scheduled Date */
+            scheduled_date?: string | null;
+            /** Start Time */
+            start_time?: string | null;
+            /**
+             * Status
+             * @default BACKLOG
+             */
+            status?: string;
+            /** Title */
+            title: string;
+        };
+        /** StandaloneTaskUpdateIn */
+        StandaloneTaskUpdateIn: {
+            /** Category */
+            category?: string | null;
+            /**
+             * Clear Due Date
+             * @default false
+             */
+            clear_due_date?: boolean;
+            /**
+             * Clear Plan Goal
+             * @default false
+             */
+            clear_plan_goal?: boolean;
+            /**
+             * Clear Project
+             * @default false
+             */
+            clear_project?: boolean;
+            /**
+             * Clear Scheduled Date
+             * @default false
+             */
+            clear_scheduled_date?: boolean;
+            /**
+             * Clear Start Time
+             * @default false
+             */
+            clear_start_time?: boolean;
+            /** Description */
+            description?: string | null;
+            /** Due Date */
+            due_date?: string | null;
+            /** Duration Minutes */
+            duration_minutes?: number | null;
+            /** Internal Notes */
+            internal_notes?: string | null;
+            /** Is Client Visible */
+            is_client_visible?: boolean | null;
+            /** Milestone Id */
+            milestone_id?: string | null;
+            /** Plan Goal Id */
+            plan_goal_id?: string | null;
+            /** Priority */
+            priority?: string | null;
+            /** Project Id */
+            project_id?: string | null;
+            /** Scheduled Date */
+            scheduled_date?: string | null;
+            /** Start Time */
+            start_time?: string | null;
+            /** Status */
+            status?: string | null;
+            /** Title */
+            title?: string | null;
+        };
+        /** SubtaskCreateIn */
+        SubtaskCreateIn: {
+            /** Depends On Id */
+            depends_on_id?: string | null;
+            /**
+             * Duration Minutes
+             * @default 30
+             */
+            duration_minutes?: number;
+            /**
+             * Notes
+             * @default
+             */
+            notes?: string;
+            /** Order */
+            order?: number | null;
+            /**
+             * Status
+             * @default BACKLOG
+             */
+            status?: string;
+            /** Title */
+            title: string;
+        };
+        /** SubtaskOut */
+        SubtaskOut: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Depends On Id */
+            depends_on_id: string | null;
+            /** Duration Minutes */
+            duration_minutes: number;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Notes */
+            notes: string;
+            /** Order */
+            order: number;
+            /** Status */
+            status: string;
+            /**
+             * Task Id
+             * Format: uuid
+             */
+            task_id: string;
+            /** Title */
+            title: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** SubtaskUpdateIn */
+        SubtaskUpdateIn: {
+            /**
+             * Clear Depends On
+             * @default false
+             */
+            clear_depends_on?: boolean;
+            /** Depends On Id */
+            depends_on_id?: string | null;
+            /** Duration Minutes */
+            duration_minutes?: number | null;
+            /** Notes */
+            notes?: string | null;
+            /** Order */
+            order?: number | null;
+            /** Status */
+            status?: string | null;
+            /** Title */
+            title?: string | null;
         };
         /** TaskCommentCreateIn */
         TaskCommentCreateIn: {
@@ -2190,33 +3707,97 @@ export interface components {
              * Description
              * @default
              */
-            description: string;
+            description?: string;
             /** Due Date */
             due_date?: string | null;
             /**
              * Internal Notes
              * @default
              */
-            internal_notes: string;
+            internal_notes?: string;
             /**
              * Is Client Visible
              * @default false
              */
-            is_client_visible: boolean;
+            is_client_visible?: boolean;
             /** Milestone Id */
             milestone_id?: string | null;
             /**
              * Priority
              * @default MEDIUM
              */
-            priority: string;
+            priority?: string;
             /**
              * Status
              * @default BACKLOG
              */
-            status: string;
+            status?: string;
             /** Title */
             title: string;
+        };
+        /** TaskDetailOut */
+        TaskDetailOut: {
+            /** Category */
+            category: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Description */
+            description: string;
+            /** Due Date */
+            due_date: string | null;
+            /** Duration Minutes */
+            duration_minutes: number;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Internal Notes */
+            internal_notes: string;
+            /** Is Client Visible */
+            is_client_visible: boolean;
+            /** Milestone Id */
+            milestone_id: string | null;
+            /** Organization Name */
+            organization_name: string;
+            /** Plan Goal Id */
+            plan_goal_id: string | null;
+            /** Plan Goal Title */
+            plan_goal_title: string;
+            /** Priority */
+            priority: string;
+            /** Project Id */
+            project_id: string | null;
+            /** Project Name */
+            project_name: string;
+            /** Scheduled Date */
+            scheduled_date: string | null;
+            /** Start Time */
+            start_time: string | null;
+            /** Status */
+            status: string;
+            /** Subtasks */
+            subtasks: components["schemas"]["SubtaskOut"][];
+            /**
+             * Subtasks Done
+             * @default 0
+             */
+            subtasks_done: number;
+            /**
+             * Subtasks Total
+             * @default 0
+             */
+            subtasks_total: number;
+            /** Title */
+            title: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
         };
         /** TaskUpdateIn */
         TaskUpdateIn: {
@@ -2258,9 +3839,9 @@ export interface components {
              */
             id: string;
             /** Project Id */
-            project_id?: string | null;
+            project_id: string | null;
             /** Project Name */
-            project_name?: string | null;
+            project_name: string | null;
             /** Quote */
             quote: string;
             /** Status */
@@ -2304,7 +3885,7 @@ export interface components {
              */
             id: string;
             /** Project Name */
-            project_name?: string | null;
+            project_name: string | null;
             /** Quote */
             quote: string;
         };
@@ -2316,17 +3897,17 @@ export interface components {
              * Author Role
              * @default
              */
-            author_role: string;
+            author_role?: string;
             /**
              * Company
              * @default
              */
-            company: string;
+            company?: string;
             /**
              * Featured Order
              * @default 0
              */
-            featured_order: number;
+            featured_order?: number;
             /** Project Id */
             project_id?: string | null;
             /** Quote */
@@ -2335,7 +3916,7 @@ export interface components {
              * Status
              * @default DRAFT
              */
-            status: string;
+            status?: string;
         };
         /** TokenPairOut */
         TokenPairOut: {
@@ -2359,6 +3940,140 @@ export interface components {
              */
             session_id: string;
             user: components["schemas"]["UserOut"];
+        };
+        /** TrackedRepositoryDetailOut */
+        TrackedRepositoryDetailOut: {
+            /** Alerts */
+            alerts: components["schemas"]["SecurityAlertOut"][];
+            /** Auto Scan Enabled */
+            auto_scan_enabled: boolean;
+            /** Critical Or High Alerts Count */
+            critical_or_high_alerts_count: number;
+            /** Default Branch */
+            default_branch: string;
+            /** Dependencies */
+            dependencies: components["schemas"]["PackageDependencyOut"][];
+            /** Description */
+            description: string;
+            /** Full Name */
+            full_name: string;
+            /** Homepage */
+            homepage: string;
+            /** Html Url */
+            html_url: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Is Archived */
+            is_archived: boolean;
+            /** Is Monitored */
+            is_monitored: boolean;
+            /** Is Private */
+            is_private: boolean;
+            /** Last Scan Error */
+            last_scan_error: string;
+            /** Last Scan Status */
+            last_scan_status: string;
+            /** Last Scanned At */
+            last_scanned_at: string | null;
+            /** Linked Project Names */
+            linked_project_names: string[];
+            /** Major Upgrades Count */
+            major_upgrades_count: number;
+            /** Name */
+            name: string;
+            /** Open Alerts Count */
+            open_alerts_count: number;
+            /** Outdated Dependencies */
+            outdated_dependencies: number;
+            /** Primary Language */
+            primary_language: string;
+            /** Pushed At */
+            pushed_at: string | null;
+            /** Stargazers Count */
+            stargazers_count: number;
+            /** Total Dependencies */
+            total_dependencies: number;
+            /** Vulnerable Dependencies */
+            vulnerable_dependencies: number;
+        };
+        /** TrackedRepositorySummaryOut */
+        TrackedRepositorySummaryOut: {
+            /** Auto Scan Enabled */
+            auto_scan_enabled: boolean;
+            /** Critical Or High Alerts Count */
+            critical_or_high_alerts_count: number;
+            /** Default Branch */
+            default_branch: string;
+            /** Description */
+            description: string;
+            /** Full Name */
+            full_name: string;
+            /** Homepage */
+            homepage: string;
+            /** Html Url */
+            html_url: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Is Archived */
+            is_archived: boolean;
+            /** Is Monitored */
+            is_monitored: boolean;
+            /** Is Private */
+            is_private: boolean;
+            /** Last Scan Error */
+            last_scan_error: string;
+            /** Last Scan Status */
+            last_scan_status: string;
+            /** Last Scanned At */
+            last_scanned_at: string | null;
+            /** Linked Project Names */
+            linked_project_names: string[];
+            /** Major Upgrades Count */
+            major_upgrades_count: number;
+            /** Name */
+            name: string;
+            /** Open Alerts Count */
+            open_alerts_count: number;
+            /** Outdated Dependencies */
+            outdated_dependencies: number;
+            /** Primary Language */
+            primary_language: string;
+            /** Pushed At */
+            pushed_at: string | null;
+            /** Stargazers Count */
+            stargazers_count: number;
+            /** Total Dependencies */
+            total_dependencies: number;
+            /** Vulnerable Dependencies */
+            vulnerable_dependencies: number;
+        };
+        /** TrackedRepositoryUpdateIn */
+        TrackedRepositoryUpdateIn: {
+            /** Auto Scan Enabled */
+            auto_scan_enabled?: boolean | null;
+            /** Is Monitored */
+            is_monitored?: boolean | null;
+        };
+        /** TrafficAnalyticsOut */
+        TrafficAnalyticsOut: {
+            /** Daily Views */
+            daily_views: components["schemas"]["DailyViewsOut"][];
+            /** Days */
+            days: number;
+            /** Top Pages */
+            top_pages: components["schemas"]["PathCountOut"][];
+            /** Top Referrers */
+            top_referrers: components["schemas"]["PathCountOut"][];
+            /** Total Views */
+            total_views: number;
+            /** Visitor Days */
+            visitor_days: number;
         };
         /** UserOut */
         UserOut: {
@@ -2385,6 +4100,118 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    adminGetAnalyticsSummary: {
+        parameters: {
+            query?: {
+                days?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnalyticsSummaryOut"];
+                };
+            };
+        };
+    };
+    adminListBillingInvoices: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BillingInvoiceItemOut"][];
+                };
+            };
+        };
+    };
+    adminCreateStandaloneInvoice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StandaloneInvoiceCreateIn"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BillingInvoiceItemOut"];
+                };
+            };
+        };
+    };
+    adminDeleteStandaloneInvoice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                invoice_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    adminUpdateStandaloneInvoice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                invoice_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StandaloneInvoiceUpdateIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BillingInvoiceItemOut"];
+                };
+            };
+        };
+    };
     adminListCaseStudies: {
         parameters: {
             query?: never;
@@ -2933,6 +4760,98 @@ export interface operations {
             };
         };
     };
+    adminListPlans: {
+        parameters: {
+            query?: {
+                period_type?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanGoalOut"][];
+                };
+            };
+        };
+    };
+    adminCreatePlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlanGoalCreateIn"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanGoalOut"];
+                };
+            };
+        };
+    };
+    adminDeletePlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                plan_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    adminUpdatePlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                plan_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlanGoalUpdateIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanGoalOut"];
+                };
+            };
+        };
+    };
     adminListProjects: {
         parameters: {
             query?: never;
@@ -3139,6 +5058,298 @@ export interface operations {
             };
         };
     };
+    adminListProposals: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProposalOut"][];
+                };
+            };
+        };
+    };
+    adminCreateProposal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProposalCreateIn"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProposalOut"];
+                };
+            };
+        };
+    };
+    adminDeleteProposal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                proposal_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    adminUpdateProposal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                proposal_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProposalUpdateIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProposalOut"];
+                };
+            };
+        };
+    };
+    adminConvertProposalToProject: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                proposal_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProposalConvertOut"];
+                };
+            };
+        };
+    };
+    adminListTrackedRepos: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrackedRepositorySummaryOut"][];
+                };
+            };
+        };
+    };
+    adminListSecurityAlerts: {
+        parameters: {
+            query?: {
+                status?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecurityAlertOut"][];
+                };
+            };
+        };
+    };
+    adminUpdateSecurityAlert: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                alert_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SecurityAlertUpdateIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecurityAlertOut"];
+                };
+            };
+        };
+    };
+    adminScanAllTrackedRepos: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScanAllReposOut"];
+                };
+            };
+        };
+    };
+    adminSyncTrackedRepos: {
+        parameters: {
+            query?: {
+                include_forks?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RepoSyncOut"];
+                };
+            };
+        };
+    };
+    adminGetTrackedRepo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                repo_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrackedRepositoryDetailOut"];
+                };
+            };
+        };
+    };
+    adminUpdateTrackedRepo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                repo_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TrackedRepositoryUpdateIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrackedRepositorySummaryOut"];
+                };
+            };
+        };
+    };
+    adminScanTrackedRepo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                repo_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RepoScanResultOut"];
+                };
+            };
+        };
+    };
     adminGetSiteSettings: {
         parameters: {
             query?: never;
@@ -3179,6 +5390,128 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SiteSettingsOut"];
+                };
+            };
+        };
+    };
+    adminDeleteSubtask: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                subtask_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    adminUpdateSubtask: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                subtask_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SubtaskUpdateIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubtaskOut"];
+                };
+            };
+        };
+    };
+    adminListTasks: {
+        parameters: {
+            query?: {
+                day?: string | null;
+                start_date?: string | null;
+                end_date?: string | null;
+                project_id?: string | null;
+                plan_goal_id?: string | null;
+                category?: string | null;
+                status?: string | null;
+                priority?: string | null;
+                q?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskDetailOut"][];
+                };
+            };
+        };
+    };
+    adminCreateTaskStandalone: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StandaloneTaskCreateIn"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskDetailOut"];
+                };
+            };
+        };
+    };
+    adminGetTask: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskDetailOut"];
                 };
             };
         };
@@ -3225,6 +5558,58 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AdminTaskOut"];
+                };
+            };
+        };
+    };
+    adminPatchTaskDetails: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StandaloneTaskUpdateIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskDetailOut"];
+                };
+            };
+        };
+    };
+    adminCreateSubtask: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SubtaskCreateIn"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubtaskOut"];
                 };
             };
         };
@@ -3315,6 +5700,136 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TestimonialAdminOut"];
+                };
+            };
+        };
+    };
+    adminListUptimeMonitors: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EndpointMonitorOut"][];
+                };
+            };
+        };
+    };
+    adminCreateUptimeMonitor: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EndpointMonitorCreateIn"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EndpointMonitorOut"];
+                };
+            };
+        };
+    };
+    adminSyncUptimeMonitors: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EndpointMonitorOut"][];
+                };
+            };
+        };
+    };
+    adminDeleteUptimeMonitor: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                monitor_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    adminCheckUptimeMonitor: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                monitor_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EndpointMonitorOut"];
+                };
+            };
+        };
+    };
+    trackPageView: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PageViewIn"];
+            };
+        };
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageViewAckOut"];
                 };
             };
         };
@@ -3908,6 +6423,26 @@ export interface operations {
             };
         };
     };
+    portalGetBilling: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortalBillingOut"];
+                };
+            };
+        };
+    };
     portalApproveMilestone: {
         parameters: {
             query?: never;
@@ -4020,6 +6555,54 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TaskCommentOut"];
+                };
+            };
+        };
+    };
+    publicGetProposal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                public_token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicProposalOut"];
+                };
+            };
+        };
+    };
+    publicRespondProposal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                public_token: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProposalRespondIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicProposalOut"];
                 };
             };
         };

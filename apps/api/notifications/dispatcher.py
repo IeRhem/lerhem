@@ -70,7 +70,7 @@ def send_email_notification(
             subject,
             body,
             to_email,
-            fail_silently=True,
+            fail_silently=False,
             html_message=rendered_html,
         )
         return "delivered"
@@ -147,7 +147,7 @@ def dispatch_notification(
         recipient=recipient,
         category=category,
         severity=severity,
-        title=title,
+        title=title[:200],
         body=body,
         action_url=action_url,
         channels_delivered=delivered,
@@ -163,17 +163,27 @@ def notify_admins(
     action_url: str = "",
 ) -> list[Notification]:
     admins = User.objects.filter(role=UserRole.ADMIN, is_active=True)
-    return [
-        dispatch_notification(
-            recipient=admin_user,
-            category=category,
-            severity=severity,
-            title=title,
-            body=body,
-            action_url=action_url,
-        )
-        for admin_user in admins
-    ]
+    created: list[Notification] = []
+    for admin_user in admins:
+        try:
+            created.append(
+                dispatch_notification(
+                    recipient=admin_user,
+                    category=category,
+                    severity=severity,
+                    title=title,
+                    body=body,
+                    action_url=action_url,
+                )
+            )
+        except Exception as exc:  # pragma: no cover
+            logger.warning(
+                "Failed to notify admin %s (%s): %s",
+                admin_user.id,
+                title[:80],
+                exc,
+            )
+    return created
 
 
 def notify_organization_clients(

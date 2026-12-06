@@ -153,6 +153,16 @@ class AdminProjectOut(Schema):
     updated_at: datetime
 
 
+class PortalEndpointStatusOut(Schema):
+    environment: str
+    url: str
+    is_up: bool | None = None
+    last_status_code: int | None = None
+    last_latency_ms: int | None = None
+    ssl_days_remaining: int | None = None
+    last_checked_at: datetime | None = None
+
+
 class PortalProjectOut(Schema):
     id: UUID
     organization_name: str
@@ -168,7 +178,44 @@ class PortalProjectOut(Schema):
     milestones: list[MilestoneOut]
     visible_tasks: list[PortalTaskOut]
     documents: list[ProjectDocumentOut] = Field(default_factory=list)
+    endpoints: list[PortalEndpointStatusOut] = Field(default_factory=list)
     updated_at: datetime
+
+
+class PortalProposalOut(Schema):
+    id: UUID
+    public_token: str
+    title: str
+    summary: str
+    currency: str
+    total_amount: float
+    status: str
+    valid_until: date | None
+    sent_at: datetime | None
+    accepted_at: datetime | None
+    declined_at: datetime | None
+    updated_at: datetime
+
+
+class PortalStandaloneInvoiceOut(Schema):
+    id: UUID
+    invoice_number: str
+    organization_name: str
+    project_name: str
+    title: str
+    description: str
+    amount: float
+    currency: str
+    status: str
+    due_date: date | None
+    payment_url: str
+    paid_at: datetime | None
+    created_at: datetime
+
+
+class PortalBillingOut(Schema):
+    proposals: list[PortalProposalOut] = Field(default_factory=list)
+    standalone_invoices: list[PortalStandaloneInvoiceOut] = Field(default_factory=list)
 
 
 class AdminOverviewOut(Schema):
@@ -180,6 +227,13 @@ class AdminOverviewOut(Schema):
     unread_notifications: int
     outstanding_invoices_count: int = 0
     paid_invoices_count: int = 0
+    open_security_alerts: int = 0
+    critical_security_alerts: int = 0
+    down_monitors: int = 0
+    tracked_repos: int = 0
+    pending_proposals: int = 0
+    open_tasks: int = 0
+    overdue_tasks: int = 0
 
 
 class GitHubRepoOut(Schema):
