@@ -1,107 +1,189 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { ApiError, createApiClient } from "@lerhem/api-client";
+import {
+  ApiError,
+  createApiClient,
+  type PlanGoalCreateIn,
+  type PlanGoalUpdateIn,
+  type StandaloneTaskCreateIn,
+  type StandaloneTaskUpdateIn,
+  type SubtaskCreateIn,
+  type SubtaskUpdateIn,
+} from "@lerhem/api-client";
 import { requireAdminSession } from "@/lib/session";
 
-export interface TaskBoardActionResult {
+export interface TaskActionResult {
   ok: boolean;
-  message?: string;
+  message: string;
 }
 
-function extractError(err: unknown, fallback: string): string {
-  if (err instanceof ApiError) return err.detail || fallback;
-  if (err instanceof Error) return err.message || fallback;
+function getErrorMessage(error: unknown, fallback: string): string {
+  if (error instanceof ApiError) {
+    return error.detail || error.message;
+  }
   return fallback;
 }
 
-export async function createBoardTaskAction(
-  _prev: TaskBoardActionResult,
-  formData: FormData,
-): Promise<TaskBoardActionResult> {
-  const { accessToken } = await requireAdminSession();
-  const projectId = String(formData.get("project_id") ?? "").trim();
-  const milestoneId = String(formData.get("milestone_id") ?? "").trim();
-  const title = String(formData.get("title") ?? "").trim();
-  const description = String(formData.get("description") ?? "").trim();
-  const status = String(formData.get("status") ?? "BACKLOG").trim();
-  const priority = String(formData.get("priority") ?? "MEDIUM").trim();
-  const dueDate = String(formData.get("due_date") ?? "").trim();
-  const internalNotes = String(formData.get("internal_notes") ?? "").trim();
-  const isClientVisible = formData.get("is_client_visible") === "on";
-
-  if (!projectId || title.length < 2) {
-    return { ok: false, message: "Project and task title are required." };
-  }
-
+export async function createTaskFullAction(
+  payload: StandaloneTaskCreateIn,
+): Promise<TaskActionResult> {
   try {
-    await createApiClient({ accessToken }).adminCreateTask(projectId, {
-      milestone_id: milestoneId || null,
-      title,
-      description,
-      status,
-      priority,
-      due_date: dueDate || null,
-      internal_notes: internalNotes,
-      is_client_visible: isClientVisible,
-    });
+    const { accessToken } = await requireAdminSession();
+    await createApiClient({ accessToken }).adminCreateTaskStandalone(payload);
     revalidatePath("/tasks");
     revalidatePath("/projects");
     revalidatePath("/portal");
-    return { ok: true, message: `Created task "${title}".` };
-  } catch (err) {
-    return { ok: false, message: extractError(err, "Failed to create task.") };
-  }
-}
-
-export async function moveTaskStatusAction(
-  taskId: string,
-  status: string,
-): Promise<TaskBoardActionResult> {
-  const { accessToken } = await requireAdminSession();
-  try {
-    await createApiClient({ accessToken }).adminUpdateTask(taskId, { status });
-    revalidatePath("/tasks");
-    revalidatePath("/projects");
-    revalidatePath("/portal");
-    return { ok: true };
-  } catch (err) {
-    return { ok: false, message: extractError(err, "Failed to move task.") };
-  }
-}
-
-export async function toggleTaskClientVisibilityAction(
-  taskId: string,
-  isClientVisible: boolean,
-): Promise<TaskBoardActionResult> {
-  const { accessToken } = await requireAdminSession();
-  try {
-    await createApiClient({ accessToken }).adminUpdateTask(taskId, {
-      is_client_visible: isClientVisible,
-    });
-    revalidatePath("/tasks");
-    revalidatePath("/projects");
-    revalidatePath("/portal");
-    return { ok: true };
-  } catch (err) {
+    revalidatePath("/overview");
+    return { ok: true, message: "Task created." };
+  } catch (error) {
     return {
       ok: false,
-      message: extractError(err, "Failed to update client visibility."),
+      message: getErrorMessage(error, "Could not create task."),
+    };
+  }
+}
+
+export async function updateTaskFullAction(
+  taskId: string,
+  payload: Partial<StandaloneTaskUpdateIn>,
+): Promise<TaskActionResult> {
+  try {
+    const { accessToken } = await requireAdminSession();
+    await createApiClient({ accessToken }).adminPatchTaskDetails(
+      taskId,
+      payload,
+    );
+    revalidatePath("/tasks");
+    revalidatePath("/projects");
+    revalidatePath("/portal");
+    revalidatePath("/overview");
+    return { ok: true, message: "Task updated." };
+  } catch (error) {
+    return {
+      ok: false,
+      message: getErrorMessage(error, "Could not update task."),
     };
   }
 }
 
 export async function deleteBoardTaskAction(
   taskId: string,
-): Promise<TaskBoardActionResult> {
-  const { accessToken } = await requireAdminSession();
+): Promise<TaskActionResult> {
   try {
+    const { accessToken } = await requireAdminSession();
     await createApiClient({ accessToken }).adminDeleteTask(taskId);
     revalidatePath("/tasks");
     revalidatePath("/projects");
     revalidatePath("/portal");
-    return { ok: true };
-  } catch (err) {
-    return { ok: false, message: extractError(err, "Failed to delete task.") };
+    revalidatePath("/overview");
+    return { ok: true, message: "Task deleted." };
+  } catch (error) {
+    return {
+      ok: false,
+      message: getErrorMessage(error, "Could not delete task."),
+    };
+  }
+}
+
+export async function createSubtaskAction(
+  taskId: string,
+  payload: SubtaskCreateIn,
+): Promise<TaskActionResult> {
+  try {
+    const { accessToken } = await requireAdminSession();
+    await createApiClient({ accessToken }).adminCreateSubtask(taskId, payload);
+    revalidatePath("/tasks");
+    return { ok: true, message: "Subtask added." };
+  } catch (error) {
+    return {
+      ok: false,
+      message: getErrorMessage(error, "Could not create subtask."),
+    };
+  }
+}
+
+export async function updateSubtaskAction(
+  subtaskId: string,
+  payload: Partial<SubtaskUpdateIn>,
+): Promise<TaskActionResult> {
+  try {
+    const { accessToken } = await requireAdminSession();
+    await createApiClient({ accessToken }).adminUpdateSubtask(
+      subtaskId,
+      payload,
+    );
+    revalidatePath("/tasks");
+    return { ok: true, message: "Subtask updated." };
+  } catch (error) {
+    return {
+      ok: false,
+      message: getErrorMessage(error, "Could not update subtask."),
+    };
+  }
+}
+
+export async function deleteSubtaskAction(
+  subtaskId: string,
+): Promise<TaskActionResult> {
+  try {
+    const { accessToken } = await requireAdminSession();
+    await createApiClient({ accessToken }).adminDeleteSubtask(subtaskId);
+    revalidatePath("/tasks");
+    return { ok: true, message: "Subtask removed." };
+  } catch (error) {
+    return {
+      ok: false,
+      message: getErrorMessage(error, "Could not delete subtask."),
+    };
+  }
+}
+
+export async function createPlanAction(
+  payload: PlanGoalCreateIn,
+): Promise<TaskActionResult> {
+  try {
+    const { accessToken } = await requireAdminSession();
+    await createApiClient({ accessToken }).adminCreatePlan(payload);
+    revalidatePath("/tasks");
+    return { ok: true, message: "Plan created." };
+  } catch (error) {
+    return {
+      ok: false,
+      message: getErrorMessage(error, "Could not create plan."),
+    };
+  }
+}
+
+export async function updatePlanAction(
+  planId: string,
+  payload: Partial<PlanGoalUpdateIn>,
+): Promise<TaskActionResult> {
+  try {
+    const { accessToken } = await requireAdminSession();
+    await createApiClient({ accessToken }).adminUpdatePlan(planId, payload);
+    revalidatePath("/tasks");
+    return { ok: true, message: "Plan updated." };
+  } catch (error) {
+    return {
+      ok: false,
+      message: getErrorMessage(error, "Could not update plan."),
+    };
+  }
+}
+
+export async function deletePlanAction(
+  planId: string,
+): Promise<TaskActionResult> {
+  try {
+    const { accessToken } = await requireAdminSession();
+    await createApiClient({ accessToken }).adminDeletePlan(planId);
+    revalidatePath("/tasks");
+    return { ok: true, message: "Plan deleted." };
+  } catch (error) {
+    return {
+      ok: false,
+      message: getErrorMessage(error, "Could not delete plan."),
+    };
   }
 }

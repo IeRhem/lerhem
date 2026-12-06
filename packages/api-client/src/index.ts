@@ -37,6 +37,36 @@ export type MilestoneCreateIn = Schemas["MilestoneCreateIn"];
 export type ProjectDocumentOut = Schemas["ProjectDocumentOut"];
 export type AdminTaskOut = Schemas["AdminTaskOut"];
 export type TaskCreateIn = Schemas["TaskCreateIn"];
+export type TaskDetailOut = Schemas["TaskDetailOut"];
+export type SubtaskOut = Schemas["SubtaskOut"];
+export type SubtaskCreateIn = WithOptional<
+  Schemas["SubtaskCreateIn"],
+  "notes" | "status" | "duration_minutes" | "depends_on_id" | "order"
+>;
+export type SubtaskUpdateIn = Schemas["SubtaskUpdateIn"];
+export type StandaloneTaskCreateIn = WithOptional<
+  Schemas["StandaloneTaskCreateIn"],
+  | "project_id"
+  | "milestone_id"
+  | "plan_goal_id"
+  | "description"
+  | "status"
+  | "priority"
+  | "category"
+  | "is_client_visible"
+  | "internal_notes"
+  | "scheduled_date"
+  | "start_time"
+  | "duration_minutes"
+  | "due_date"
+>;
+export type StandaloneTaskUpdateIn = Schemas["StandaloneTaskUpdateIn"];
+export type PlanGoalOut = Schemas["PlanGoalOut"];
+export type PlanGoalCreateIn = WithOptional<
+  Schemas["PlanGoalCreateIn"],
+  "parent_id" | "description" | "period_type" | "category" | "status"
+>;
+export type PlanGoalUpdateIn = Schemas["PlanGoalUpdateIn"];
 export type PortalProjectOut = Schemas["PortalProjectOut"];
 export type PortalEndpointStatusOut = Schemas["PortalEndpointStatusOut"];
 export type PortalBillingOut = Schemas["PortalBillingOut"];
@@ -601,6 +631,80 @@ export function createApiClient(options: ApiClientOptions = {}) {
       ),
     adminDeleteStandaloneInvoice: (invoiceId: string) =>
       request<void>(`/api/v1/admin/billing/invoices/${invoiceId}`, {
+        method: "DELETE",
+      }),
+
+    // Tasks, Subtask Node Graph & Weekly/Monthly/Yearly Plans
+    adminListTasks: (params?: {
+      day?: string;
+      start_date?: string;
+      end_date?: string;
+      project_id?: string;
+      plan_goal_id?: string;
+      category?: string;
+      status?: string;
+      priority?: string;
+      q?: string;
+    }) => {
+      const sp = new URLSearchParams();
+      if (params) {
+        for (const [k, v] of Object.entries(params)) {
+          if (v) sp.set(k, v);
+        }
+      }
+      const qs = sp.toString();
+      return request<TaskDetailOut[]>(
+        `/api/v1/admin/tasks${qs ? `?${qs}` : ""}`,
+      );
+    },
+    adminCreateTaskStandalone: (payload: StandaloneTaskCreateIn) =>
+      request<TaskDetailOut>("/api/v1/admin/tasks", {
+        method: "POST",
+        body: JSON.stringify(payload),
+      }),
+    adminGetTask: (taskId: string) =>
+      request<TaskDetailOut>(`/api/v1/admin/tasks/${taskId}`),
+    adminPatchTaskDetails: (
+      taskId: string,
+      payload: Partial<StandaloneTaskUpdateIn>,
+    ) =>
+      request<TaskDetailOut>(`/api/v1/admin/tasks/${taskId}/details`, {
+        method: "PATCH",
+        body: JSON.stringify(payload),
+      }),
+    adminCreateSubtask: (taskId: string, payload: SubtaskCreateIn) =>
+      request<SubtaskOut>(`/api/v1/admin/tasks/${taskId}/subtasks`, {
+        method: "POST",
+        body: JSON.stringify(payload),
+      }),
+    adminUpdateSubtask: (
+      subtaskId: string,
+      payload: Partial<SubtaskUpdateIn>,
+    ) =>
+      request<SubtaskOut>(`/api/v1/admin/subtasks/${subtaskId}`, {
+        method: "PATCH",
+        body: JSON.stringify(payload),
+      }),
+    adminDeleteSubtask: (subtaskId: string) =>
+      request<void>(`/api/v1/admin/subtasks/${subtaskId}`, {
+        method: "DELETE",
+      }),
+    adminListPlans: (periodType?: string) =>
+      request<PlanGoalOut[]>(
+        `/api/v1/admin/plans${periodType ? `?period_type=${encodeURIComponent(periodType)}` : ""}`,
+      ),
+    adminCreatePlan: (payload: PlanGoalCreateIn) =>
+      request<PlanGoalOut>("/api/v1/admin/plans", {
+        method: "POST",
+        body: JSON.stringify(payload),
+      }),
+    adminUpdatePlan: (planId: string, payload: Partial<PlanGoalUpdateIn>) =>
+      request<PlanGoalOut>(`/api/v1/admin/plans/${planId}`, {
+        method: "PATCH",
+        body: JSON.stringify(payload),
+      }),
+    adminDeletePlan: (planId: string) =>
+      request<void>(`/api/v1/admin/plans/${planId}`, {
         method: "DELETE",
       }),
 

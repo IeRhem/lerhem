@@ -353,6 +353,42 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/plans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Admin List Plans */
+        get: operations["adminListPlans"];
+        put?: never;
+        /** Admin Create Plan */
+        post: operations["adminCreatePlan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/plans/{plan_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Admin Delete Plan */
+        delete: operations["adminDeletePlan"];
+        options?: never;
+        head?: never;
+        /** Admin Update Plan */
+        patch: operations["adminUpdatePlan"];
+        trace?: never;
+    };
     "/api/v1/admin/projects": {
         parameters: {
             query?: never;
@@ -648,7 +684,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/admin/tasks/{task_id}": {
+    "/api/v1/admin/subtasks/{subtask_id}": {
         parameters: {
             query?: never;
             header?: never;
@@ -658,12 +694,83 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
+        /** Admin Delete Subtask */
+        delete: operations["adminDeleteSubtask"];
+        options?: never;
+        head?: never;
+        /** Admin Update Subtask */
+        patch: operations["adminUpdateSubtask"];
+        trace?: never;
+    };
+    "/api/v1/admin/tasks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Admin List Tasks */
+        get: operations["adminListTasks"];
+        put?: never;
+        /** Admin Create Task Standalone */
+        post: operations["adminCreateTaskStandalone"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tasks/{task_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Admin Get Task */
+        get: operations["adminGetTask"];
+        put?: never;
+        post?: never;
         /** Admin Delete Task */
         delete: operations["adminDeleteTask"];
         options?: never;
         head?: never;
         /** Admin Update Task */
         patch: operations["adminUpdateTask"];
+        trace?: never;
+    };
+    "/api/v1/admin/tasks/{task_id}/details": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Admin Patch Task Details */
+        patch: operations["adminPatchTaskDetails"];
+        trace?: never;
+    };
+    "/api/v1/admin/tasks/{task_id}/subtasks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Admin Create Subtask */
+        post: operations["adminCreateSubtask"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/admin/testimonials": {
@@ -2516,6 +2623,124 @@ export interface components {
             /** Views */
             views: number;
         };
+        /** PlanGoalCreateIn */
+        PlanGoalCreateIn: {
+            /**
+             * Category
+             * @default BUILD
+             */
+            category: string;
+            /**
+             * Description
+             * @default
+             */
+            description: string;
+            /** Parent Id */
+            parent_id?: string | null;
+            /**
+             * Period End
+             * Format: date
+             */
+            period_end: string;
+            /**
+             * Period Start
+             * Format: date
+             */
+            period_start: string;
+            /**
+             * Period Type
+             * @default WEEKLY
+             */
+            period_type: string;
+            /**
+             * Status
+             * @default ACTIVE
+             */
+            status: string;
+            /** Title */
+            title: string;
+        };
+        /** PlanGoalOut */
+        PlanGoalOut: {
+            /** Category */
+            category: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Description */
+            description: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Parent Id */
+            parent_id: string | null;
+            /** Parent Title */
+            parent_title: string;
+            /**
+             * Period End
+             * Format: date
+             */
+            period_end: string;
+            /**
+             * Period Start
+             * Format: date
+             */
+            period_start: string;
+            /** Period Type */
+            period_type: string;
+            /**
+             * Progress Percent
+             * @default 0
+             */
+            progress_percent: number;
+            /** Status */
+            status: string;
+            /**
+             * Tasks Done
+             * @default 0
+             */
+            tasks_done: number;
+            /**
+             * Tasks Total
+             * @default 0
+             */
+            tasks_total: number;
+            /** Title */
+            title: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** PlanGoalUpdateIn */
+        PlanGoalUpdateIn: {
+            /** Category */
+            category?: string | null;
+            /**
+             * Clear Parent
+             * @default false
+             */
+            clear_parent: boolean;
+            /** Description */
+            description?: string | null;
+            /** Parent Id */
+            parent_id?: string | null;
+            /** Period End */
+            period_end?: string | null;
+            /** Period Start */
+            period_start?: string | null;
+            /** Period Type */
+            period_type?: string | null;
+            /** Status */
+            status?: string | null;
+            /** Title */
+            title?: string | null;
+        };
         /** PortalBillingOut */
         PortalBillingOut: {
             /** Proposals */
@@ -3255,6 +3480,188 @@ export interface components {
             /** Title */
             title?: string | null;
         };
+        /** StandaloneTaskCreateIn */
+        StandaloneTaskCreateIn: {
+            /**
+             * Category
+             * @default BUILD
+             */
+            category: string;
+            /**
+             * Description
+             * @default
+             */
+            description: string;
+            /** Due Date */
+            due_date?: string | null;
+            /**
+             * Duration Minutes
+             * @default 60
+             */
+            duration_minutes: number;
+            /**
+             * Internal Notes
+             * @default
+             */
+            internal_notes: string;
+            /**
+             * Is Client Visible
+             * @default false
+             */
+            is_client_visible: boolean;
+            /** Milestone Id */
+            milestone_id?: string | null;
+            /** Plan Goal Id */
+            plan_goal_id?: string | null;
+            /**
+             * Priority
+             * @default MEDIUM
+             */
+            priority: string;
+            /** Project Id */
+            project_id?: string | null;
+            /** Scheduled Date */
+            scheduled_date?: string | null;
+            /** Start Time */
+            start_time?: string | null;
+            /**
+             * Status
+             * @default BACKLOG
+             */
+            status: string;
+            /** Title */
+            title: string;
+        };
+        /** StandaloneTaskUpdateIn */
+        StandaloneTaskUpdateIn: {
+            /** Category */
+            category?: string | null;
+            /**
+             * Clear Plan Goal
+             * @default false
+             */
+            clear_plan_goal: boolean;
+            /**
+             * Clear Project
+             * @default false
+             */
+            clear_project: boolean;
+            /**
+             * Clear Scheduled Date
+             * @default false
+             */
+            clear_scheduled_date: boolean;
+            /**
+             * Clear Start Time
+             * @default false
+             */
+            clear_start_time: boolean;
+            /** Description */
+            description?: string | null;
+            /** Due Date */
+            due_date?: string | null;
+            /** Duration Minutes */
+            duration_minutes?: number | null;
+            /** Internal Notes */
+            internal_notes?: string | null;
+            /** Is Client Visible */
+            is_client_visible?: boolean | null;
+            /** Milestone Id */
+            milestone_id?: string | null;
+            /** Plan Goal Id */
+            plan_goal_id?: string | null;
+            /** Priority */
+            priority?: string | null;
+            /** Project Id */
+            project_id?: string | null;
+            /** Scheduled Date */
+            scheduled_date?: string | null;
+            /** Start Time */
+            start_time?: string | null;
+            /** Status */
+            status?: string | null;
+            /** Title */
+            title?: string | null;
+        };
+        /** SubtaskCreateIn */
+        SubtaskCreateIn: {
+            /** Depends On Id */
+            depends_on_id?: string | null;
+            /**
+             * Duration Minutes
+             * @default 30
+             */
+            duration_minutes: number;
+            /**
+             * Notes
+             * @default
+             */
+            notes: string;
+            /** Order */
+            order?: number | null;
+            /**
+             * Status
+             * @default BACKLOG
+             */
+            status: string;
+            /** Title */
+            title: string;
+        };
+        /** SubtaskOut */
+        SubtaskOut: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Depends On Id */
+            depends_on_id: string | null;
+            /** Duration Minutes */
+            duration_minutes: number;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Notes */
+            notes: string;
+            /** Order */
+            order: number;
+            /** Status */
+            status: string;
+            /**
+             * Task Id
+             * Format: uuid
+             */
+            task_id: string;
+            /** Title */
+            title: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** SubtaskUpdateIn */
+        SubtaskUpdateIn: {
+            /**
+             * Clear Depends On
+             * @default false
+             */
+            clear_depends_on: boolean;
+            /** Depends On Id */
+            depends_on_id?: string | null;
+            /** Duration Minutes */
+            duration_minutes?: number | null;
+            /** Notes */
+            notes?: string | null;
+            /** Order */
+            order?: number | null;
+            /** Status */
+            status?: string | null;
+            /** Title */
+            title?: string | null;
+        };
         /** TaskCommentCreateIn */
         TaskCommentCreateIn: {
             /** Body */
@@ -3312,6 +3719,70 @@ export interface components {
             status: string;
             /** Title */
             title: string;
+        };
+        /** TaskDetailOut */
+        TaskDetailOut: {
+            /** Category */
+            category: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Description */
+            description: string;
+            /** Due Date */
+            due_date: string | null;
+            /** Duration Minutes */
+            duration_minutes: number;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Internal Notes */
+            internal_notes: string;
+            /** Is Client Visible */
+            is_client_visible: boolean;
+            /** Milestone Id */
+            milestone_id: string | null;
+            /** Organization Name */
+            organization_name: string;
+            /** Plan Goal Id */
+            plan_goal_id: string | null;
+            /** Plan Goal Title */
+            plan_goal_title: string;
+            /** Priority */
+            priority: string;
+            /** Project Id */
+            project_id: string | null;
+            /** Project Name */
+            project_name: string;
+            /** Scheduled Date */
+            scheduled_date: string | null;
+            /** Start Time */
+            start_time: string | null;
+            /** Status */
+            status: string;
+            /** Subtasks */
+            subtasks?: components["schemas"]["SubtaskOut"][];
+            /**
+             * Subtasks Done
+             * @default 0
+             */
+            subtasks_done: number;
+            /**
+             * Subtasks Total
+             * @default 0
+             */
+            subtasks_total: number;
+            /** Title */
+            title: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
         };
         /** TaskUpdateIn */
         TaskUpdateIn: {
@@ -4274,6 +4745,98 @@ export interface operations {
             };
         };
     };
+    adminListPlans: {
+        parameters: {
+            query?: {
+                period_type?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanGoalOut"][];
+                };
+            };
+        };
+    };
+    adminCreatePlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlanGoalCreateIn"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanGoalOut"];
+                };
+            };
+        };
+    };
+    adminDeletePlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                plan_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    adminUpdatePlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                plan_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlanGoalUpdateIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanGoalOut"];
+                };
+            };
+        };
+    };
     adminListProjects: {
         parameters: {
             query?: never;
@@ -4816,6 +5379,128 @@ export interface operations {
             };
         };
     };
+    adminDeleteSubtask: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                subtask_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    adminUpdateSubtask: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                subtask_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SubtaskUpdateIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubtaskOut"];
+                };
+            };
+        };
+    };
+    adminListTasks: {
+        parameters: {
+            query?: {
+                day?: string | null;
+                start_date?: string | null;
+                end_date?: string | null;
+                project_id?: string | null;
+                plan_goal_id?: string | null;
+                category?: string | null;
+                status?: string | null;
+                priority?: string | null;
+                q?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskDetailOut"][];
+                };
+            };
+        };
+    };
+    adminCreateTaskStandalone: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StandaloneTaskCreateIn"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskDetailOut"];
+                };
+            };
+        };
+    };
+    adminGetTask: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskDetailOut"];
+                };
+            };
+        };
+    };
     adminDeleteTask: {
         parameters: {
             query?: never;
@@ -4858,6 +5543,58 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AdminTaskOut"];
+                };
+            };
+        };
+    };
+    adminPatchTaskDetails: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StandaloneTaskUpdateIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskDetailOut"];
+                };
+            };
+        };
+    };
+    adminCreateSubtask: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SubtaskCreateIn"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubtaskOut"];
                 };
             };
         };

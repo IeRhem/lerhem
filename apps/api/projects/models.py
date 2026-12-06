@@ -38,6 +38,26 @@ class TaskPriority(models.TextChoices):
     URGENT = "URGENT", "Urgent"
 
 
+class TaskCategory(models.TextChoices):
+    BUILD = "BUILD", "Build & Engineering"
+    DESIGN = "DESIGN", "Design & Planning"
+    URGENT = "URGENT", "Urgent & Launches"
+    LEARNING = "LEARNING", "Deep Work & Learning"
+    OPS = "OPS", "Meetings & Business"
+
+
+class PlanPeriod(models.TextChoices):
+    WEEKLY = "WEEKLY", "Weekly"
+    MONTHLY = "MONTHLY", "Monthly"
+    YEARLY = "YEARLY", "Yearly"
+
+
+class PlanStatus(models.TextChoices):
+    ACTIVE = "ACTIVE", "Active"
+    COMPLETED = "COMPLETED", "Completed"
+    ARCHIVED = "ARCHIVED", "Archived"
+
+
 class Project(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     organization = models.ForeignKey(
@@ -110,15 +130,62 @@ class Milestone(models.Model):
         return f"{self.project.name} — {self.title}"
 
 
+class PlanGoal(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    parent = models.ForeignKey(
+        "self",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="children",
+    )
+    title = models.CharField(max_length=200)
+    description = models.TextField(blank=True, default="")
+    period_type = models.CharField(
+        max_length=16,
+        choices=PlanPeriod.choices,
+        default=PlanPeriod.WEEKLY,
+    )
+    period_start = models.DateField()
+    period_end = models.DateField()
+    category = models.CharField(
+        max_length=16,
+        choices=TaskCategory.choices,
+        default=TaskCategory.BUILD,
+    )
+    status = models.CharField(
+        max_length=16,
+        choices=PlanStatus.choices,
+        default=PlanStatus.ACTIVE,
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["period_start", "-updated_at"]
+
+    def __str__(self) -> str:
+        return f"[{self.period_type}] {self.title}"
+
+
 class Task(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     project = models.ForeignKey(
         Project,
         on_delete=models.CASCADE,
+        null=True,
+        blank=True,
         related_name="tasks",
     )
     milestone = models.ForeignKey(
         Milestone,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="tasks",
+    )
+    plan_goal = models.ForeignKey(
+        PlanGoal,
         on_delete=models.SET_NULL,
         null=True,
         blank=True,
@@ -136,8 +203,16 @@ class Task(models.Model):
         choices=TaskPriority.choices,
         default=TaskPriority.MEDIUM,
     )
+    category = models.CharField(
+        max_length=16,
+        choices=TaskCategory.choices,
+        default=TaskCategory.BUILD,
+    )
     is_client_visible = models.BooleanField(default=False)
     internal_notes = models.TextField(blank=True, default="")
+    scheduled_date = models.DateField(null=True, blank=True)
+    start_time = models.TimeField(null=True, blank=True)
+    duration_minutes = models.PositiveIntegerField(default=60)
     due_date = models.DateField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -147,6 +222,39 @@ class Task(models.Model):
 
     def __str__(self) -> str:
         return self.title
+
+
+class Subtask(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    task = models.ForeignKey(
+        Task,
+        on_delete=models.CASCADE,
+        related_name="subtasks",
+    )
+    depends_on = models.ForeignKey(
+        "self",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="dependents",
+    )
+    title = models.CharField(max_length=220)
+    notes = models.TextField(blank=True, default="")
+    status = models.CharField(
+        max_length=20,
+        choices=TaskStatus.choices,
+        default=TaskStatus.BACKLOG,
+    )
+    duration_minutes = models.PositiveIntegerField(default=30)
+    order = models.PositiveIntegerField(default=0)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["order", "created_at"]
+
+    def __str__(self) -> str:
+        return f"{self.task.title} -> {self.title}"
 
 
 class TaskComment(models.Model):

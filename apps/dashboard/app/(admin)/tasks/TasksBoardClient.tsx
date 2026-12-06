@@ -1,586 +1,1074 @@
 "use client";
 
-import { useActionState, useId, useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import {
-  IconCalendar,
-  IconEye,
-  IconEyeOff,
+  IconArrowUpRight,
+  IconCalendarEvent,
+  IconChevronLeft,
+  IconChevronRight,
+  IconClock,
+  IconGitBranch,
   IconLayoutKanban,
-  IconList,
-  IconLock,
   IconPlus,
   IconSearch,
-  IconTrash,
+  IconTable,
+  IconTargetArrow,
+  IconX,
 } from "@tabler/icons-react";
-import type { AdminProjectOut, AdminTaskOut } from "@lerhem/api-client";
-import { Button, Card, Input, ModalDialog, Textarea } from "@lerhem/ui";
+import type {
+  AdminProjectOut,
+  PlanGoalOut,
+  TaskDetailOut,
+} from "@lerhem/api-client";
 import {
-  createBoardTaskAction,
-  deleteBoardTaskAction,
-  moveTaskStatusAction,
-  toggleTaskClientVisibilityAction,
-  type TaskBoardActionResult,
+  createTaskFullAction,
+  updateTaskFullAction,
 } from "@/app/actions/tasks";
-import { StatusBadge, type StatusTone } from "@/components/StatusBadge";
-import SubmitButton from "@/components/SubmitButton";
-import { formatStatusLabel } from "@/lib/formatters";
+import PlansWorkspace from "./PlansWorkspace";
+import TaskNodeGraphModal from "./TaskNodeGraphModal";
+import TaskStatsRow from "./TaskStatsRow";
+import {
+  CATEGORY_LIST,
+  formatDuration,
+  formatTimeRange,
+  getCategoryMeta,
+  getWeekDays,
+  parseDateKey,
+  parseStartMinutes,
+  toDateKey,
+  type TaskCategoryKey,
+} from "./taskTheme";
 
-const COLUMNS = [
+interface TasksBoardClientProps {
+  tasks: TaskDetailOut[];
+  plans: PlanGoalOut[];
+  projects: AdminProjectOut[];
+}
+
+type ViewMode = "timeline" | "kanban" | "table" | "plans";
+type TimelineSpan = "week" | "day";
+
+const HOURS_START = 7;
+const HOURS_END = 21;
+const HOUR_HEIGHT_PX = 68;
+const TIMELINE_HOURS = Array.from(
+  { length: HOURS_END - HOURS_START + 1 },
+  (_, i) => HOURS_START + i,
+);
+
+const KANBAN_COLUMNS = [
   { id: "BACKLOG", label: "Backlog" },
   { id: "IN_PROGRESS", label: "In Progress" },
   { id: "IN_REVIEW", label: "In Review" },
   { id: "DONE", label: "Done" },
 ] as const;
 
-type ColumnId = (typeof COLUMNS)[number]["id"];
-
-interface EnrichedTask {
-  task: AdminTaskOut;
-  projectId: string;
-  projectName: string;
-  organizationName: string;
-  milestoneTitle: string;
-}
-
-function priorityTone(priority: string): StatusTone {
-  switch (priority) {
-    case "URGENT":
-      return "destructive";
-    case "HIGH":
-      return "secondary";
-    default:
-      return "neutral";
-  }
-}
-
-const initialCreateState: TaskBoardActionResult = { ok: false };
-
 export default function TasksBoardClient({
+  tasks,
+  plans,
   projects,
-}: {
-  projects: AdminProjectOut[];
-}) {
-  const searchId = useId();
-  const [viewMode, setViewMode] = useState<"board" | "list">("board");
-  const [query, setQuery] = useState("");
-  const [projectFilter, setProjectFilter] = useState("ALL");
-  const [visibilityFilter, setVisibilityFilter] = useState<
-    "ALL" | "CLIENT" | "PRIVATE"
-  >("ALL");
+}: TasksBoardClientProps) {
+  const router = useRouter();
+  const [isPending, startTransition] = useTransition();
+
+  const [viewMode, setViewMode] = useState<ViewMode>("timeline");
+  const [timelineSpan, setTimelineSpan] = useState<TimelineSpan>("week");
+  const [anchorDateKey, setAnchorDateKey] = useState<string>(() =>
+    toDateKey(new Date()),
+  );
+  const [categoryFilter, setCategoryFilter] = useState<TaskCategoryKey | "ALL">(
+    "ALL",
+  );
+  const [planFilter, setPlanFilter] = useState<string>("ALL");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
+
+  // Create task modal
+  const createDialogRef = useRef<HTMLDialogElement>(null);
   const [createOpen, setCreateOpen] = useState(false);
-  const [selectedCreateProject, setSelectedCreateProject] = useState(
-    projects[0]?.id ?? "",
+  const [createError, setCreateError] = useState<string | null>(null);
+  const [title, setTitle] = useState("");
+  const [description, setDescription] = useState("");
+  const [category, setCategory] = useState<TaskCategoryKey>("BUILD");
+  const [priority, setPriority] = useState("MEDIUM");
+  const [projectId, setProjectId] = useState("");
+  const [planGoalId, setPlanGoalId] = useState("");
+  const [scheduledDate, setScheduledDate] = useState<string>(() =>
+    toDateKey(new Date()),
   );
-  const [taskTitle, setTaskTitle] = useState("");
-  const [taskDescription, setTaskDescription] = useState("");
-  const [taskMilestoneId, setTaskMilestoneId] = useState("");
-  const [taskStatus, setTaskStatus] = useState<ColumnId>("BACKLOG");
-  const [taskPriority, setTaskPriority] = useState("MEDIUM");
-  const [taskDueDate, setTaskDueDate] = useState("");
-  const [taskInternalNotes, setTaskInternalNotes] = useState("");
-  const [taskClientVisible, setTaskClientVisible] = useState(false);
-  const [draggedTaskId, setDraggedTaskId] = useState<string | null>(null);
-  const [dragOverColumn, setDragOverColumn] = useState<ColumnId | null>(null);
-  const [pending, startTransition] = useTransition();
-  const [errorMsg, setErrorMsg] = useState("");
+  const [startTime, setStartTime] = useState("09:00");
+  const [durationMinutes, setDurationMinutes] = useState("60");
+  const [isClientVisible, setIsClientVisible] = useState(false);
 
-  const [createState, createFormAction] = useActionState(
-    async (prev: TaskBoardActionResult, formData: FormData) => {
-      const res = await createBoardTaskAction(prev, formData);
-      if (res.ok) {
-        setTaskTitle("");
-        setTaskDescription("");
-        setTaskMilestoneId("");
-        setTaskStatus("BACKLOG");
-        setTaskPriority("MEDIUM");
-        setTaskDueDate("");
-        setTaskInternalNotes("");
-        setTaskClientVisible(false);
-      }
-      return res;
-    },
-    initialCreateState,
-  );
-
-  const allTasks = useMemo<EnrichedTask[]>(() => {
-    const items: EnrichedTask[] = [];
-    for (const project of projects) {
-      const msMap = new Map(project.milestones.map((m) => [m.id, m.title]));
-      for (const task of project.tasks) {
-        items.push({
-          task,
-          projectId: project.id,
-          projectName: project.name,
-          organizationName: project.organization_name,
-          milestoneTitle: task.milestone_id
-            ? msMap.get(task.milestone_id) ?? ""
-            : "",
-        });
-      }
+  useEffect(() => {
+    const dialog = createDialogRef.current;
+    if (!dialog) return;
+    if (createOpen && !dialog.open) {
+      dialog.showModal();
+    } else if (!createOpen && dialog.open) {
+      dialog.close();
     }
-    return items;
-  }, [projects]);
+  }, [createOpen]);
+
+  const anchorDate = useMemo(() => parseDateKey(anchorDateKey), [anchorDateKey]);
+  const weekDays = useMemo(() => getWeekDays(anchorDate), [anchorDate]);
+  const todayKey = useMemo(() => toDateKey(new Date()), []);
+
+  const selectedTask = useMemo(
+    () => tasks.find((t) => t.id === selectedTaskId) ?? null,
+    [tasks, selectedTaskId],
+  );
 
   const filteredTasks = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return allTasks.filter((item) => {
-      if (projectFilter !== "ALL" && item.projectId !== projectFilter) {
+    const q = searchQuery.trim().toLowerCase();
+    return tasks.filter((t) => {
+      if (categoryFilter !== "ALL" && (t.category || "BUILD") !== categoryFilter) {
         return false;
       }
-      if (visibilityFilter === "CLIENT" && !item.task.is_client_visible) {
+      if (planFilter !== "ALL" && t.plan_goal_id !== planFilter) {
         return false;
       }
-      if (visibilityFilter === "PRIVATE" && item.task.is_client_visible) {
-        return false;
+      if (q) {
+        const hay = `${t.title} ${t.description} ${t.project_name} ${t.plan_goal_title}`.toLowerCase();
+        if (!hay.includes(q)) return false;
       }
-      if (!q) return true;
-      return [
-        item.task.title,
-        item.task.description,
-        item.projectName,
-        item.organizationName,
-        item.milestoneTitle,
-      ]
-        .join(" ")
-        .toLowerCase()
-        .includes(q);
+      return true;
     });
-  }, [allTasks, projectFilter, visibilityFilter, query]);
+  }, [tasks, categoryFilter, planFilter, searchQuery]);
 
-  const tasksByColumn = useMemo(() => {
-    const map: Record<ColumnId, EnrichedTask[]> = {
-      BACKLOG: [],
-      IN_PROGRESS: [],
-      IN_REVIEW: [],
-      DONE: [],
+  // Urgent / Focus right rail tasks (sorted by urgency + soonest date/time)
+  const urgentTasks = useMemo(() => {
+    const rank: Record<string, number> = {
+      URGENT: 0,
+      HIGH: 1,
+      MEDIUM: 2,
+      LOW: 3,
     };
-    for (const item of filteredTasks) {
-      const col = (
-        COLUMNS.some((c) => c.id === item.task.status)
-          ? item.task.status
-          : "BACKLOG"
-      ) as ColumnId;
-      map[col].push(item);
-    }
-    return map;
+    return filteredTasks
+      .filter((t) => t.status !== "DONE")
+      .sort((a, b) => {
+        const catUrgA = a.category === "URGENT" ? -1 : 0;
+        const catUrgB = b.category === "URGENT" ? -1 : 0;
+        if (catUrgA !== catUrgB) return catUrgA - catUrgB;
+        const pr = (rank[a.priority] ?? 2) - (rank[b.priority] ?? 2);
+        if (pr !== 0) return pr;
+        const dateA = a.scheduled_date || a.due_date || "9999-12-31";
+        const dateB = b.scheduled_date || b.due_date || "9999-12-31";
+        return dateA.localeCompare(dateB);
+      })
+      .slice(0, 6);
   }, [filteredTasks]);
 
-  const createProjectObj = useMemo(
-    () => projects.find((p) => p.id === selectedCreateProject) ?? projects[0],
-    [projects, selectedCreateProject],
-  );
+  function openCreateModal(presetDate?: string, presetTime?: string) {
+    setCreateError(null);
+    if (presetDate) setScheduledDate(presetDate);
+    if (presetTime) setStartTime(presetTime);
+    setCreateOpen(true);
+  }
 
-  function handleMove(taskId: string, nextStatus: ColumnId) {
-    setErrorMsg("");
+  function shiftAnchor(deltaDays: number) {
+    const next = new Date(anchorDate);
+    next.setDate(next.getDate() + deltaDays);
+    setAnchorDateKey(toDateKey(next));
+  }
+
+  function handleDayClick(dayKey: string) {
+    setAnchorDateKey(dayKey);
+    setTimelineSpan("day");
+    setViewMode("timeline");
+  }
+
+  function handleCreateSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!title.trim()) return;
+    setCreateError(null);
     startTransition(async () => {
-      const res = await moveTaskStatusAction(taskId, nextStatus);
-      if (!res.ok && res.message) setErrorMsg(res.message);
+      const res = await createTaskFullAction({
+        title: title.trim(),
+        description: description.trim(),
+        category,
+        priority,
+        project_id: projectId || null,
+        plan_goal_id: planGoalId || null,
+        scheduled_date: scheduledDate || null,
+        start_time: startTime ? `${startTime}:00` : null,
+        duration_minutes: Math.max(5, Number(durationMinutes) || 60),
+        due_date: scheduledDate || null,
+        is_client_visible: projectId ? isClientVisible : false,
+      });
+      if (res.ok) {
+        setTitle("");
+        setDescription("");
+        setProjectId("");
+        setPlanGoalId("");
+        setIsClientVisible(false);
+        setCreateOpen(false);
+        router.refresh();
+      } else {
+        setCreateError(res.message);
+      }
     });
   }
 
-  function handleToggleVisibility(taskId: string, visible: boolean) {
-    setErrorMsg("");
-    startTransition(async () => {
-      const res = await toggleTaskClientVisibilityAction(taskId, visible);
-      if (!res.ok && res.message) setErrorMsg(res.message);
-    });
-  }
+  const visibleDays =
+    timelineSpan === "day" ? [anchorDate] : weekDays;
 
-  function handleDelete(taskId: string) {
-    setErrorMsg("");
-    startTransition(async () => {
-      const res = await deleteBoardTaskAction(taskId);
-      if (!res.ok && res.message) setErrorMsg(res.message);
-    });
-  }
+  const monthHeading = anchorDate.toLocaleDateString("en-US", {
+    month: "long",
+    year: "numeric",
+  });
 
   return (
-    <div className="space-y-6">
-      {/* Toolbar */}
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+    <div className="space-y-5">
+      {/* Top Control Header (Image 1 Style) */}
+      <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-card px-4 py-3.5 shadow-xs">
         <div className="flex flex-wrap items-center gap-2.5">
-          <div className="inline-flex rounded-xl border border-border bg-card p-1 shadow-xs">
+          <h1 className="font-heading text-xl font-bold tracking-tight text-foreground sm:text-2xl">
+            {monthHeading}
+          </h1>
+          <div className="inline-flex items-center rounded-xl border border-border bg-background p-0.5">
             <button
               type="button"
-              onClick={() => setViewMode("board")}
-              className={`inline-flex min-h-8 items-center gap-1.5 rounded-lg px-3 py-1 text-xs font-medium transition-colors ${
-                viewMode === "board"
-                  ? "bg-foreground text-background"
-                  : "text-muted-foreground hover:text-foreground"
-              }`}
+              onClick={() => shiftAnchor(timelineSpan === "day" ? -1 : -7)}
+              aria-label={timelineSpan === "day" ? "Previous day" : "Previous week"}
+              className="flex size-7 cursor-pointer items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground"
             >
-              <IconLayoutKanban size={15} aria-hidden="true" />
-              <span>Board</span>
+              <IconChevronLeft size={16} stroke={1.75} aria-hidden="true" />
             </button>
             <button
               type="button"
-              onClick={() => setViewMode("list")}
-              className={`inline-flex min-h-8 items-center gap-1.5 rounded-lg px-3 py-1 text-xs font-medium transition-colors ${
-                viewMode === "list"
-                  ? "bg-foreground text-background"
-                  : "text-muted-foreground hover:text-foreground"
-              }`}
+              onClick={() => setAnchorDateKey(todayKey)}
+              className="cursor-pointer rounded-lg px-2.5 py-1 text-xs font-semibold text-foreground hover:bg-muted"
             >
-              <IconList size={15} aria-hidden="true" />
-              <span>List</span>
+              Today
+            </button>
+            <button
+              type="button"
+              onClick={() => shiftAnchor(timelineSpan === "day" ? 1 : 7)}
+              aria-label={timelineSpan === "day" ? "Next day" : "Next week"}
+              className="flex size-7 cursor-pointer items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground"
+            >
+              <IconChevronRight size={16} stroke={1.75} aria-hidden="true" />
             </button>
           </div>
-
-          <div className="flex h-10 items-center gap-2 rounded-xl border border-border bg-card px-3 shadow-xs">
-            <IconSearch
-              size={15}
-              className="text-muted-foreground"
-              aria-hidden="true"
-            />
-            <label htmlFor={searchId} className="visually-hidden">
-              Search tasks
-            </label>
-            <input
-              id={searchId}
-              type="search"
-              value={query}
-              onChange={(e) => setQuery(e.currentTarget.value)}
-              placeholder="Search tasks, projects…"
-              className="w-44 bg-transparent text-xs text-foreground placeholder:text-muted-foreground focus:outline-none"
-            />
-          </div>
-
-          <select
-            aria-label="Filter by project"
-            value={projectFilter}
-            onChange={(e) => setProjectFilter(e.currentTarget.value)}
-            className="h-10 rounded-xl border border-border bg-card px-3 text-xs font-medium text-foreground shadow-xs"
-          >
-            <option value="ALL">All projects ({projects.length})</option>
-            {projects.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.name}
-              </option>
-            ))}
-          </select>
-
-          <select
-            aria-label="Filter by client visibility"
-            value={visibilityFilter}
-            onChange={(e) =>
-              setVisibilityFilter(
-                e.currentTarget.value as "ALL" | "CLIENT" | "PRIVATE",
-              )
-            }
-            className="h-10 rounded-xl border border-border bg-card px-3 text-xs font-medium text-foreground shadow-xs"
-          >
-            <option value="ALL">All visibility</option>
-            <option value="CLIENT">Client visible</option>
-            <option value="PRIVATE">Private dev</option>
-          </select>
         </div>
 
-        <Button
-          variant="primary"
-          size="sm"
-          disabled={projects.length === 0}
-          onClick={() => setCreateOpen(true)}
-        >
-          <IconPlus size={15} stroke={2} aria-hidden="true" />
-          <span>New Task</span>
-        </Button>
-      </div>
-
-      {errorMsg && (
+        {/* Center View Mode Switcher */}
         <div
-          role="alert"
-          className="rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-3 text-xs font-medium text-destructive"
+          role="tablist"
+          aria-label="Task views"
+          className="inline-flex items-center rounded-xl border border-border bg-muted/60 p-1"
         >
-          {errorMsg}
-        </div>
-      )}
-
-      {projects.length === 0 ? (
-        <Card className="p-8 text-sm text-muted-foreground">
-          Create a client project first to start tracking tasks across your
-          board.
-        </Card>
-      ) : viewMode === "board" ? (
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
-          {COLUMNS.map((col) => {
-            const colTasks = tasksByColumn[col.id];
-            const isOver = dragOverColumn === col.id;
+          {(
+            [
+              { id: "timeline", label: "Timeline", icon: IconCalendarEvent },
+              { id: "kanban", label: "Kanban", icon: IconLayoutKanban },
+              { id: "table", label: "Table", icon: IconTable },
+              { id: "plans", label: "Plans", icon: IconTargetArrow },
+            ] as const
+          ).map((tab) => {
+            const Icon = tab.icon;
+            const active = viewMode === tab.id;
             return (
-              <section
-                key={col.id}
-                aria-label={`${col.label} column`}
-                onDragOver={(e) => {
-                  e.preventDefault();
-                  setDragOverColumn(col.id);
-                }}
-                onDragLeave={() => setDragOverColumn(null)}
-                onDrop={(e) => {
-                  e.preventDefault();
-                  setDragOverColumn(null);
-                  const droppedId =
-                    e.dataTransfer.getData("text/plain") || draggedTaskId;
-                  if (droppedId) {
-                    handleMove(droppedId, col.id);
-                  }
-                  setDraggedTaskId(null);
-                }}
-                className={`flex min-h-80 flex-col rounded-2xl border p-3.5 transition-colors ${
-                  isOver
-                    ? "border-secondary bg-secondary/10"
-                    : "border-border bg-muted/25"
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => setViewMode(tab.id)}
+                className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
+                  active
+                    ? "bg-foreground text-background shadow-xs"
+                    : "text-muted-foreground hover:text-foreground"
                 }`}
               >
-                <div className="mb-3 flex items-center justify-between px-1">
-                  <h2 className="font-heading text-sm font-bold text-foreground">
-                    {col.label}
-                  </h2>
-                  <StatusBadge tone="neutral" className="tabular-nums">
-                    {colTasks.length}
-                  </StatusBadge>
-                </div>
-
-                <div className="flex-1 space-y-2.5">
-                  {colTasks.length === 0 ? (
-                    <p className="rounded-xl border border-dashed border-border/80 p-4 text-center text-xs text-muted-foreground">
-                      Drop tasks here
-                    </p>
-                  ) : (
-                    colTasks.map((item) => (
-                      <article
-                        key={item.task.id}
-                        draggable
-                        onDragStart={(e) => {
-                          setDraggedTaskId(item.task.id);
-                          e.dataTransfer.setData("text/plain", item.task.id);
-                        }}
-                        onDragEnd={() => {
-                          setDraggedTaskId(null);
-                          setDragOverColumn(null);
-                        }}
-                        className="cursor-grab space-y-2.5 rounded-xl border border-border bg-card p-3.5 shadow-xs active:cursor-grabbing"
-                      >
-                        <div className="flex flex-wrap items-center justify-between gap-1.5">
-                          <span className="truncate text-[11px] font-semibold text-secondary">
-                            {item.projectName}
-                          </span>
-                          <div className="flex items-center gap-1">
-                            {item.task.priority !== "MEDIUM" && (
-                              <StatusBadge
-                                tone={priorityTone(item.task.priority)}
-                              >
-                                {formatStatusLabel(item.task.priority)}
-                              </StatusBadge>
-                            )}
-                            <button
-                              type="button"
-                              disabled={pending}
-                              onClick={() =>
-                                handleToggleVisibility(
-                                  item.task.id,
-                                  !item.task.is_client_visible,
-                                )
-                              }
-                              title={
-                                item.task.is_client_visible
-                                  ? "Visible on Client Portal (click to hide)"
-                                  : "Private dev task (click to share on Client Portal)"
-                              }
-                              aria-label={
-                                item.task.is_client_visible
-                                  ? `Hide ${item.task.title} from client`
-                                  : `Show ${item.task.title} on client portal`
-                              }
-                              className={`inline-flex size-6 items-center justify-center rounded-md border text-xs transition-colors ${
-                                item.task.is_client_visible
-                                  ? "border-primary/40 bg-primary/20 text-foreground"
-                                  : "border-border bg-muted/40 text-muted-foreground hover:text-foreground"
-                              }`}
-                            >
-                              {item.task.is_client_visible ? (
-                                <IconEye size={13} aria-hidden="true" />
-                              ) : (
-                                <IconEyeOff size={13} aria-hidden="true" />
-                              )}
-                            </button>
-                          </div>
-                        </div>
-
-                        <p className="text-sm font-medium text-foreground break-words">
-                          {item.task.title}
-                        </p>
-
-                        {item.milestoneTitle && (
-                          <p className="text-[11px] text-muted-foreground">
-                            Milestone: {item.milestoneTitle}
-                          </p>
-                        )}
-
-                        {item.task.internal_notes && (
-                          <p className="flex items-center gap-1 text-[11px] text-muted-foreground">
-                            <IconLock
-                              size={11}
-                              className="shrink-0"
-                              aria-hidden="true"
-                            />
-                            <span className="truncate">
-                              {item.task.internal_notes}
-                            </span>
-                          </p>
-                        )}
-
-                        <div className="flex items-center justify-between gap-2 border-t border-border/60 pt-2">
-                          <select
-                            aria-label={`Move "${item.task.title}" status`}
-                            disabled={pending}
-                            value={col.id}
-                            onChange={(e) =>
-                              handleMove(
-                                item.task.id,
-                                e.currentTarget.value as ColumnId,
-                              )
-                            }
-                            className="rounded-md border border-border bg-background px-2 py-1 text-[11px] font-medium text-foreground"
-                          >
-                            {COLUMNS.map((c) => (
-                              <option key={c.id} value={c.id}>
-                                {c.label}
-                              </option>
-                            ))}
-                          </select>
-
-                          <div className="flex items-center gap-1.5">
-                            {item.task.due_date && (
-                              <span className="inline-flex items-center gap-1 text-[11px] text-muted-foreground tabular-nums">
-                                <IconCalendar size={11} aria-hidden="true" />
-                                {item.task.due_date}
-                              </span>
-                            )}
-                            <button
-                              type="button"
-                              disabled={pending}
-                              aria-label={`Delete task ${item.task.title}`}
-                              onClick={() => handleDelete(item.task.id)}
-                              className="inline-flex size-6 items-center justify-center rounded-md text-destructive hover:bg-destructive/10"
-                            >
-                              <IconTrash size={13} aria-hidden="true" />
-                            </button>
-                          </div>
-                        </div>
-                      </article>
-                    ))
-                  )}
-                </div>
-              </section>
+                <Icon size={14} stroke={1.75} aria-hidden="true" />
+                <span>{tab.label}</span>
+              </button>
             );
           })}
         </div>
-      ) : (
-        <div className="overflow-x-auto rounded-2xl border border-border bg-card shadow-xs">
-          <table className="w-full text-left text-sm">
-            <thead className="border-b border-border bg-muted/40 text-xs text-muted-foreground">
-              <tr>
-                <th className="px-5 py-3 font-medium">Task</th>
-                <th className="px-4 py-3 font-medium">Project</th>
-                <th className="px-4 py-3 font-medium">Status</th>
-                <th className="px-4 py-3 font-medium">Priority</th>
-                <th className="px-4 py-3 font-medium">Portal</th>
-                <th className="px-4 py-3 font-medium">Due</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border/70">
-              {filteredTasks.map((item) => (
-                <tr key={item.task.id} className="hover:bg-muted/20">
-                  <td className="px-5 py-3">
-                    <p className="font-medium text-foreground">
-                      {item.task.title}
-                    </p>
-                    {item.milestoneTitle && (
-                      <p className="text-xs text-muted-foreground">
-                        {item.milestoneTitle}
-                      </p>
-                    )}
-                  </td>
-                  <td className="px-4 py-3 text-xs text-muted-foreground">
-                    {item.projectName}
-                  </td>
-                  <td className="px-4 py-3">
-                    <select
-                      aria-label={`Status for ${item.task.title}`}
-                      value={item.task.status}
-                      disabled={pending}
-                      onChange={(e) =>
-                        handleMove(
-                          item.task.id,
-                          e.currentTarget.value as ColumnId,
-                        )
-                      }
-                      className="rounded-lg border border-border bg-background px-2 py-1 text-xs font-medium text-foreground"
-                    >
-                      {COLUMNS.map((c) => (
-                        <option key={c.id} value={c.id}>
-                          {c.label}
-                        </option>
-                      ))}
-                    </select>
-                  </td>
-                  <td className="px-4 py-3">
-                    <StatusBadge tone={priorityTone(item.task.priority)}>
-                      {formatStatusLabel(item.task.priority)}
-                    </StatusBadge>
-                  </td>
-                  <td className="px-4 py-3">
-                    <StatusBadge
-                      tone={item.task.is_client_visible ? "primary" : "neutral"}
-                    >
-                      {item.task.is_client_visible ? "Client visible" : "Private"}
-                    </StatusBadge>
-                  </td>
-                  <td className="px-4 py-3 text-xs text-muted-foreground tabular-nums">
-                    {item.task.due_date || "—"}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
 
-      {/* New Task Modal */}
-      <ModalDialog
-        open={createOpen}
-        onClose={() => setCreateOpen(false)}
-        title="New Project Task"
-        description="Add a private engineering task or a client-visible deliverable."
-      >
-        <form action={createFormAction} className="space-y-4">
-          {createState.message && (
-            <div
-              role={createState.ok ? "status" : "alert"}
-              className={`rounded-xl border p-3 text-xs font-medium ${
-                createState.ok
-                  ? "border-secondary/30 bg-secondary/10 text-foreground"
-                  : "border-destructive/30 bg-destructive/10 text-destructive"
-              }`}
-            >
-              {createState.message}
+        {/* Right: Span Toggle + Search + New Task */}
+        <div className="flex flex-wrap items-center gap-2">
+          {viewMode === "timeline" && (
+            <div className="inline-flex rounded-xl border border-border bg-background p-0.5 text-xs">
+              <button
+                type="button"
+                onClick={() => setTimelineSpan("day")}
+                className={`cursor-pointer rounded-lg px-2.5 py-1 font-medium ${
+                  timelineSpan === "day"
+                    ? "bg-muted text-foreground font-semibold"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                Day
+              </button>
+              <button
+                type="button"
+                onClick={() => setTimelineSpan("week")}
+                className={`cursor-pointer rounded-lg px-2.5 py-1 font-medium ${
+                  timelineSpan === "week"
+                    ? "bg-muted text-foreground font-semibold"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                Week
+              </button>
             </div>
           )}
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <div className="flex flex-col gap-1.5">
-              <label
-                htmlFor="board-task-proj"
-                className="text-sm font-medium text-foreground"
+
+          <div className="relative">
+            <IconSearch
+              size={14}
+              stroke={1.75}
+              className="pointer-events-none absolute top-1/2 start-2.5 -translate-y-1/2 text-muted-foreground"
+              aria-hidden="true"
+            />
+            <input
+              type="search"
+              aria-label="Search tasks"
+              placeholder="Search tasks…"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="h-9 w-40 rounded-xl border border-input bg-background ps-8 pe-2.5 text-xs text-foreground placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-ring"
+            />
+          </div>
+
+          <button
+            type="button"
+            onClick={() => openCreateModal(anchorDateKey, "09:00")}
+            className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-xl bg-primary px-3.5 text-xs font-semibold text-primary-foreground shadow-xs transition-opacity hover:opacity-90"
+          >
+            <IconPlus size={15} stroke={2} aria-hidden="true" />
+            <span>New Task</span>
+          </button>
+        </div>
+      </section>
+
+      {/* Semantic Color Legend & Filter Bar */}
+      <div className="flex flex-wrap items-center justify-between gap-2 px-1">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => setCategoryFilter("ALL")}
+            className={`cursor-pointer rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
+              categoryFilter === "ALL"
+                ? "border-foreground bg-foreground text-background"
+                : "border-border bg-card text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            All ({tasks.length})
+          </button>
+          {CATEGORY_LIST.map((cat) => {
+            const active = categoryFilter === cat.key;
+            return (
+              <button
+                key={cat.key}
+                type="button"
+                title={cat.meaning}
+                onClick={() =>
+                  setCategoryFilter(active ? "ALL" : cat.key)
+                }
+                className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
+                  active
+                    ? `${cat.cardClass} border-transparent font-semibold shadow-xs`
+                    : "border-border bg-card text-foreground hover:bg-muted"
+                }`}
               >
-                Project
+                <span
+                  aria-hidden="true"
+                  className={`size-2.5 rounded-full ${cat.dotClass}`}
+                />
+                <span>{cat.label}</span>
+                <span className="hidden text-[10px] opacity-70 md:inline">
+                  · {cat.meaning.split("&")[0].trim()}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+
+        {planFilter !== "ALL" && (
+          <button
+            type="button"
+            onClick={() => setPlanFilter("ALL")}
+            className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-secondary/40 bg-secondary/10 px-2.5 py-1 text-xs font-medium text-secondary"
+          >
+            <span>
+              Plan:{" "}
+              {plans.find((p) => p.id === planFilter)?.title ?? "Filtered"}
+            </span>
+            <IconX size={12} stroke={2} aria-hidden="true" />
+          </button>
+        )}
+      </div>
+
+      {/* Main Split: Left Timeline/Views + Bottom Stats | Right Urgent Rail */}
+      <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1fr)_20.5rem] xl:items-start">
+        <div className="min-w-0 space-y-5">
+          {/* TIMELINE VIEW (Week or Focused Day by Time & Duration) */}
+          {viewMode === "timeline" && (
+            <section
+              aria-label={
+                timelineSpan === "day" ? "Daily task timeline" : "Weekly task timeline"
+              }
+              className="overflow-hidden rounded-2xl border border-border bg-card shadow-xs"
+            >
+              {/* Clickable Day Headers */}
+              <div
+                className="grid border-b border-border bg-muted/30"
+                style={{
+                  gridTemplateColumns: `3.75rem repeat(${visibleDays.length}, minmax(0, 1fr))`,
+                }}
+              >
+                <div className="flex items-center justify-center border-e border-border p-2 text-[10px] font-semibold text-muted-foreground uppercase">
+                  Time
+                </div>
+                {visibleDays.map((day) => {
+                  const key = toDateKey(day);
+                  const isToday = key === todayKey;
+                  const isSelected = key === anchorDateKey;
+                  const dayCount = filteredTasks.filter(
+                    (t) => (t.scheduled_date || t.due_date) === key,
+                  ).length;
+                  return (
+                    <button
+                      key={key}
+                      type="button"
+                      onClick={() => handleDayClick(key)}
+                      title={`View ${day.toDateString()} hourly timeline`}
+                      className={`flex cursor-pointer items-baseline justify-between gap-1 border-e border-border px-3 py-3 text-start transition-colors last:border-e-0 hover:bg-muted/70 ${
+                        isSelected && timelineSpan === "day"
+                          ? "bg-primary/15"
+                          : isToday
+                            ? "bg-secondary/10"
+                            : ""
+                      }`}
+                    >
+                      <div className="flex items-baseline gap-1.5">
+                        <span
+                          className={`font-heading text-xl font-bold tabular-nums ${
+                            isToday ? "text-secondary" : "text-foreground"
+                          }`}
+                        >
+                          {day.getDate()}
+                        </span>
+                        <span className="text-xs font-medium text-muted-foreground">
+                          {day.toLocaleDateString("en-US", {
+                            weekday: "short",
+                          })}
+                        </span>
+                      </div>
+                      {dayCount > 0 && (
+                        <span className="rounded-full bg-muted px-1.5 py-0.5 text-[10px] font-semibold text-foreground tabular-nums">
+                          {dayCount}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Unscheduled / All-Day Strip for Visible Days */}
+              {visibleDays.some((day) => {
+                const key = toDateKey(day);
+                return filteredTasks.some(
+                  (t) =>
+                    (t.scheduled_date || t.due_date) === key && !t.start_time,
+                );
+              }) && (
+                <div
+                  className="grid border-b border-border bg-muted/15"
+                  style={{
+                    gridTemplateColumns: `3.75rem repeat(${visibleDays.length}, minmax(0, 1fr))`,
+                  }}
+                >
+                  <div className="flex items-center justify-center border-e border-border px-1 py-2 text-[10px] font-medium text-muted-foreground">
+                    Anytime
+                  </div>
+                  {visibleDays.map((day) => {
+                    const key = toDateKey(day);
+                    const anytimeTasks = filteredTasks.filter(
+                      (t) =>
+                        (t.scheduled_date || t.due_date) === key &&
+                        !t.start_time,
+                    );
+                    return (
+                      <div
+                        key={key}
+                        className="space-y-1 border-e border-border p-1.5 last:border-e-0"
+                      >
+                        {anytimeTasks.map((task) => {
+                          const cat = getCategoryMeta(task.category);
+                          return (
+                            <button
+                              key={task.id}
+                              type="button"
+                              onClick={() => setSelectedTaskId(task.id)}
+                              className={`flex w-full cursor-pointer items-center justify-between gap-1 rounded-lg px-2 py-1 text-start text-[11px] font-semibold shadow-2xs transition-opacity hover:opacity-90 ${cat.cardClass}`}
+                            >
+                              <span className="truncate">{task.title}</span>
+                              <span className="shrink-0 text-[10px] opacity-80 tabular-nums">
+                                {formatDuration(task.duration_minutes)}
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+
+              {/* Hourly Time-Block Grid */}
+              <div className="max-h-[34rem] overflow-y-auto">
+                <div
+                  className="relative grid"
+                  style={{
+                    gridTemplateColumns: `3.75rem repeat(${visibleDays.length}, minmax(0, 1fr))`,
+                    height: `${TIMELINE_HOURS.length * HOUR_HEIGHT_PX}px`,
+                  }}
+                >
+                  {/* Hour Labels */}
+                  <div className="border-e border-border">
+                    {TIMELINE_HOURS.map((hour) => (
+                      <div
+                        key={hour}
+                        style={{ height: `${HOUR_HEIGHT_PX}px` }}
+                        className="flex items-start justify-end border-b border-border/50 pe-2 pt-1 font-mono text-[10px] text-muted-foreground tabular-nums"
+                      >
+                        {String(hour).padStart(2, "0")}:00
+                      </div>
+                    ))}
+                  </div>
+
+                  {/* Day Columns */}
+                  {visibleDays.map((day) => {
+                    const key = toDateKey(day);
+                    const timedTasks = filteredTasks.filter(
+                      (t) =>
+                        (t.scheduled_date || t.due_date) === key &&
+                        Boolean(t.start_time),
+                    );
+                    return (
+                      <div
+                        key={key}
+                        className="relative border-e border-border last:border-e-0"
+                      >
+                        {/* Clickable Hour Slots */}
+                        {TIMELINE_HOURS.map((hour) => (
+                          <button
+                            key={hour}
+                            type="button"
+                            aria-label={`Schedule task on ${key} at ${String(hour).padStart(2, "0")}:00`}
+                            onClick={() =>
+                              openCreateModal(
+                                key,
+                                `${String(hour).padStart(2, "0")}:00`,
+                              )
+                            }
+                            style={{ height: `${HOUR_HEIGHT_PX}px` }}
+                            className="block w-full cursor-pointer border-b border-border/50 transition-colors hover:bg-muted/35"
+                          />
+                        ))}
+
+                        {/* Positioned Time-Block Task Cards */}
+                        {timedTasks.map((task) => {
+                          const startMin = parseStartMinutes(task.start_time) ?? HOURS_START * 60;
+                          const clampedStart = Math.max(
+                            HOURS_START * 60,
+                            Math.min((HOURS_END + 1) * 60 - 30, startMin),
+                          );
+                          const topPx =
+                            ((clampedStart - HOURS_START * 60) / 60) *
+                            HOUR_HEIGHT_PX;
+                          const heightPx = Math.max(
+                            46,
+                            (task.duration_minutes / 60) * HOUR_HEIGHT_PX - 4,
+                          );
+                          const cat = getCategoryMeta(task.category);
+                          const subTotal = task.subtasks_total ?? 0;
+                          const subDone = task.subtasks_done ?? 0;
+                          const subPct =
+                            subTotal > 0
+                              ? Math.round((subDone / subTotal) * 100)
+                              : task.status === "DONE"
+                                ? 100
+                                : 0;
+
+                          return (
+                            <button
+                              key={task.id}
+                              type="button"
+                              onClick={() => setSelectedTaskId(task.id)}
+                              style={{
+                                top: `${topPx + 2}px`,
+                                height: `${heightPx}px`,
+                              }}
+                              className={`absolute inset-x-1.5 z-10 flex cursor-pointer flex-col justify-between overflow-hidden rounded-xl p-2.5 text-start shadow-sm transition-transform hover:scale-[1.01] focus-visible:outline-2 focus-visible:outline-ring ${cat.cardClass}`}
+                            >
+                              <div className="min-w-0">
+                                <div className="flex items-center justify-between gap-1 text-[10px] font-medium opacity-85 tabular-nums">
+                                  <span className="truncate">
+                                    {formatTimeRange(
+                                      task.start_time,
+                                      task.duration_minutes,
+                                    )}
+                                  </span>
+                                  {subTotal > 0 && (
+                                    <span className="inline-flex shrink-0 items-center gap-0.5 rounded bg-black/10 px-1 py-0.5">
+                                      <IconGitBranch
+                                        size={10}
+                                        stroke={2}
+                                        aria-hidden="true"
+                                      />
+                                      {subDone}/{subTotal}
+                                    </span>
+                                  )}
+                                </div>
+                                <p
+                                  className={`mt-0.5 line-clamp-2 text-xs font-bold leading-snug ${
+                                    task.status === "DONE" ? "line-through opacity-70" : ""
+                                  }`}
+                                >
+                                  {task.title}
+                                </p>
+                              </div>
+
+                              {heightPx >= 64 && (
+                                <div className="space-y-1">
+                                  {task.project_name && (
+                                    <p className="truncate text-[10px] opacity-80">
+                                      {task.project_name}
+                                    </p>
+                                  )}
+                                  {subTotal > 0 && (
+                                    <div className="h-1 w-full overflow-hidden rounded-full bg-black/15">
+                                      <div
+                                        className="h-full rounded-full bg-current opacity-80"
+                                        style={{ width: `${subPct}%` }}
+                                      />
+                                    </div>
+                                  )}
+                                </div>
+                              )}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            </section>
+          )}
+
+          {/* KANBAN VIEW */}
+          {viewMode === "kanban" && (
+            <section
+              aria-label="Kanban task board"
+              className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4"
+            >
+              {KANBAN_COLUMNS.map((col) => {
+                const colTasks = filteredTasks.filter(
+                  (t) => t.status === col.id,
+                );
+                return (
+                  <div
+                    key={col.id}
+                    className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-3.5 shadow-xs"
+                  >
+                    <div className="flex items-center justify-between">
+                      <h2 className="font-heading text-xs font-bold tracking-wider text-muted-foreground uppercase">
+                        {col.label}
+                      </h2>
+                      <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-semibold text-foreground tabular-nums">
+                        {colTasks.length}
+                      </span>
+                    </div>
+
+                    <div className="space-y-2.5">
+                      {colTasks.map((task) => {
+                        const cat = getCategoryMeta(task.category);
+                        return (
+                          <div
+                            key={task.id}
+                            className={`rounded-xl p-3 shadow-2xs ${cat.cardClass}`}
+                          >
+                            <button
+                              type="button"
+                              onClick={() => setSelectedTaskId(task.id)}
+                              className="w-full cursor-pointer text-start"
+                            >
+                              <div className="flex items-center justify-between gap-1 text-[10px] font-medium opacity-80 tabular-nums">
+                                <span>{cat.label}</span>
+                                <span>
+                                  {formatTimeRange(
+                                    task.start_time,
+                                    task.duration_minutes,
+                                  )}
+                                </span>
+                              </div>
+                              <p className="mt-1 text-xs font-bold">
+                                {task.title}
+                              </p>
+                              {(task.subtasks_total ?? 0) > 0 && (
+                                <p className="mt-1 inline-flex items-center gap-1 text-[10px] opacity-80 tabular-nums">
+                                  <IconGitBranch
+                                    size={11}
+                                    stroke={2}
+                                    aria-hidden="true"
+                                  />
+                                  {task.subtasks_done}/{task.subtasks_total}{" "}
+                                  subtasks
+                                </p>
+                              )}
+                            </button>
+                            <div className="mt-2 flex items-center justify-between gap-1 border-t border-black/10 pt-2">
+                              <select
+                                aria-label={`Status for ${task.title}`}
+                                value={task.status}
+                                disabled={isPending}
+                                onChange={(e) =>
+                                  startTransition(async () => {
+                                    const res = await updateTaskFullAction(
+                                      task.id,
+                                      { status: e.target.value },
+                                    );
+                                    if (res.ok) router.refresh();
+                                  })
+                                }
+                                className="cursor-pointer rounded bg-black/10 px-1.5 py-0.5 text-[10px] font-semibold"
+                              >
+                                {KANBAN_COLUMNS.map((c) => (
+                                  <option
+                                    key={c.id}
+                                    value={c.id}
+                                    className="bg-card text-foreground"
+                                  >
+                                    {c.label}
+                                  </option>
+                                ))}
+                              </select>
+                              <span className="text-[10px] opacity-75 tabular-nums">
+                                {task.scheduled_date || task.due_date || ""}
+                              </span>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                );
+              })}
+            </section>
+          )}
+
+          {/* TABLE VIEW */}
+          {viewMode === "table" && (
+            <section
+              aria-label="Tasks table"
+              className="overflow-x-auto rounded-2xl border border-border bg-card shadow-xs"
+            >
+              <table className="w-full text-left text-xs">
+                <thead className="border-b border-border bg-muted/40 text-[11px] font-semibold text-muted-foreground uppercase">
+                  <tr>
+                    <th className="px-4 py-3">Task</th>
+                    <th className="px-4 py-3">Type</th>
+                    <th className="px-4 py-3">Schedule</th>
+                    <th className="px-4 py-3">Nodes</th>
+                    <th className="px-4 py-3">Status</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border">
+                  {filteredTasks.map((task) => {
+                    const cat = getCategoryMeta(task.category);
+                    return (
+                      <tr
+                        key={task.id}
+                        className="transition-colors hover:bg-muted/35"
+                      >
+                        <td className="px-4 py-3">
+                          <button
+                            type="button"
+                            onClick={() => setSelectedTaskId(task.id)}
+                            className="cursor-pointer text-start font-semibold text-foreground hover:underline"
+                          >
+                            {task.title}
+                          </button>
+                          {(task.project_name || task.plan_goal_title) && (
+                            <p className="text-[11px] text-muted-foreground">
+                              {[task.project_name, task.plan_goal_title]
+                                .filter(Boolean)
+                                .join(" · ")}
+                            </p>
+                          )}
+                        </td>
+                        <td className="px-4 py-3">
+                          <span
+                            className={`inline-flex rounded-md px-2 py-0.5 text-[10px] font-semibold ${cat.cardClass}`}
+                          >
+                            {cat.label}
+                          </span>
+                        </td>
+                        <td className="px-4 py-3 text-muted-foreground tabular-nums">
+                          {task.scheduled_date || task.due_date || "Unscheduled"}
+                          {task.start_time
+                            ? ` · ${formatTimeRange(task.start_time, task.duration_minutes)}`
+                            : ` · ${formatDuration(task.duration_minutes)}`}
+                        </td>
+                        <td className="px-4 py-3 tabular-nums">
+                          {task.subtasks_done ?? 0}/{task.subtasks_total ?? 0}
+                        </td>
+                        <td className="px-4 py-3 font-medium">
+                          {task.status.replace("_", " ")}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </section>
+          )}
+
+          {/* PLANS VIEW (Weekly / Monthly / Yearly Goals) */}
+          {viewMode === "plans" && (
+            <PlansWorkspace
+              plans={plans}
+              onSelectPlanFilter={(planId) => {
+                setPlanFilter(planId);
+                setViewMode("timeline");
+              }}
+            />
+          )}
+
+          {/* Bottom Analytics Strip (Image 1 Bottom Row) */}
+          <TaskStatsRow tasks={filteredTasks} anchorDate={anchorDate} />
+        </div>
+
+        {/* Right Rail: Dark Focus & Urgent Tasks Stack (Image 1 Right Column) */}
+        <aside
+          aria-label="Urgent and focus tasks"
+          className="space-y-4 rounded-2xl border border-border/60 bg-task-surface p-4 text-task-surface-fg shadow-xs"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <p className="text-[11px] text-task-surface-fg/60 tabular-nums">
+                {anchorDate.toLocaleDateString("en-US", {
+                  weekday: "short",
+                  day: "numeric",
+                  month: "short",
+                })}
+              </p>
+              <h2 className="font-heading text-lg font-bold">
+                Urgent &amp; Focus ({urgentTasks.length})
+              </h2>
+            </div>
+            <button
+              type="button"
+              onClick={() => openCreateModal(anchorDateKey, "10:00")}
+              aria-label="Quick add urgent task"
+              className="flex size-8 cursor-pointer items-center justify-center rounded-full bg-white/10 text-task-surface-fg hover:bg-white/20"
+            >
+              <IconPlus size={15} stroke={2} aria-hidden="true" />
+            </button>
+          </div>
+
+          {urgentTasks.length === 0 ? (
+            <p className="rounded-xl border border-dashed border-white/15 p-4 text-xs text-task-surface-fg/65">
+              All clear! Add a task or switch categories to see upcoming focus
+              blocks.
+            </p>
+          ) : (
+            <div className="space-y-3">
+              {urgentTasks.map((task) => {
+                const cat = getCategoryMeta(task.category);
+                const subTotal = task.subtasks_total ?? 0;
+                const subDone = task.subtasks_done ?? 0;
+                const pct =
+                  subTotal > 0
+                    ? Math.round((subDone / subTotal) * 100)
+                    : task.status === "IN_PROGRESS"
+                      ? 45
+                      : task.status === "IN_REVIEW"
+                        ? 80
+                        : 0;
+                return (
+                  <button
+                    key={task.id}
+                    type="button"
+                    onClick={() => setSelectedTaskId(task.id)}
+                    className={`group flex w-full cursor-pointer flex-col gap-2.5 rounded-2xl p-4 text-start shadow-sm transition-transform hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-ring ${cat.cardClass}`}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="flex items-center gap-1 text-[11px] font-medium opacity-80 tabular-nums">
+                          <IconClock size={12} stroke={1.75} aria-hidden="true" />
+                          <span>
+                            {formatTimeRange(
+                              task.start_time,
+                              task.duration_minutes,
+                            )}
+                          </span>
+                          {task.priority === "URGENT" && (
+                            <span className="font-bold">· Urgent</span>
+                          )}
+                        </p>
+                        <h3 className="mt-1 font-heading text-base font-bold leading-snug">
+                          {task.title}
+                        </h3>
+                      </div>
+                      <span className="flex size-7 shrink-0 items-center justify-center rounded-full border border-current/25 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5">
+                        <IconArrowUpRight size={14} stroke={2} aria-hidden="true" />
+                      </span>
+                    </div>
+
+                    {task.description && (
+                      <p className="line-clamp-2 text-xs opacity-80">
+                        {task.description}
+                      </p>
+                    )}
+
+                    <div className="space-y-1 pt-1">
+                      <div className="flex items-center justify-between text-[11px] font-semibold tabular-nums">
+                        <span className="inline-flex items-center gap-1">
+                          <IconGitBranch size={12} stroke={2} aria-hidden="true" />
+                          {subTotal > 0
+                            ? `${subDone}/${subTotal} nodes`
+                            : task.status.replace("_", " ")}
+                        </span>
+                        <span>{pct}%</span>
+                      </div>
+                      <div className="h-1.5 w-full overflow-hidden rounded-full bg-black/15">
+                        <div
+                          className="h-full rounded-full bg-current opacity-85"
+                          style={{ width: `${pct}%` }}
+                        />
+                      </div>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </aside>
+      </div>
+
+      {/* Subtask Connected Node Graph Modal (Image 2 Style) */}
+      <TaskNodeGraphModal
+        task={selectedTask}
+        onClose={() => setSelectedTaskId(null)}
+      />
+
+      {/* New Task Dialog */}
+      <dialog
+        ref={createDialogRef}
+        onClose={() => setCreateOpen(false)}
+        aria-label="Create task"
+        className="m-auto w-[min(94vw,34rem)] rounded-2xl border border-border bg-card p-6 text-foreground shadow-xl"
+      >
+        <div className="flex items-center justify-between gap-2 pb-4">
+          <h2 className="font-heading text-lg font-bold">New Time-Blocked Task</h2>
+          <button
+            type="button"
+            onClick={() => setCreateOpen(false)}
+            aria-label="Close modal"
+            className="cursor-pointer rounded-lg p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
+          >
+            <IconX size={18} stroke={1.75} aria-hidden="true" />
+          </button>
+        </div>
+
+        {createError && (
+          <p className="mb-3 rounded-xl border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive">
+            {createError}
+          </p>
+        )}
+
+        <form onSubmit={handleCreateSubmit} className="space-y-3.5 text-sm">
+          <div>
+            <label className="mb-1 block text-xs font-medium">Task Title</label>
+            <input
+              type="text"
+              required
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              placeholder="e.g. Build mobile sync API endpoints"
+              className="w-full rounded-xl border border-input bg-background px-3.5 py-2 text-sm"
+            />
+          </div>
+
+          <div>
+            <label className="mb-1 block text-xs font-medium">
+              Color / Category Meaning
+            </label>
+            <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">
+              {CATEGORY_LIST.map((cat) => (
+                <button
+                  key={cat.key}
+                  type="button"
+                  onClick={() => setCategory(cat.key)}
+                  className={`flex cursor-pointer items-center gap-1.5 rounded-xl border px-2.5 py-2 text-xs font-semibold transition-all ${
+                    category === cat.key
+                      ? `${cat.cardClass} border-transparent ring-2 ring-ring`
+                      : "border-border bg-background text-foreground hover:bg-muted"
+                  }`}
+                >
+                  <span className={`size-2.5 rounded-full ${cat.dotClass}`} />
+                  <span className="truncate">{cat.label}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-3 gap-2.5">
+            <div>
+              <label className="mb-1 block text-xs font-medium">Date</label>
+              <input
+                type="date"
+                value={scheduledDate}
+                onChange={(e) => setScheduledDate(e.target.value)}
+                className="w-full rounded-xl border border-input bg-background px-2.5 py-2 text-xs tabular-nums"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-medium">Start Time</label>
+              <input
+                type="time"
+                value={startTime}
+                onChange={(e) => setStartTime(e.target.value)}
+                className="w-full rounded-xl border border-input bg-background px-2.5 py-2 text-xs tabular-nums"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-medium">
+                Duration (min)
+              </label>
+              <input
+                type="number"
+                min={5}
+                max={720}
+                step={5}
+                value={durationMinutes}
+                onChange={(e) => setDurationMinutes(e.target.value)}
+                className="w-full rounded-xl border border-input bg-background px-2.5 py-2 text-xs tabular-nums"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+            <div>
+              <label className="mb-1 block text-xs font-medium">
+                Client Project (optional)
               </label>
               <select
-                id="board-task-proj"
-                name="project_id"
-                value={selectedCreateProject}
-                onChange={(e) => setSelectedCreateProject(e.currentTarget.value)}
-                required
-                className="form-control rounded-xl border border-input bg-background px-3 py-2.5 text-sm text-foreground"
+                value={projectId}
+                onChange={(e) => setProjectId(e.target.value)}
+                className="w-full rounded-xl border border-input bg-background px-3 py-2 text-xs"
               >
+                <option value="">Personal / Standalone</option>
                 {projects.map((p) => (
                   <option key={p.id} value={p.id}>
                     {p.name}
@@ -588,80 +1076,32 @@ export default function TasksBoardClient({
                 ))}
               </select>
             </div>
-            <div className="flex flex-col gap-1.5">
-              <label
-                htmlFor="board-task-ms"
-                className="text-sm font-medium text-foreground"
-              >
-                Milestone (optional)
+            <div>
+              <label className="mb-1 block text-xs font-medium">
+                Weekly / Monthly / Yearly Plan
               </label>
               <select
-                id="board-task-ms"
-                name="milestone_id"
-                value={taskMilestoneId}
-                onChange={(e) => setTaskMilestoneId(e.currentTarget.value)}
-                className="form-control rounded-xl border border-input bg-background px-3 py-2.5 text-sm text-foreground"
+                value={planGoalId}
+                onChange={(e) => setPlanGoalId(e.target.value)}
+                className="w-full rounded-xl border border-input bg-background px-3 py-2 text-xs"
               >
-                <option value="">Unassigned</option>
-                {(createProjectObj?.milestones ?? []).map((ms) => (
-                  <option key={ms.id} value={ms.id}>
-                    {ms.title}
+                <option value="">No linked plan</option>
+                {plans.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    [{p.period_type}] {p.title}
                   </option>
                 ))}
               </select>
             </div>
           </div>
-          <Input
-            name="title"
-            label="Task title"
-            value={taskTitle}
-            onChange={(e) => setTaskTitle(e.currentTarget.value)}
-            required
-          />
-          <Textarea
-            name="description"
-            label="Description (optional)"
-            value={taskDescription}
-            onChange={(e) => setTaskDescription(e.currentTarget.value)}
-            rows={2}
-          />
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            <div className="flex flex-col gap-1.5">
-              <label
-                htmlFor="board-task-status"
-                className="text-sm font-medium text-foreground"
-              >
-                Status
-              </label>
+
+          <div className="grid grid-cols-2 gap-2.5">
+            <div>
+              <label className="mb-1 block text-xs font-medium">Priority</label>
               <select
-                id="board-task-status"
-                name="status"
-                value={taskStatus}
-                onChange={(e) =>
-                  setTaskStatus(e.currentTarget.value as ColumnId)
-                }
-                className="form-control rounded-xl border border-input bg-background px-3 py-2.5 text-sm text-foreground"
-              >
-                {COLUMNS.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.label}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className="flex flex-col gap-1.5">
-              <label
-                htmlFor="board-task-prio"
-                className="text-sm font-medium text-foreground"
-              >
-                Priority
-              </label>
-              <select
-                id="board-task-prio"
-                name="priority"
-                value={taskPriority}
-                onChange={(e) => setTaskPriority(e.currentTarget.value)}
-                className="form-control rounded-xl border border-input bg-background px-3 py-2.5 text-sm text-foreground"
+                value={priority}
+                onChange={(e) => setPriority(e.target.value)}
+                className="w-full rounded-xl border border-input bg-background px-3 py-2 text-xs"
               >
                 <option value="LOW">Low</option>
                 <option value="MEDIUM">Medium</option>
@@ -669,44 +1109,49 @@ export default function TasksBoardClient({
                 <option value="URGENT">Urgent</option>
               </select>
             </div>
-            <Input
-              name="due_date"
-              type="date"
-              label="Due date"
-              value={taskDueDate}
-              onChange={(e) => setTaskDueDate(e.currentTarget.value)}
+            {projectId && (
+              <label className="flex cursor-pointer items-center gap-2 self-end pb-2 text-xs font-medium">
+                <input
+                  type="checkbox"
+                  checked={isClientVisible}
+                  onChange={(e) => setIsClientVisible(e.target.checked)}
+                />
+                <span>Show in Client Portal</span>
+              </label>
+            )}
+          </div>
+
+          <div>
+            <label className="mb-1 block text-xs font-medium">
+              Description (optional)
+            </label>
+            <textarea
+              rows={2}
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              placeholder="Context, deliverables, or meeting link…"
+              className="w-full rounded-xl border border-input bg-background px-3.5 py-2 text-xs"
             />
           </div>
-          <Input
-            name="internal_notes"
-            label="Private engineering note (never shown to clients)"
-            value={taskInternalNotes}
-            onChange={(e) => setTaskInternalNotes(e.currentTarget.value)}
-          />
-          <label className="inline-flex cursor-pointer items-center gap-2 text-sm font-medium text-foreground">
-            <input
-              type="checkbox"
-              name="is_client_visible"
-              checked={taskClientVisible}
-              onChange={(e) => setTaskClientVisible(e.currentTarget.checked)}
-              className="size-4 accent-secondary"
-            />
-            <span>Visible on Client Portal</span>
-          </label>
-          <div className="flex justify-end gap-2 pt-2">
-            <Button
+
+          <div className="flex items-center justify-end gap-2 pt-2">
+            <button
               type="button"
-              variant="ghost"
               onClick={() => setCreateOpen(false)}
+              className="cursor-pointer rounded-xl border border-border px-4 py-2 text-xs font-medium text-muted-foreground hover:bg-muted"
             >
               Cancel
-            </Button>
-            <SubmitButton variant="primary" pendingLabel="Creating…">
-              Create Task
-            </SubmitButton>
+            </button>
+            <button
+              type="submit"
+              disabled={isPending || !title.trim()}
+              className="cursor-pointer rounded-xl bg-foreground px-4 py-2 text-xs font-semibold text-background hover:bg-foreground/90 disabled:opacity-50"
+            >
+              {isPending ? "Saving…" : "Create Task"}
+            </button>
           </div>
         </form>
-      </ModalDialog>
+      </dialog>
     </div>
   );
 }
