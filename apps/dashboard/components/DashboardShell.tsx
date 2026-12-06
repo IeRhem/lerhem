@@ -1,9 +1,9 @@
 import { Suspense, type ReactNode } from "react";
 import Link from "next/link";
-import { IconBell, IconLogout } from "@tabler/icons-react";
+import { IconBell } from "@tabler/icons-react";
 import { createApiClient } from "@lerhem/api-client";
-import { logoutAction } from "@/app/actions/auth";
 import DashboardSidebar from "@/components/DashboardSidebar";
+import SidebarUserCard from "@/components/SidebarUserCard";
 import { getActiveSession } from "@/lib/session";
 
 function computeInitials(nameOrEmail: string): string {
@@ -58,38 +58,11 @@ async function SidebarUserFooter() {
   const userInitials = computeInitials(displayName);
 
   return (
-    <div className="flex items-center justify-between gap-2 rounded-xl border border-border/70 bg-card p-1.5 shadow-2xs">
-      <Link
-        href="/account"
-        aria-label={`Account settings for ${displayName}`}
-        className="flex min-w-0 flex-1 items-center gap-2.5 rounded-lg p-1 transition-colors hover:bg-muted/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-      >
-        <span className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-border/70 bg-primary/35 text-xs font-bold text-foreground">
-          {userInitials}
-        </span>
-        <div className="min-w-0">
-          <p className="truncate text-xs font-semibold text-foreground">
-            {displayName}
-          </p>
-          {userEmail && (
-            <p className="truncate text-[11px] text-muted-foreground">
-              {userEmail}
-            </p>
-          )}
-        </div>
-      </Link>
-
-      <form action={logoutAction}>
-        <button
-          type="submit"
-          aria-label="Sign out"
-          title="Sign out"
-          className="flex size-8 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-        >
-          <IconLogout size={15} stroke={1.75} aria-hidden="true" />
-        </button>
-      </form>
-    </div>
+    <SidebarUserCard
+      displayName={displayName}
+      userEmail={userEmail}
+      userInitials={userInitials}
+    />
   );
 }
 

@@ -222,7 +222,15 @@ export default function DashboardSidebar({
           </Link>
         </div>
 
-        {userFooterSlot}
+        <div
+          onClick={(event) => {
+            if ((event.target as HTMLElement | null)?.closest("a")) {
+              setMobileOpen(false);
+            }
+          }}
+        >
+          {userFooterSlot}
+        </div>
       </div>
     </div>
   );
@@ -253,16 +261,18 @@ export default function DashboardSidebar({
       )}
 
       {/* Desktop Inset Sidebar (sits flush on muted shell backdrop) */}
-      <aside
-        id={sidebarId}
-        aria-label="Dashboard navigation"
-        aria-hidden={desktopCollapsed || undefined}
-        className={`print-hidden sticky top-0 hidden h-dvh shrink-0 overflow-hidden transition-[width,opacity] duration-200 ease-out motion-reduce:transition-none lg:block ${
-          desktopCollapsed ? "w-0 opacity-0 pointer-events-none" : "w-64 opacity-100"
-        }`}
-      >
-        <div className="h-full w-64">{sidebarContent}</div>
-      </aside>
+      {!mobileOpen && (
+        <aside
+          id={sidebarId}
+          aria-label="Dashboard navigation"
+          aria-hidden={desktopCollapsed || undefined}
+          className={`print-hidden sticky top-0 hidden h-dvh shrink-0 overflow-hidden transition-[width,opacity] duration-200 ease-out motion-reduce:transition-none lg:block ${
+            desktopCollapsed ? "w-0 opacity-0 pointer-events-none" : "w-64 opacity-100"
+          }`}
+        >
+          <div className="h-full w-64">{sidebarContent}</div>
+        </aside>
+      )}
 
       {/* Inset Elevated Main Surface */}
       <div className="flex min-h-dvh min-w-0 flex-1 flex-col bg-background lg:my-2.5 lg:me-2.5 lg:min-h-[calc(100dvh-1.25rem)] lg:rounded-2xl lg:border lg:border-border/80 lg:shadow-xs">
